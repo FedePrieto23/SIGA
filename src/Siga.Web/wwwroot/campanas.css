@@ -1,0 +1,57 @@
+/* Un calendario de ciclos, con la misma tipografía y papel del cuaderno. */
+.plot-search { flex:1 1 230px; max-width:330px; }
+.campaign-link { display:flex; justify-content:center; margin-top:22px; }
+.campaign-heading { display:flex; justify-content:space-between; gap:30px; padding:24px 0 30px; }
+.campaign-heading h1 { font-size:clamp(36px,5vw,68px); }
+.season-mark { width:160px; height:160px; border:1px solid var(--rust); border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--rust); flex-shrink:0; transform:rotate(8deg); }
+.season-mark span { font:10px Consolas,monospace; letter-spacing:2px; }
+.season-mark b { font-size:65px; line-height:1.3; font-weight:400; }
+.campaign-summary { display:grid; grid-template-columns:repeat(3,1fr); border-block:1px solid var(--ink); margin-bottom:25px; }
+.campaign-summary>div { padding:20px 24px; border-right:1px solid var(--line); }
+.campaign-summary>div:first-child { padding-left:0; }
+.campaign-summary>div:last-child { border:0; }
+.campaign-summary strong { display:block; font:42px Georgia,serif; }
+.campaign-summary strong small { font:18px Georgia,serif; }
+.campaign-summary span { color:var(--muted); font-size:12px; }
+.campaign-filters { display:flex; gap:20px; flex:1; flex-wrap:wrap; }
+.campaign-filters label { min-width:170px; margin:0; }
+.campaign-filters label:first-child { flex:1; max-width:380px; }
+select { font:inherit; color:var(--ink); padding:11px 12px; border:1px solid var(--line); background:var(--white); width:100%; min-height:43px; border-radius:2px; }
+.campaign-register { padding-top:28px; }
+.season-entry { display:grid; grid-template-columns:105px minmax(0,1fr); border-top:1px solid var(--line); padding:26px 0; }
+.season-date { border-right:1px solid var(--line); display:flex; flex-direction:column; color:var(--rust); }
+.season-date span { font:10px Consolas,monospace; letter-spacing:1px; }
+.season-date strong { font:46px Georgia,serif; margin:5px 0; }
+.season-content { padding-left:30px; min-width:0; }
+.season-title { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
+.season-title h3 { font-size:30px; margin-bottom:12px; overflow-wrap:anywhere; }
+.season-title .eyebrow { margin-bottom:5px; }
+.season-closed .season-date { color:var(--muted); }
+.season-result { margin-bottom:7px; }
+.harvest-total { font:26px Georgia,serif; margin-bottom:10px; }
+.closure-panel { border-top:3px solid var(--rust); }
+@media(max-width:780px) {
+    .season-mark { width:115px; height:115px; }
+    .season-mark b { font-size:43px; }
+    .season-mark span { font-size:8px; letter-spacing:1px; }
+    .campaign-summary>div { padding:16px 12px; }
+    .campaign-summary strong { font-size:32px; }
+}
+@media(max-width:520px) {
+    .campaign-heading { padding-top:10px; }
+    .season-mark { display:none; }
+    .campaign-summary strong { font-size:27px; }
+    .campaign-summary span { font-size:11px; }
+    .campaign-summary>div { padding:14px 8px; }
+    .toolbar:has(.campaign-filters) { flex-direction:column; align-items:stretch; }
+    .toolbar:has(.campaign-filters)>.button { align-self:flex-end; }
+    .campaign-filters { width:100%; gap:12px; flex:1 1 100%; }
+    .campaign-filters label { min-width:0; width:100%; flex:auto; }
+    .season-entry { grid-template-columns:62px minmax(0,1fr); }
+    .season-date strong { font-size:36px; }
+    .season-date span { font-size:8px; letter-spacing:0; }
+    .season-content { padding-left:16px; }
+    .season-title { flex-wrap:wrap; gap:5px; margin-bottom:10px; }
+    .season-title h3 { font-size:25px; }
+    select { font-size:16px; }
+}

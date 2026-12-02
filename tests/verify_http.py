@@ -1,0 +1,239 @@
+"""Comprobaciones HTTP sobre una base temporal; no cambia la demostración del usuario."""
+from pathlib import Path
+from html.parser import HTMLParser
+import http.cookiejar, json, os, subprocess, tempfile, time, urllib.request, urllib.error, urllib.parse
+import sys
+from datetime import date, timedelta
+from uuid import uuid4
+sys.stdout.reconfigure(encoding="utf-8")
+root = Path(__file__).resolve().parents[1]
+project = root / "src" / "Siga.Web"
+base = "http://127.0.0.1:5187"
+count = 0
+
+def check(ok, message):
+    global count
+    if not ok:
+        raise AssertionError(message)
+    count += 1
+    print("OK " + message, flush=True)
+
+class HiddenInputs(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.values = {}
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "input" and a.get("type") == "hidden" and a.get("name"):
+            self.values[a["name"]] = a.get("value", "")
+
+class Client:
+    def __init__(self):
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    def request(self, path, method="GET", data=None, token=None, form=False):
+        headers = {}
+        if data is not None:
+            data = urllib.parse.urlencode(data).encode() if form else json.dumps(data).encode()
+            headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
+        if token:
+            headers["X-CSRF-TOKEN"] = token
+        try:
+            r = self.opener.open(urllib.request.Request(base + path, data=data, method=method, headers=headers), timeout=10)
+        except urllib.error.HTTPError as e:
+            r = e
+        raw = r.read()
+        if r.headers.get('Content-Type','').startswith('image/'):
+            return r.status, raw, r.geturl()
+        body = raw.decode("utf-8")
+        try:
+            value = json.loads(body)
+        except json.JSONDecodeError:
+            value = body
+        return r.status, value, r.geturl()
+    def login(self, email):
+        status, html, _ = self.request("/Account/Login")
+        parser = HiddenInputs(); parser.feed(html)
+        parser.values.update({"Input.Email":email, "Input.Password":"Siga.Demo2026!"})
+        status, body, url = self.request("/Account/Login", "POST", parser.values, form=True)
+        check(status == 200 and "/Account/Login" not in url and email in body, "Ingreso real con formulario: " + email)
+        status, data, _ = self.request("/api/csrf")
+        check(status == 200 and bool(data.get("token")), "Se obtiene protección de formulario autenticada")
+        return data["token"]
+
+with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
+    logpath = Path(temp) / "server.log"
+    env = os.environ.copy()
+    env.update({"ASPNETCORE_ENVIRONMENT":"Development", "Siga__DemoData":"true", "Siga__DatabasePath":str(Path(temp)/"checks.db")})
+    configuration = sys.argv[1] if len(sys.argv) > 1 else "Debug"
+    exe = project / "bin" / configuration / "net10.0" / "Siga.Web.dll"
+    with logpath.open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(["dotnet", str(exe), "--urls", base, "--contentRoot", str(project)],
+            cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
+        try:
+            anonymous = Client()
+            for _ in range(100):
+                try:
+                    if anonymous.request("/Account/Login")[0] == 200:
+                        break
+                except (urllib.error.URLError, TimeoutError):
+                    if process.poll() is not None:
+                        raise RuntimeError(logpath.read_text(encoding="utf-8"))
+                    time.sleep(.2)
+            else:
+                raise RuntimeError("La aplicación no inició: " + logpath.read_text(encoding="utf-8"))
+            check(anonymous.request("/api/empresas")[0] == 401, "La API rechaza usuarios anónimos con 401")
+            html = anonymous.request("/Account/Login")[1]
+            check('lang="es"' in html and "Ingresar a SIGA" in html, "El ingreso se entrega en español")
+            parser = HiddenInputs(); parser.feed(html)
+            parser.values.update({"Input.Email":"admin@siga.demo", "Input.Password":"incorrecta"})
+            bad = anonymous.request("/Account/Login", "POST", parser.values, form=True)
+            check(bad[0] == 200 and "No se pudo ingresar" in bad[1], "La contraseña incorrecta no inicia sesión")
+            check(anonymous.request("/api/empresas")[0] == 401, "Un intento fallido mantiene el acceso cerrado")
+
+            admin = Client(); csrf = admin.login("admin@siga.demo")
+            status, empresas, _ = admin.request("/api/empresas")
+            check(status == 200 and len(empresas)==1, "La API lista únicamente la empresa asignada")
+            empresa = empresas[0]["id"]
+            establecimientos = admin.request(f"/api/empresas/{empresa}/establecimientos")[1]
+            campo = next(e for e in establecimientos if e["nombre"] == "La Esperanza")
+            check(admin.request(f"/empresas/{empresa}")[0] == 200, "Carga la pantalla de establecimientos")
+            check(admin.request(f"/establecimientos/{campo['id']}")[0] == 200, "Carga la pantalla de potreros")
+            check(admin.request("/api/empresas", "POST", {"nombre":"Sin token"})[0] == 400, "Una modificación sin protección CSRF se rechaza")
+            check(admin.request(f"/api/empresas/{empresa}/establecimientos", "POST",
+                {"nombre":"Negativo","ubicacion":"Prueba","responsable":"Prueba","superficieHectareas":-1}, csrf)[0] == 400,
+                "La validación de superficie también se aplica en la API")
+
+            data = {"nombre":"Campo HTTP","ubicacion":"Ubicación de prueba","responsable":"Responsable de prueba","superficieHectareas":70}
+            status, nuevo, _ = admin.request(f"/api/empresas/{empresa}/establecimientos", "POST", data, csrf)
+            check(status == 201 and nuevo["id"] > 0, "Se crea un establecimiento por HTTP")
+            est = nuevo["id"]
+            potrero = {"nombre":"Potrero HTTP","superficieHectareas":12.5,"referenciaLimites":"Camino y alambrado"}
+            status, creado, _ = admin.request(f"/api/establecimientos/{est}/potreros", "POST", potrero, csrf)
+            check(status == 201, "Se crea un potrero por HTTP")
+            pot = admin.request(f"/api/establecimientos/{est}/potreros")[1][0]
+            potrero.update({"nombre":"Potrero HTTP corregido","version":pot["version"],"motivo":"Corrección en la comprobación HTTP"})
+            check(admin.request(f"/api/establecimientos/{est}/potreros/{pot['id']}", "PUT", potrero, csrf)[0] == 204, "Se corrige el potrero conservando su versión anterior")
+            check(admin.request(f"/api/establecimientos/{est}/potreros/{pot['id']}", "PUT", potrero, csrf)[0] == 409, "La API informa conflicto para una versión antigua")
+            historia = admin.request(f"/api/empresas/{empresa}/historia")[1]
+            check(any(c["accion"]=="Edición" and "Potrero HTTP" in c["antesJson"] for c in historia), "El cambio realizado por HTTP queda en auditoría")
+            check("Potrero HTTP corregido" in admin.request(f"/establecimientos/{est}")[1], "La pantalla muestra el dato guardado por la API")
+
+            otro = Client(); otrocsrf = otro.login("sur@siga.demo")
+            otraEmpresa = otro.request("/api/empresas")[1][0]["id"]
+            check(admin.request(f"/api/empresas/{otraEmpresa}")[0] == 404, "No se consulta la empresa ajena cambiando la URL")
+            check(otro.request(f"/api/establecimientos/{est}/potreros")[0] == 404, "No se listan potreros de otra empresa")
+            check(otro.request(f"/api/estado/Potrero/{pot['id']}", "POST", {"version":pot["version"],"motivo":"Intento sin autorización"}, otrocsrf)[0] == 404,
+                "No se modifica un potrero ajeno por su identificador")
+
+            tecnico = Client(); tecnicocsrf = tecnico.login("tecnico@siga.demo")
+            tecs = tecnico.request(f"/api/empresas/{empresa}/establecimientos")[1]
+            check(len(tecs)==1 and tecs[0]["id"]==campo["id"], "El técnico recibe solo su establecimiento asignado")
+            check(tecnico.request(f"/api/empresas/{empresa}/establecimientos", "POST", data, tecnicocsrf)[0] == 403, "El técnico no puede crear establecimientos")
+            check(tecnico.request(f"/api/empresas/{empresa}/historia")[0] == 403, "El técnico no recibe la auditoría completa de la empresa")
+            ciclos = f"/api/potreros/{pot['id']}/campanas"
+            hoy = date.today()
+            ciclo = {"nombre":"Soja HTTP", "cultivo":"Soja", "fechaInicio":(hoy-timedelta(days=10)).isoformat()}
+            check(admin.request(ciclos, "POST", ciclo)[0] == 400, "Abrir campañas exige protección CSRF")
+            status, creada, _ = admin.request(ciclos, "POST", ciclo, csrf)
+            check(status == 201 and creada['id'] > 0, "Se abre una campaña con persistencia real por HTTP")
+            camp = admin.request(ciclos)[1][0]
+            check(camp['fechaCierre'] is None, "La apertura no cierra automáticamente la campaña")
+            check("Soja HTTP" in admin.request(f"/potreros/{pot['id']}/campanas")[1], "La pantalla de campañas muestra lo guardado")
+            check(otro.request(ciclos)[0] == 404, "Otra empresa no accede a las campañas por URL")
+            check(tecnico.request(ciclos)[0] == 404, "El técnico no accede a campañas de un establecimiento sin asignar")
+            asignado = admin.request(f"/api/establecimientos/{campo['id']}/potreros")[1][0]
+            check(tecnico.request(f"/api/potreros/{asignado['id']}/campanas")[0] == 200, "El técnico sí consulta campañas del establecimiento asignado")
+            check(tecnico.request(f"/api/potreros/{asignado['id']}/campanas", "POST", ciclo, tecnicocsrf)[0] == 201, "Agronomía abre campañas en el establecimiento asignado")
+            ciclo.update({"nombre":"Soja HTTP corregida", "version":camp['version'], "motivo":"Corregir identificación del ciclo"})
+            ruta = ciclos + f"/{camp['id']}"
+            check(admin.request(ruta, "PUT", ciclo, csrf)[0] == 204, "Se corrigen los datos de apertura por HTTP")
+            check(admin.request(ruta, "PUT", ciclo, csrf)[0] == 409, "La campaña rechaza una versión antigua por HTTP")
+            camp = admin.request(ciclos)[1][0]
+            cierre = {"version":camp['version'], "fechaCierre":hoy.isoformat(), "resultado":"Cosecha", "produccionKg":12000.5, "motivo":"Cosecha terminada y pesada"}
+            invalido = dict(cierre, fechaCierre=(hoy-timedelta(days=11)).isoformat())
+            check(admin.request(ruta+"/cierre", "POST", invalido, csrf)[0] == 400, "La API rechaza cerrar antes de abrir")
+            check(admin.request(ruta+"/cierre", "POST", dict(cierre, produccionKg=-1), csrf)[0] == 400, "La API rechaza producción negativa")
+            check(admin.request(ruta+"/cierre", "POST", cierre, csrf)[0] == 204, "Se cierra una campaña por HTTP")
+            check(admin.request(ruta+"/cierre", "POST", cierre, csrf)[0] == 409, "Un cierre repetido se rechaza sin duplicar resultados")
+            final = admin.request(ciclos)[1][0]
+            check(final['produccionKg'] == 12000.5 and final['fechaCierre'] == hoy.isoformat(), "La producción en kg y fecha de cierre se conservan")
+            historia = admin.request(f"/api/empresas/{empresa}/historia")[1]
+            check(any(c['entidad']=="Campaña" and c['accion']=="Cierre" and c['antesJson'] for c in historia), "El cierre conserva su estado anterior en auditoría")
+            # Recorrido operacional completo y administración de accesos, con datos descartables.
+            cuenta={"email":"operario.http@prueba.local","claveInicial":"Siga.Demo2026!","rol":2,"activa":True,"establecimientos":[campo['id']],"motivo":"Asignar operario a la prueba de campo"}
+            miembros=f"/api/empresas/{empresa}/usuarios"
+            check(admin.request(miembros,"POST",cuenta,csrf)[0]==204,"Administración crea una cuenta y asigna sus establecimientos")
+            operador=Client();operatorcsrf=operador.login(cuenta['email'])
+            listado=admin.request(miembros)[1];miembro=next(m for m in listado if m['email']==cuenta['email'])
+            check(tecnico.request(miembros)[0]==403,"Agronomía no administra accesos de empresa")
+            adminMiembro=next(m for m in listado if m['email']=='admin@siga.demo')
+            check(admin.request(miembros,"POST",{"email":"admin@siga.demo","rol":2,"activa":True,"version":adminMiembro['version'],"motivo":"Intento de quitar el último administrador"},csrf)[0]==400,"Se conserva al menos un administrador activo")
+            check(admin.request(miembros,"POST",dict(cuenta,claveInicial="",version=miembro['version'],establecimientos=[est]),csrf)[0]==204,"Una cuenta existente conserva su clave y puede cambiar asignaciones")
+            miembro=next(m for m in admin.request(miembros)[1] if m['email']==cuenta['email'])
+            check(admin.request(miembros,"POST",dict(cuenta,claveInicial="",version=miembro['version'],establecimientos=[campo['id']]),csrf)[0]==204,"La asignación vuelve al campo autorizado")
+            operativo=admin.request(f"/api/potreros/{asignado['id']}/campanas")[1][0]
+            cuadernoRuta=f"/api/campanas/{operativo['id']}/cuaderno"
+            uid=miembro['usuarioId']
+            foto="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6jEAAAAAASUVORK5CYII="
+            evento={"operacionId":str(uuid4()),"tipo":"Plaga HTTP","descripcion":"Insectos observados durante la recorrida","fechaOcurrencia":(hoy-timedelta(days=3)).isoformat()+"T12:00:00-03:00","latitud":-33.248,"longitud":-57.962,"fotos":[{"base64":foto,"autorCaptura":"Operario de prueba","origenDatos":"Foto de prueba declarada"}]}
+            eventos=f"/api/campanas/{operativo['id']}/eventos"
+            check(operador.request(eventos,"POST",evento)[0]==400,"Las observaciones también requieren CSRF")
+            status,ev,_=operador.request(eventos,"POST",evento,operatorcsrf)
+            check(status==200,"El operario registra un evento con fotografía")
+            check(operador.request(eventos,"POST",evento,operatorcsrf)[1]['id']==ev['id'],"Un reenvío HTTP no duplica la observación")
+            check(operador.request(eventos,"POST",dict(evento,descripcion="Otro contenido con igual UUID"),operatorcsrf)[0]==409,"Un identificador usado con otro contenido informa conflicto")
+            cuaderno=admin.request(cuadernoRuta)[1];evVista=cuaderno['eventos'][0];fid=evVista['fotos'][0]['id']
+            import base64
+            check(admin.request(f"/api/fotos/{fid}")[1]==base64.b64decode(foto),"Se recupera el archivo fotográfico original por HTTP")
+            check(otro.request(f"/api/fotos/{fid}")[0]==404,"La fotografía exige acceso a su empresa")
+            tarea={"operacionId":str(uuid4()),"tipo":"Tratamiento HTTP","descripcion":"Intervención indicada por agronomía","eventoId":ev['id'],"responsable":"Operario HTTP","asignadoUsuarioId":uid,"fechaPrevista":(hoy-timedelta(days=2)).isoformat()}
+            tareaRuta=f"/api/campanas/{operativo['id']}/tareas"
+            check(operador.request(tareaRuta,"POST",tarea,operatorcsrf)[0]==403,"Operarios no planifican tratamientos")
+            status,t,_=tecnico.request(tareaRuta,"POST",tarea,tecnicocsrf)
+            check(status==200,"Agronomía indica una intervención vinculada al evento")
+            task=admin.request(cuadernoRuta)[1]['tareas'][0]
+            jornada={"operacionId":str(uuid4()),"versionTarea":task['version'],"fecha":(hoy-timedelta(days=2)).isoformat(),"ejecutor":"Operario HTTP","trabajoRealizado":"Primer sector del tratamiento completado","recursos":[{"clase":"Insumo","nombre":"Producto de prueba","cantidad":2,"unidad":"L","costoUnitario":0}]}
+            jRuta=f"/api/tareas/{t['id']}/jornadas"
+            check(operador.request(jRuta,"POST",jornada,operatorcsrf)[0]==200,"El ejecutor asignado registra una jornada con recursos")
+            check(operador.request(jRuta,"POST",jornada,operatorcsrf)[0]==200,"Reintentar la jornada devuelve la operación confirmada")
+            task=admin.request(cuadernoRuta)[1]['tareas'][0]
+            jornada2=dict(jornada,operacionId=str(uuid4()),versionTarea=task['version'],fecha=(hoy-timedelta(days=1)).isoformat(),costoTrabajo=100,moneda="UYU",recursos=[{"clase":"Maquinaria","nombre":"Equipo HTTP","cantidad":2,"unidad":"horas","costoUnitario":25}])
+            check(operador.request(jRuta,"POST",jornada2,operatorcsrf)[0]==403,"El operario no incorpora precios reservados")
+            check(admin.request(jRuta,"POST",jornada2,csrf)[0]==200,"Administración registra la segunda jornada con costos")
+            vista=operador.request(cuadernoRuta)[1]
+            check(not vista['puedeVerCostos'] and vista['costos']==[] and all(j['total'] is None for j in vista['tareas'][0]['jornadas']),"La respuesta del operario no filtra importes reservados")
+            task=admin.request(cuadernoRuta)[1]['tareas'][0]
+            check(tecnico.request(f"/api/tareas/{t['id']}/estado","POST",{"version":task['version'],"estado":"Finalizada","motivo":"Trabajo de ambas jornadas completado"},tecnicocsrf)[0]==204,"Agronomía finaliza la intervención de varias jornadas")
+            evaluacion={"fecha":hoy.isoformat(),"resultado":"Favorable","observaciones":"En la revisión se observa disminución del problema"}
+            check(tecnico.request(f"/api/tareas/{t['id']}/evaluaciones","POST",evaluacion,tecnicocsrf)[0]==200,"La revisión posterior se registra por separado")
+            vista=admin.request(cuadernoRuta)[1]
+            check(vista['costos'][0]['total']==150 and vista['tareas'][0]['evaluaciones'][0]['diasDesdeUltimaJornada']==1,"El total y el tiempo hasta revisión se calculan con datos reales")
+            mapa=admin.request('/api/mapa')[1]
+            check(any(r['eventos'] for r in mapa),"El mapa recibe eventos con ubicación autorizada")
+            geo=json.dumps({"type":"Polygon","coordinates":[[[-57.962,-33.248],[-57.96,-33.248],[-57.96,-33.246],[-57.962,-33.248]]]})
+            version=admin.request(f"/api/potreros/{asignado['id']}")[1]['version']
+            check(tecnico.request(f"/api/potreros/{asignado['id']}/limites","POST",{"version":version,"geoJson":geo,"motivo":"Delimitar área agrícola de prueba"},tecnicocsrf)[0]==204,"Agronomía conserva un límite geográfico con historial")
+            check(operador.request('/api/campo')[0]==200,"La pantalla de campo prepara solo datos autorizados")
+            check(otro.request(cuadernoRuta)[0]==404,"La campaña operacional no se filtra a otra empresa")
+            for path in [f"/campanas/{operativo['id']}/cuaderno",f"/empresas/{empresa}/usuarios",f"/empresas/{empresa}/informes",f"/empresas/{empresa}/historia",'/campo/','/mapa/','/campo/sw.js']:
+                check(admin.request(path)[0]==200,"Carga la pantalla o recurso: "+path)
+            miembro=next(m for m in admin.request(miembros)[1] if m['email']==cuenta['email'])
+            baja=dict(cuenta,claveInicial="",version=miembro['version'],activa=False,motivo="Deshabilitar acceso de prueba")
+            check(admin.request(miembros,"POST",baja,csrf)[0]==204,"Se deshabilita el acceso sin borrar la cuenta ni su trabajo")
+            check(operador.request(cuadernoRuta)[0]==404,"Revocar el acceso se aplica también a una sesión ya iniciada")
+            check(admin.request(miembros,"POST",baja,csrf)[0]==409,"Los permisos no se sobrescriben con una versión vieja")
+            check(admin.request("/Account/Register")[0] == 404, "No hay registro público de cuentas")
+            check(admin.request("/Account/Logout", "POST", {}, csrf, form=True)[0] == 200 and admin.request("/api/empresas")[0] == 401,
+                "Salir elimina el acceso autenticado")
+            print(f"\n{count} comprobaciones HTTP correctas.", flush=True)
+        except Exception:
+            print(logpath.read_text(encoding="utf-8")[-6000:], file=sys.stderr)
+            raise
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                process.kill(); process.wait()
+

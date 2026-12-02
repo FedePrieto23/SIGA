@@ -1,0 +1,37 @@
+@page "/empresas/{Id:int}/informes"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject CatalogoService Catalogo
+@inject AuthenticationStateProvider Auth
+<PageTitle>Antecedentes y costos · SIGA</PageTitle>
+<a class="breadcrumb" href="@($"/empresas/{Id}")">← Volver a la empresa</a>
+<p class="eyebrow">APRENDER DE LO REGISTRADO</p><h1>Problemas y resultados<span class="heading-period">.</span></h1>
+<p>Antecedentes observados en tus establecimientos autorizados. Un resultado favorable no demuestra por sí solo que el tratamiento haya sido su causa.</p>
+@if(error is not null){<p class="message error" role="alert">@error</p>}
+@if(cuadernos is not null){
+    <section class="panel form-panel report-filters"><div class="form-grid"><label>Potrero<select @bind="potreroId"><option value="0">Todos los autorizados</option>@foreach(var c in cuadernos.DistinctBy(c=>c.Potrero.Id)){<option value="@c.Potrero.Id">@c.Establecimiento.Nombre · @c.Potrero.Nombre</option>}</select></label><label>Tipo de problema<input @bind="tipo" @bind:event="oninput" placeholder="Ej.: plaga" /></label><label>Desde<InputDate @bind-Value="desde" /></label><label>Hasta<InputDate @bind-Value="hasta" /></label></div><p class="field-help">El período filtra la ocurrencia de eventos y las jornadas ejecutadas. Las revisiones posteriores de esos tratamientos se muestran aunque se hayan realizado después.</p></section>
+    @if(desde.HasValue && hasta.HasValue && desde>hasta){<p class="message error">La fecha desde no puede ser posterior a hasta.</p>}
+    else {
+    <div class="campaign-summary"><div><strong>@Eventos.Count</strong><span>eventos activos en el período</span></div><div><strong>@Tareas.Count(t=>t.Estado=="Finalizada")</strong><span>intervenciones finalizadas</span></div><div><strong>@Tareas.Count(t=>t.Estado=="Finalizada"&&!t.Evaluaciones.Any(v=>v.Activa))</strong><span>sin evaluación posterior</span></div></div>
+    <section class="panel"><div class="panel-heading"><h2>Frecuencia y revisiones</h2></div><div class="table-wrap"><table><thead><tr><th>Tipo registrado</th><th>Eventos</th><th>Intervenciones</th><th>Revisiones</th><th>Resultados observados</th></tr></thead><tbody>
+    @foreach(var grupo in Eventos.GroupBy(e=>e.Tipo.Trim().ToUpperInvariant())){var ids=grupo.Select(e=>e.Id).ToList();var tareas=Tareas.Where(t=>t.EventoId.HasValue&&ids.Contains(t.EventoId.Value)).ToList();var revisiones=tareas.SelectMany(t=>t.Evaluaciones).Where(v=>v.Activa).ToList();<tr><td>@grupo.First().Tipo</td><td>@grupo.Count()</td><td>@tareas.Count</td><td>@revisiones.Count</td><td>@string.Join(" · ",revisiones.GroupBy(v=>v.Resultado).Select(g=>$"{g.Key}: {g.Count()}"))</td></tr>}
+    </tbody></table></div>@if(!Eventos.Any()){<div class="empty-state">No hay eventos activos que coincidan con los filtros.</div>}</section>
+    <section class="panel"><div class="panel-heading"><h2>Comparar intervenciones</h2></div><p class="field-help">Se usa la última revisión activa de cada tarea. Los tratamientos sin revisión quedan separados, y la cantidad de casos acompaña cada resultado.</p><div class="table-wrap"><table><thead><tr><th>Tratamiento registrado</th><th>Tareas finalizadas</th><th>Con revisión</th><th>Último resultado</th><th>Días hasta revisión</th></tr></thead><tbody>
+    @foreach(var grupo in Tareas.Where(t=>t.Estado=="Finalizada").GroupBy(t=>t.Tipo.Trim().ToUpperInvariant())){var revisiones=grupo.Select(t=>t.Evaluaciones.Where(v=>v.Activa).OrderByDescending(v=>v.Fecha).ThenByDescending(v=>v.Id).FirstOrDefault()).Where(v=>v is not null).ToList();<tr><td>@grupo.First().Tipo</td><td>@grupo.Count()</td><td>@revisiones.Count · sin revisión @(grupo.Count()-revisiones.Count)</td><td>@string.Join(" · ",revisiones.GroupBy(v=>v!.Resultado).Select(g=>$"{g.Key}: {g.Count()}"))</td><td>@(revisiones.Any()?revisiones.Average(v=>v!.DiasDesdeUltimaJornada).ToString("N1")+" días, promedio":"Sin revisión")</td></tr>}
+    </tbody></table></div></section>
+    <section class="panel"><div class="panel-heading"><h2>Problemas por zona</h2></div><p class="field-help">Conteos de observaciones registradas, sin suponer que todos los potreros tuvieron la misma cantidad de recorridas.</p><div class="table-wrap"><table><thead><tr><th>Establecimiento / potrero</th><th>Eventos del período</th><th>Tipos registrados</th></tr></thead><tbody>@foreach(var c in Seleccion.GroupBy(c=>c.Potrero.Id)){var ids=c.SelectMany(x=>x.Eventos).Select(e=>e.Id).ToList();var eventos=Eventos.Where(e=>ids.Contains(e.Id)).ToList();<tr><td>@c.First().Establecimiento.Nombre / @c.First().Potrero.Nombre</td><td>@eventos.Count</td><td>@string.Join(" · ",eventos.GroupBy(e=>e.Tipo).Select(g=>$"{g.Key}: {g.Count()}"))</td></tr>}</tbody></table></div></section>
+    @if(Seleccion.Any(c=>c.PuedeVerCostos)){<section class="cost-sheet"><h2>Costos reales del período</h2><p>Jornadas activas de las intervenciones seleccionadas. No incluye presupuestos ni convierte monedas.</p>@foreach(var grupo in Tareas.SelectMany(t=>t.Jornadas).Where(j=>j.Activa&&EnPeriodo(j.Fecha)&&j.Total.HasValue).GroupBy(j=>j.Moneda)){<div class="cost-total"><span>@grupo.Key</span><strong>@grupo.Sum(j=>j.Total??0).ToString("N2")</strong></div>}</section>}
+    <section class="operation-section"><h2>Volver a la evidencia</h2>@foreach(var c in Seleccion){<a class="report-campaign" href="@($"/campanas/{c.Campana.Id}/cuaderno")"><span>@c.Establecimiento.Nombre · @c.Potrero.Nombre</span><b>@c.Campana.Nombre</b><span>Abrir cuaderno ↗</span></a>}</section>
+    }
+}
+@code{
+    [Parameter]public int Id{get;set;}
+    private List<CuadernoVista>? cuadernos;private string? error;private int potreroId;private string tipo="";private DateOnly? desde,hasta;
+    private IEnumerable<CuadernoVista> Seleccion=>(cuadernos??[]).Where(c=>potreroId==0||c.Potrero.Id==potreroId);
+    private bool EnPeriodo(DateOnly f)=>(!desde.HasValue||f>=desde)&&(!hasta.HasValue||f<=hasta);
+    private List<EventoVista> Eventos=>Seleccion.SelectMany(c=>c.Eventos).Where(e=>e.Activo&&EnPeriodo(DateOnly.FromDateTime(e.FechaOcurrencia.Date))&&e.Tipo.Contains(tipo.Trim(),StringComparison.OrdinalIgnoreCase)).ToList();
+    private List<TareaVista> Tareas=>Seleccion.SelectMany(c=>c.Tareas).Where(t=>string.IsNullOrWhiteSpace(tipo)
+        ? EnPeriodo(t.FechaPrevista)||t.Jornadas.Any(j=>j.Activa&&EnPeriodo(j.Fecha))||(t.EventoId.HasValue&&Eventos.Any(e=>e.Id==t.EventoId))
+        : t.EventoId.HasValue&&Eventos.Any(e=>e.Id==t.EventoId)).ToList();
+    protected override async Task OnParametersSetAsync(){cuadernos=null;error=null;try{var actor=(await Auth.GetAuthenticationStateAsync()).User;await Catalogo.Empresa(actor,Id);List<CuadernoVista> lista=[];foreach(var e in await Catalogo.Establecimientos(actor,Id))foreach(var p in await Catalogo.Potreros(actor,e.Id))foreach(var c in await Catalogo.Campanas(actor,p.Id))lista.Add(await Catalogo.Cuaderno(actor,c.Id));cuadernos=lista;}catch(ReglaException e){error=e.Message;}}
+}

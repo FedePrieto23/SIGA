@@ -1,0 +1,117 @@
+@page "/campanas/{Id:int}/cuaderno"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject CatalogoService Catalogo
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Cuaderno de campaña · SIGA</PageTitle>
+@if(error is not null){<p class="message error" role="alert">@error</p>}
+@if(mensaje is not null){<p class="message success" role="status">@mensaje</p>}
+@if(datos is not null) {
+    <a class="breadcrumb" href="@($"/potreros/{datos.Potrero.Id}/campanas")">← @datos.Potrero.Nombre · Sus campañas</a>
+    <section class="campaign-heading"><div><p class="eyebrow">EL CUADERNO EN ACCIÓN / @datos.Establecimiento.Nombre</p><h1>@datos.Campana.Nombre<span class="heading-period">.</span></h1><p>@datos.Campana.Cultivo · @datos.Potrero.Nombre · @(Abierta?"Campaña abierta":"Campaña cerrada")</p></div><div class="season-mark" aria-hidden="true"><span>OBSERVAR</span><b>✳</b><span>ACTUAR · REVISAR</span></div></section>
+    <div class="campaign-summary"><div><strong>@datos.Eventos.Count(e=>e.Activo).ToString("00")</strong><span>observaciones activas</span></div><div><strong>@datos.Tareas.Count(t=>t.Estado is "Pendiente" or "En curso").ToString("00")</strong><span>tareas pendientes o en curso</span></div><div><strong>@datos.Tareas.Count(t=>t.Estado=="Finalizada" && !t.Evaluaciones.Any(v=>v.Activa)).ToString("00")</strong><span>finalizadas sin evaluación</span></div></div>
+    <div class="toolbar"><div class="row-actions">
+        @if(Abierta && datos.PuedeRegistrar){<button class="button" @onclick="NuevoEvento">+ Registrar observación</button>}
+        @if(Abierta && datos.PuedeGestionar){<button class="button secondary" @onclick="() => NuevaTarea(null)">+ Planificar tarea</button>}
+        <a class="text-button" href="/campo/" data-enhance-nav="false">Abrir pantalla de campo sin conexión ↗</a>
+    </div></div>
+    @if(formulario=="evento") {
+        <section class="panel form-panel"><p class="eyebrow">LO QUE PASÓ EN EL CAMPO</p><h2>@(editando.HasValue?"Rectificar observación":"Nueva observación")</h2>
+        <EditForm Model="evento" OnValidSubmit="GuardarEvento" FormName="evento"><DataAnnotationsValidator/><ValidationSummary/>
+            <div class="form-grid"><label>Tipo de evento<InputText @bind-Value="evento.Tipo" placeholder="Plaga, enfermedad, clima…" /></label><label>Fecha y hora de ocurrencia<InputDate @bind-Value="evento.FechaOcurrencia" Type="InputDateType.DateTimeLocal" /></label></div>
+            <label>Qué observaste<InputTextArea @bind-Value="evento.Descripcion" rows="3" /></label>
+            <div class="form-grid"><label>Latitud del evento (opcional)<InputNumber @bind-Value="evento.Latitud" step="any" /></label><label>Longitud del evento (opcional)<InputNumber @bind-Value="evento.Longitud" step="any" /></label></div>
+            <FotosCarga @key="evento" Fotos="evento.Fotos" />
+            @if(editando.HasValue){<label>Motivo de la rectificación<InputText @bind-Value="evento.Motivo" /></label><p class="field-help">Las fotos anteriores permanecen; las nuevas se agregan como evidencia adicional.</p>}
+            <div class="form-actions"><button type="submit" class="button" disabled="@ocupado">Guardar observación</button><button type="button" class="button secondary" @onclick="Cancelar">Cancelar</button></div>
+        </EditForm></section>
+    }
+    @if(formulario=="tarea") {
+        <section class="panel form-panel"><p class="eyebrow">LO QUE SE INDICA HACER</p><h2>@(editando.HasValue?"Rectificar tarea":"Planificar una tarea")</h2>
+        <EditForm Model="tarea" OnValidSubmit="GuardarTarea" FormName="tarea"><DataAnnotationsValidator/><ValidationSummary/>
+            <div class="form-grid"><label>Tipo de trabajo<InputText @bind-Value="tarea.Tipo" placeholder="Siembra, fumigación, laboreo…" /></label><label>Fecha prevista<InputDate @bind-Value="tarea.FechaPrevista" /></label></div>
+            <label>Instrucciones<InputTextArea @bind-Value="tarea.Descripcion" rows="3" /></label>
+            <label>Evento de origen<InputSelect @bind-Value="tarea.EventoId"><option value="">Trabajo planificado sin evento previo</option>@foreach(var e in datos.Eventos.Where(e=>e.Activo)){<option value="@e.Id">#@e.Id · @e.Tipo · @e.FechaOcurrencia.ToString("dd/MM/yyyy")</option>}</InputSelect></label>
+            <label class="checkbox"><InputCheckbox @bind-Value="tarea.Externa" /> Trabajo de un tercero</label>
+            <label>Responsable o empresa contratista<InputText @bind-Value="tarea.Responsable" /></label>
+            <label>Cuenta que podrá registrar las jornadas<InputSelect @bind-Value="tarea.AsignadoUsuarioId"><option value="">Sin cuenta asignada: registra administración o agronomía</option>@foreach(var u in datos.Usuarios){<option value="@u.Id">@u.Nombre · @u.Rol</option>}</InputSelect></label>
+            @if(editando.HasValue){<label>Motivo de la rectificación<InputText @bind-Value="tarea.Motivo" /></label>}
+            <div class="form-actions"><button type="submit" class="button" disabled="@ocupado">Guardar tarea</button><button type="button" class="button secondary" @onclick="Cancelar">Cancelar</button></div>
+        </EditForm></section>
+    }
+    @if(formulario=="jornada" && elegida is not null) {
+        <section class="panel form-panel"><p class="eyebrow">EL TRABAJO QUE REALMENTE SE HIZO</p><h2>Jornada · @elegida.Tipo</h2>
+        <EditForm Model="jornada" OnValidSubmit="GuardarJornada" FormName="jornada"><DataAnnotationsValidator/><ValidationSummary/>
+            <div class="form-grid"><label>Fecha de ejecución<InputDate @bind-Value="jornada.Fecha" /></label><label>Quién realizó el trabajo<InputText @bind-Value="jornada.Ejecutor" /></label></div>
+            <label>Trabajo realizado<InputTextArea @bind-Value="jornada.TrabajoRealizado" rows="3" /></label>
+            @if(datos.PuedeVerCostos){<div class="form-grid"><label>Costo del trabajo (sin repetir insumos ni maquinaria)<InputNumber @bind-Value="jornada.CostoTrabajo" min="0" step="0.01" /></label><label>Moneda de toda la jornada<InputSelect @bind-Value="jornada.Moneda"><option>UYU</option><option>USD</option></InputSelect></label></div>}
+            <h3>Recursos utilizados</h3><p class="field-help">Registrá cantidades reales. No se lleva inventario ni stock. Cada precio se conserva con esta jornada.</p>
+            @foreach(var r in jornada.Recursos){<fieldset @key="r"><legend>Recurso @(jornada.Recursos.IndexOf(r)+1)</legend><div class="form-grid"><label>Clase<InputSelect @bind-Value="r.Clase"><option>Insumo</option><option>Maquinaria</option></InputSelect></label><label>Nombre o identificación<InputText @bind-Value="r.Nombre" /></label><label>Cantidad<InputNumber @bind-Value="r.Cantidad" step="0.0001" /></label><label>Unidad<InputText @bind-Value="r.Unidad" placeholder="kg, L, horas…" /></label>@if(datos.PuedeVerCostos){<label>Costo por unidad<InputNumber @bind-Value="r.CostoUnitario" step="0.01" /></label>}</div><button type="button" class="text-button" @onclick="() => jornada.Recursos.Remove(r)">Quitar del formulario</button></fieldset>}
+            <button type="button" class="button secondary" @onclick="() => jornada.Recursos.Add(new())">+ Agregar recurso</button>
+            @if(editando.HasValue){<label>Motivo de la rectificación<InputText @bind-Value="jornada.Motivo" /></label>}
+            <div class="form-actions"><button type="submit" class="button" disabled="@ocupado">Guardar jornada</button><button type="button" class="button secondary" @onclick="Cancelar">Cancelar</button></div>
+        </EditForm></section>
+    }
+    @if(formulario=="evaluacion" && elegida is not null) {
+        <section class="panel form-panel"><p class="eyebrow">EJECUTAR Y RESOLVER SON MOMENTOS DISTINTOS</p><h2>Revisar resultado · @elegida.Tipo</h2>
+        <EditForm Model="evaluacion" OnValidSubmit="GuardarEvaluacion" FormName="evaluacion"><DataAnnotationsValidator/><ValidationSummary/>
+            <div class="form-grid"><label>Fecha de revisión<InputDate @bind-Value="evaluacion.Fecha" /></label><label>Resultado observado<InputSelect @bind-Value="evaluacion.Resultado"><option>Favorable</option><option>Parcial</option><option>Sin mejora</option><option>No concluyente</option></InputSelect></label></div>
+            <label>Qué se comprobó<InputTextArea @bind-Value="evaluacion.Observaciones" rows="3" /></label>
+            @if(editando.HasValue){<label>Motivo de la rectificación<InputText @bind-Value="evaluacion.Motivo" /></label>}
+            <div class="form-actions"><button type="submit" class="button" disabled="@ocupado">Guardar evaluación</button><button type="button" class="button secondary" @onclick="Cancelar">Cancelar</button></div>
+        </EditForm></section>
+    }
+    <section class="operation-section"><div class="panel-heading"><div><p class="eyebrow">01 / OBSERVAR</p><h2>Lo que ocurrió</h2></div><label class="checkbox"><input type="checkbox" @bind="inactivos" /> Incluir inactivos</label></div>
+    @if(!datos.Eventos.Any()){<div class="empty-state">Todavía no hay observaciones. Una observación no crea automáticamente una tarea.</div>}
+    @foreach(var e in datos.Eventos.Where(e=>e.Activo || inactivos)){
+        <article class="operation-entry @(!e.Activo?"faded":"")"><div class="operation-number">E / @e.Id.ToString("00")</div><div class="operation-content"><div class="season-title"><h3>@e.Tipo</h3><time>@e.FechaOcurrencia.ToString("dd/MM/yyyy HH:mm zzz")</time></div><p class="preserve-lines">@e.Descripcion</p><p class="field-help">Registró @e.Autor · recibido @e.FechaRecepcionUtc.ToString("dd/MM/yyyy HH:mm") UTC · @(e.Activo?"Activo":"Inactivo")</p>
+        @if(e.Latitud.HasValue){<p class="coordinates">@e.Latitud, @e.Longitud · <a href="/mapa/" data-enhance-nav="false">Ubicar en el mapa ↗</a></p>}
+        <div class="photo-gallery">@foreach(var f in e.Fotos){<figure><a href="@($"/api/fotos/{f.Id}")" target="_blank" rel="noopener"><img src="@($"/api/fotos/{f.Id}")" alt="Evidencia de @e.Tipo, fotografía @f.Id" loading="lazy" /></a><figcaption>Captura: @f.AutorCaptura · @(f.FechaCaptura?.ToString("dd/MM/yyyy HH:mm zzz") ?? "Fecha no informada")<br/>@(f.Latitud.HasValue?$"GPS: {f.Latitud}, {f.Longitud}":"Ubicación de captura no informada")<br/>@f.OrigenDatos<br/>Cargó @f.CargadaPor · @f.FechaRecepcionUtc.ToString("dd/MM/yyyy HH:mm") UTC</figcaption></figure>}</div>
+        @if(Abierta){<div class="row-actions">@if(e.Activo && datos.PuedeRegistrar && (datos.PuedeGestionar || e.Autor==actor.Identity?.Name)){<button class="text-button" @onclick="() => EditarEvento(e)">Rectificar / agregar fotos</button>}@if(datos.PuedeGestionar){@if(e.Activo){<button class="text-button" @onclick="() => NuevaTarea(e.Id)">Indicar intervención ↗</button>}<CambioEstado Activo="e.Activo" Version="e.Version" OnConfirmar='s=>Ejecutar(()=>Catalogo.EstadoEvento(actor,e.Id,s),"Estado de la observación actualizado.")' />}</div>}
+        </div></article>
+    }</section>
+    <section class="operation-section"><div class="panel-heading"><div><p class="eyebrow">02 / ACTUAR Y REVISAR</p><h2>Las intervenciones</h2></div><span>@datos.Tareas.Count tareas</span></div>
+    @if(!datos.Tareas.Any()){<div class="empty-state">Todavía no se planificaron tareas en esta campaña.</div>}
+    @foreach(var t in datos.Tareas){<article class="task-entry" @key="t.Version"><div class="season-title"><div><p class="eyebrow">T / @t.Id.ToString("00") · @(t.Externa?"TRABAJO EXTERNO":"TRABAJO INTERNO")</p><h3>@t.Tipo</h3></div><span class="badge">@t.Estado</span></div><p class="preserve-lines">@t.Descripcion</p><p>Responsable: <b>@t.Responsable</b> · previsto @t.FechaPrevista.ToString("dd/MM/yyyy") · @(t.EventoId.HasValue?$"Origen: evento #{t.EventoId}":"Planificada sin evento previo")</p>
+        @if(Abierta){<div class="row-actions">@if(t.Estado is "Pendiente" or "En curso"){@if(datos.PuedeGestionar || t.AsignadoUsuarioId==usuarioId){<button class="text-button" @onclick="() => NuevaJornada(t)">+ Registrar jornada</button>}@if(datos.PuedeGestionar){<button class="text-button" @onclick="() => EditarTarea(t)">Rectificar planificación</button>}}
+        @if(datos.PuedeGestionar){<details><summary>Cambiar estado</summary><div class="state-change"><label>Estado<select @bind="estadoTarea"><option>En curso</option><option>Finalizada</option><option>Cancelada</option><option>Pendiente</option></select></label><label>Motivo<input @bind="motivoEstado" /></label><button class="button secondary" disabled="@ocupado" @onclick="()=>CambiarTarea(t)">Confirmar estado</button></div></details>}</div>}
+        <div class="task-history"><h4>Jornadas de ejecución</h4>@if(!t.Jornadas.Any(j=>j.Activa)){<p class="muted">Sin ejecución registrada.</p>}
+        @foreach(var j in t.Jornadas.Where(j=>j.Activa || inactivos)){<div class="execution-entry @(!j.Activa?"faded":"")"><b>@j.Fecha.ToString("dd/MM/yyyy") · @j.Ejecutor @(!j.Activa?"· Inactiva":"")</b><p class="preserve-lines">@j.TrabajoRealizado</p><small>Registró @j.Autor</small>@foreach(var r in j.Recursos){<p class="resource-line">@r.Clase · @r.Nombre: @r.Cantidad.ToString("N2") @r.Unidad @if(r.CostoUnitario.HasValue){<span> × @r.CostoUnitario.Value.ToString("N2") @j.Moneda</span>}</p>}@if(j.Total.HasValue){<p><b>Total: @j.Total.Value.ToString("N2") @j.Moneda</b> · trabajo @j.CostoTrabajo?.ToString("N2") + recursos</p>}
+        @if(datos.PuedeGestionar && Abierta && j.Activa && t.Estado is "Pendiente" or "En curso"){<div class="row-actions"><button class="text-button" @onclick="()=>EditarJornada(t,j)">Rectificar jornada</button><details><summary>Inactivar con motivo</summary><label>Motivo<input @bind="motivoEstado" /></label><button class="button secondary" @onclick='()=>Inactivar("Jornada",j.Id,j.Version)'>Confirmar inactivación</button></details></div>}</div>}
+        <h4>Revisiones posteriores</h4>@if(t.Estado=="Finalizada" && !t.Evaluaciones.Any(v=>v.Activa)){<p class="review-pending">Finalizada · resultado pendiente de evaluación.</p>}
+        @foreach(var v in t.Evaluaciones.Where(v=>v.Activa || inactivos)){<div class="evaluation-entry @(!v.Activa?"faded":"")"><b>@v.Resultado · @v.Fecha.ToString("dd/MM/yyyy") @(!v.Activa?"· Inactiva":"")</b><p class="preserve-lines">@v.Observaciones</p><small>@v.Evaluador · @v.DiasDesdeUltimaJornada días desde la última jornada activa</small>@if(datos.PuedeGestionar && v.Activa){<div class="row-actions"><button class="text-button" @onclick="()=>EditarEvaluacion(t,v)">Rectificar evaluación</button><details><summary>Inactivar con motivo</summary><label>Motivo<input @bind="motivoEstado" /></label><button class="button secondary" @onclick='()=>Inactivar("Evaluación",v.Id,v.Version)'>Confirmar inactivación</button></details></div>}</div>}
+        @if(datos.PuedeGestionar && t.Estado=="Finalizada"){<button class="button secondary" @onclick="()=>NuevaEvaluacion(t)">+ Revisar resultado</button>}
+        </div></article>}
+    </section>
+    @if(datos.PuedeVerCostos){<section class="cost-sheet"><p class="eyebrow">03 / RECURSOS REALES</p><h2>El costo de esta campaña</h2><p>Solo jornadas activas. Trabajo + cantidades × precios registrados. No se mezclan monedas ni se vuelve a sumar el total de cada jornada.</p>@if(!datos.Costos.Any()){<p>Sin costos registrados.</p>}@foreach(var total in datos.Costos){<div class="cost-total"><span>@total.Moneda</span><strong>@total.Total.ToString("N2")</strong></div>}</section>}
+    <div class="secondary-actions"><a href="@($"/empresas/{datos.Establecimiento.EmpresaId}/informes")">Consultar problemas y resultados ↗</a>@if(datos.Rol=="Administrador"){<a href="@($"/empresas/{datos.Establecimiento.EmpresaId}/historia")">Historial de cambios ↗</a>}</div>
+}
+@code {
+    [Parameter]public int Id{get;set;}
+    private CuadernoVista? datos;
+    private ClaimsPrincipal actor=new();private string? usuarioId;
+    private string? error,mensaje,formulario;private int? editando;private bool ocupado,inactivos;
+    private EventoInput evento=new();private TareaInput tarea=new();private JornadaInput jornada=new();private EvaluacionInput evaluacion=new();private TareaVista? elegida;
+    private string estadoTarea="Finalizada",motivoEstado="";
+    private bool Abierta=>datos?.Campana.FechaCierre is null;
+    protected override async Task OnParametersSetAsync(){actor=(await Auth.GetAuthenticationStateAsync()).User;usuarioId=actor.FindFirst(ClaimTypes.NameIdentifier)?.Value;datos=null;Cancelar();await Cargar();}
+    private async Task Cargar(){try{datos=await Catalogo.Cuaderno(actor,Id);}catch(ReglaException ex){error=ex.Message;}}
+    private void Cancelar(){formulario=null;editando=null;elegida=null;}
+    private void Abrir(string tipo,int? id=null){Cancelar();formulario=tipo;editando=id;error=null;mensaje=null;}
+    private void NuevoEvento(){Abrir("evento");evento=new();}
+    private void EditarEvento(EventoVista e){Abrir("evento",e.Id);evento=new(){Tipo=e.Tipo,Descripcion=e.Descripcion,FechaOcurrencia=e.FechaOcurrencia,Latitud=e.Latitud,Longitud=e.Longitud,Version=e.Version};}
+    private void NuevaTarea(int? eventoId){Abrir("tarea");tarea=new(){EventoId=eventoId};}
+    private void EditarTarea(TareaVista t){Abrir("tarea",t.Id);tarea=new(){Tipo=t.Tipo,Descripcion=t.Descripcion,FechaPrevista=t.FechaPrevista,EventoId=t.EventoId,Responsable=t.Responsable,Externa=t.Externa,AsignadoUsuarioId=t.AsignadoUsuarioId,Version=t.Version};}
+    private void NuevaJornada(TareaVista t){Abrir("jornada");elegida=t;jornada=new(){VersionTarea=t.Version,Ejecutor=t.Responsable};}
+    private void EditarJornada(TareaVista t,JornadaVista j){Abrir("jornada",j.Id);elegida=t;jornada=new(){Version=j.Version,VersionTarea=t.Version,Fecha=j.Fecha,Ejecutor=j.Ejecutor,TrabajoRealizado=j.TrabajoRealizado,CostoTrabajo=j.CostoTrabajo??0,Moneda=j.Moneda,Recursos=j.Recursos.Select(r=>new RecursoInput{Clase=r.Clase,Nombre=r.Nombre,Cantidad=r.Cantidad,Unidad=r.Unidad,CostoUnitario=r.CostoUnitario??0}).ToList()};}
+    private void NuevaEvaluacion(TareaVista t){Abrir("evaluacion");elegida=t;evaluacion=new();}
+    private void EditarEvaluacion(TareaVista t,EvaluacionVista v){Abrir("evaluacion",v.Id);elegida=t;evaluacion=new(){Version=v.Version,Fecha=v.Fecha,Resultado=v.Resultado,Observaciones=v.Observaciones};}
+    private async Task Ejecutar(Func<Task> accion,string exito){if(ocupado)return;ocupado=true;error=null;mensaje=null;try{await accion();Cancelar();await Cargar();mensaje=exito;motivoEstado="";}catch(ReglaException ex){error=ex.Message;}catch(Microsoft.EntityFrameworkCore.DbUpdateException){error="Los datos cambiaron. Recargá antes de reintentar; el formulario sigue disponible.";}finally{ocupado=false;}}
+    private Task GuardarEvento()=>Ejecutar(async()=>{await Catalogo.GuardarEvento(actor,Id,editando,evento);},"Observación y fotos originales conservadas.");
+    private Task GuardarTarea()=>Ejecutar(async()=>{await Catalogo.GuardarTarea(actor,Id,editando,tarea);},"Tarea guardada. La ejecución se registra en jornadas.");
+    private Task GuardarJornada()=>Ejecutar(async()=>{await Catalogo.GuardarJornada(actor,elegida!.Id,editando,jornada);},"Jornada guardada. Finalizá la tarea cuando corresponda.");
+    private Task GuardarEvaluacion()=>Ejecutar(async()=>{await Catalogo.GuardarEvaluacion(actor,elegida!.Id,editando,evaluacion);},"Revisión posterior guardada.");
+    private Task CambiarTarea(TareaVista t)=>Ejecutar(()=>Catalogo.EstadoTarea(actor,t.Id,new(t.Version,estadoTarea,motivoEstado)),"Estado de tarea actualizado.");
+    private Task Inactivar(string entidad,int id,Guid version)=>Ejecutar(()=>Catalogo.InactivarRegistro(actor,entidad,id,new(version,motivoEstado)),"Registro inactivado; su historia permanece.");
+}

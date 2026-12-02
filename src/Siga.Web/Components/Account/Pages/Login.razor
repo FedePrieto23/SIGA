@@ -1,0 +1,50 @@
+@page "/Account/Login"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using Siga.Web.Data
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IdentityRedirectManager RedirectManager
+@inject IConfiguration Configuration
+@inject IWebHostEnvironment Environment
+
+<PageTitle>Ingresar · SIGA</PageTitle>
+<div class="login-grid">
+    <section class="login-intro"><p class="eyebrow">EL TERRENO ES EL PRINCIPIO</p><h1>La tierra cambia.<br /><em>Su historia<br />permanece.</em></h1>
+        <p>Un cuaderno para conocer el campo, recorrer sus potreros y conservar lo que pasa en cada lugar.</p>
+        <div class="login-landscape"><PaisajeCampo /></div>
+    </section>
+    <section class="login-panel"><p class="eyebrow">BIENVENIDO</p><h2>Ingresar a SIGA</h2><p class="muted">Usá tu correo y contraseña para continuar.</p>
+        @if (error is not null) { <p class="message error" role="alert">@error</p> }
+        <EditForm Model="Input" OnValidSubmit="Ingresar" FormName="login" method="post" Enhance="false">
+            <DataAnnotationsValidator /><ValidationSummary />
+            <label for="email">Correo electrónico</label><InputText id="email" @bind-Value="Input.Email" autocomplete="username" />
+            <label for="password">Contraseña</label><InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
+            <button type="submit" class="button full">Ingresar <span aria-hidden="true">↗</span></button>
+        </EditForm>
+        @if (Environment.IsDevelopment() && Configuration.GetValue<bool>("Siga:DemoData"))
+        {
+            <details class="demo-access"><summary>Cuentas para probar la demostración</summary>
+                <p><b>Administrador:</b> admin@siga.demo<br /><b>Técnico con acceso de consulta:</b> tecnico@siga.demo<br /><b>Otra empresa:</b> sur@siga.demo</p>
+                <p>Contraseña de ejemplo: <code>Siga.Demo2026!</code></p>
+            </details>
+        }
+    </section>
+</div>
+@code {
+    [SupplyParameterFromForm] private LoginInput Input { get; set; } = default!;
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    private string? error;
+    protected override void OnInitialized() => Input ??= new();
+    private async Task Ingresar()
+    {
+        var resultado = await SignInManager.PasswordSignInAsync(Input.Email.Trim(), Input.Password, false, lockoutOnFailure: true);
+        if (resultado.Succeeded)
+            RedirectManager.RedirectTo(Uri.TryCreate(ReturnUrl, UriKind.Relative, out _) && !ReturnUrl!.StartsWith("//") ? ReturnUrl : "/");
+        else error = resultado.IsLockedOut ? "Demasiados intentos. Esperá unos minutos antes de volver a intentar." : "No se pudo ingresar. Revisá el correo y la contraseña.";
+    }
+    public sealed class LoginInput
+    {
+        [Required(ErrorMessage = "Ingresá tu correo."), EmailAddress(ErrorMessage = "Revisá el formato del correo.")] public string Email { get; set; } = "";
+        [Required(ErrorMessage = "Ingresá tu contraseña.")] public string Password { get; set; } = "";
+    }
+}
