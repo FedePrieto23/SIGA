@@ -1,3 +1,4 @@
+using Siga.Api.Repositories;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -37,7 +38,9 @@ public static class SigaBackend
             options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
             options.Lockout.MaxFailedAccessAttempts = 5;
         }).AddEntityFrameworkStores<ApplicationDbContext>().AddSignInManager().AddDefaultTokenProviders();
+        services.AddScoped<IEmpresasRepository, EmpresasRepository>();
         services.AddScoped<CatalogoService>();
+        services.AddScoped<IEmpresasService>(sp => sp.GetRequiredService<CatalogoService>());
         services.AddScoped<UsuariosService>();
         services.AddControllersWithViews().AddApplicationPart(typeof(CatalogoController).Assembly);
     }

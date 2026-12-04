@@ -17,7 +17,9 @@ dotnet run --project src/Siga.Api --launch-profile Siga.Api
 dotnet run --project src/Siga.Web --launch-profile "SIGA con API"
 ```
 
-**Avance.** Los controladores, servicios de negocio, entidades y migraciones de EF Core están en `src/Siga.Api`. La portada de Blazor consulta el perfil, lista las empresas y permite dar de alta una empresa por HTTP. El navegador envía las solicitudes al mismo origen de la web y el servidor las reenvía a la API. El resto de las pantallas Blazor y el ingreso todavía usan servicios locales. El próximo paso es conectar la ficha de empresa y sus establecimientos. React Native queda para una etapa posterior.
+**Directorio de empresas.** En el perfil «SIGA con API», la página de inicio de Blazor consulta el perfil y las empresas con `HttpClient` en C#. La API identifica al usuario por su sesión. Para seguir el listado en Visual Studio, abrí `Home.razor`, `DirectorioClient.cs`, la acción `Empresas` de `CatalogoController.cs`, `IEmpresasService.cs`, `CatalogoService.cs`, `IEmpresasRepository.cs` y `EmpresasRepository.cs`. El repositorio usa EF Core para recuperar las pertenencias activas del usuario y ordenar las empresas por nombre. El formulario de alta conserva el envío con token antifalsificación y vuelve a consultar el listado al guardar.
+
+Para probar el aislamiento de los datos de ejemplo, ingresá con `admin@siga.demo` y comprobá que figura Agro Norte. Abrí una ventana privada con `sur@siga.demo` y comprobá que figura Agro Sur. El ingreso y las demás pantallas Blazor todavía usan servicios locales. Quedan pendientes la ficha de empresa por API y la app React Native.
 
 En esta etapa local los dos procesos usan la misma base SQLite de la web y sus claves de sesión. La web prepara las cuentas de demostración en desarrollo. Para una instalación publicada habrá que configurar la base y la autenticación del entorno.
 

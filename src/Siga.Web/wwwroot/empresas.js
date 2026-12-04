@@ -4,14 +4,6 @@ async function consultar(ruta) {
     return respuesta.json();
 }
 
-export async function cargar() {
-    const [perfil, empresas] = await Promise.all([
-        consultar("/api/perfil"),
-        consultar("/api/empresas")
-    ]);
-    return { perfil, empresas };
-}
-
 export async function crear(empresa) {
     const { token } = await consultar("/api/csrf");
     const respuesta = await fetch("/api/empresas", {

@@ -1,8 +1,8 @@
 @page "/"
 @attribute [Authorize]
-@rendermode InteractiveServer
-@inject IJSRuntime JS
-@implements IAsyncDisposable
+@inject DirectorioClient Api
+@inject CatalogoService Catalogo
+@inject IConfiguration Configuracion
 
 <PageTitle>Tu territorio · SIGA</PageTitle>
 <section class="territory-hero">
@@ -14,80 +14,34 @@
     <div class="hero-landscape"><span class="plate-label">EL CAMPO, EN PERSPECTIVA</span><PaisajeCampo /></div>
 </section>
 @if (error is not null) { <p class="message error" role="alert">@error</p> }
-@if (mensaje is not null) { <p class="message success" role="status">@mensaje</p> }
-<section class="directory-section" id="empresas">
-    <div class="directory-heading"><div><p class="eyebrow">REGISTRO DEL TERRITORIO</p><h2>Tus empresas<span class="heading-period">.</span></h2></div>
-        <div class="directory-tools">@if (empresas is not null) { <span class="directory-count">@empresas.Count.ToString("00") <small>en tu acceso</small></span> }
-        @if (perfil?.AdministradorPlataforma == true) { <button class="button" @onclick="() => mostrarAlta = !mostrarAlta">+ Nueva empresa</button> }</div>
-    </div>
-    @if (mostrarAlta) { <section class="panel form-panel"><p class="eyebrow">AMPLIAR EL REGISTRO</p><h2>Nueva empresa</h2><EditForm Model="nueva" OnValidSubmit="Crear" FormName="empresa"><DataAnnotationsValidator /><ValidationSummary />
-        <label for="nombre-empresa">Nombre de la empresa</label><InputText id="nombre-empresa" @bind-Value="nueva.Nombre" />
-        <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar empresa</button><button type="button" class="button secondary" @onclick="() => mostrarAlta = false">Cancelar</button></div>
-    </EditForm></section> }
-    @if (empresas is null && error is null) { <p class="loading-note">Abriendo el cuaderno…</p> }
-    else if (empresas?.Count == 0) { <div class="empty-state"><h3>Tu territorio empieza acá.</h3><p>Necesitás una empresa asignada para recorrer sus establecimientos.</p></div> }
-    else if (empresas is not null) {
-        <div class="company-directory">@for (var i = 0; i < empresas.Count; i++) { var e = empresas[i];
-            <a class="company-entry @(e.Activa ? "" : "entry-inactive")" href="@($"/empresas/{e.Id}")">
-                <span class="folio-number">@((i + 1).ToString("00"))<small>EMPRESA</small></span>
-                <span class="company-entry-name">@e.Nombre<small>@(e.PuedeEditar ? "Administración de empresa" : "Consulta de establecimientos asignados")</small></span>
-                <span class="badge @(e.Activa ? "" : "inactive")">@(e.Activa ? "Activa" : "Inactiva")</span>
-                <span class="entry-action">Explorar <b aria-hidden="true">↗</b></span>
-            </a>
-        }</div>
-    }
-    <div class="directory-footnote"><span>EMPRESA <i>→</i> ESTABLECIMIENTO <i>→</i> POTRERO</span><p>El cultivo cambia. El potrero conserva su historia.</p></div>
-</section>
+@if (Creada == true && error is null) { <p class="message success" role="status">Empresa creada. Ya podés agregar sus establecimientos.</p> }
+<DirectorioEmpresas Empresas="empresas" PuedeCrear="@(perfil?.AdministradorPlataforma == true)" @rendermode="InteractiveServer" />
+
 @code {
-    private List<EmpresaVista>? empresas; private PerfilUsuario? perfil;
-    private EmpresaInput nueva = new(); private string? error, mensaje;
-    private bool mostrarAlta, ocupado;
-    private IJSObjectReference? modulo;
-    private sealed record Directorio(PerfilUsuario Perfil, List<EmpresaVista> Empresas);
+    [CascadingParameter] private HttpContext Contexto { get; set; } = default!;
+    [SupplyParameterFromQuery] private bool? Creada { get; set; }
+    private List<EmpresaVista>? empresas;
+    private PerfilUsuario? perfil;
+    private string? error;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnInitializedAsync()
     {
-        if (!firstRender) return;
         try
         {
-            modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./empresas.js");
-            await Cargar();
+            if (string.IsNullOrWhiteSpace(Configuracion["Siga:ApiUrl"]))
+            {
+                // Compatibilidad con el perfil local que ejecuta un solo proceso.
+                perfil = await Catalogo.Perfil(Contexto.User);
+                empresas = await Catalogo.Empresas(Contexto.User);
+            }
+            else
+            {
+                (perfil, empresas) = await Api.Cargar(Contexto);
+            }
         }
-        catch (JSDisconnectedException) { return; }
-        catch (JSException) { error = "No se pudo cargar el catálogo. Revisá que la API esté iniciada y recargá la página."; }
-        StateHasChanged();
-    }
-
-    private async Task Cargar()
-    {
-        var directorio = await modulo!.InvokeAsync<Directorio>("cargar");
-        perfil = directorio.Perfil;
-        empresas = directorio.Empresas;
-    }
-
-    private async Task Crear()
-    {
-        if (ocupado || modulo is null) return;
-        ocupado = true;
-        mensaje = error = null;
-        try
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            error = await modulo.InvokeAsync<string?>("crear", nueva);
-            if (error is not null) return;
-            nueva = new();
-            mostrarAlta = false;
-            mensaje = "Empresa creada. Ya podés agregar sus establecimientos.";
-            await Cargar();
+            error = "No se pudo cargar el catálogo. Revisá que la API esté iniciada y recargá la página.";
         }
-        catch (JSDisconnectedException) { }
-        catch (JSException) { error = "Revisá la conexión y recargá el listado antes de volver a guardar."; }
-        finally { ocupado = false; }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (modulo is null) return;
-        try { await modulo.DisposeAsync(); }
-        catch (JSDisconnectedException) { }
     }
 }

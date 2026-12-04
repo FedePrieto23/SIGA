@@ -9,7 +9,9 @@ namespace Siga.Web.Controllers;
 public class CatalogoController(CatalogoService catalogo) : ControllerBase
 {
     [HttpGet("perfil")] public async Task<IActionResult> Perfil() => Ok(await catalogo.Perfil(User));
-    [HttpGet("empresas")] public async Task<IActionResult> Empresas() => Ok(await catalogo.Empresas(User));
+    [HttpGet("empresas")]
+    public async Task<IActionResult> Empresas([FromServices] IEmpresasService empresas) =>
+        Ok(await empresas.Empresas(User));
     [HttpGet("empresas/{id:int}")] public async Task<IActionResult> Empresa(int id) => Ok(await catalogo.Empresa(User, id));
     [HttpPost("empresas")] public async Task<IActionResult> CrearEmpresa(EmpresaInput input)
     { var id = await catalogo.CrearEmpresa(User, input); return Created($"/api/empresas/{id}", new { id }); }

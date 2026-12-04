@@ -138,6 +138,10 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             check("Potrero HTTP corregido" in admin.request(f"/establecimientos/{est}")[1], "La pantalla muestra el dato guardado por la API")
 
             otro = Client(); otrocsrf = otro.login("sur@siga.demo")
+            for cliente, propia, ajena in [(admin, "Agro Norte", "Agro Sur"), (otro, "Agro Sur", "Agro Norte")]:
+                status, portada, _ = cliente.request("/")
+                check(status == 200 and propia in portada and ajena not in portada,
+                      f"Blazor muestra {propia} y respeta la sesión al consultar el directorio")
             otraEmpresa = otro.request("/api/empresas")[1][0]["id"]
             check(admin.request(f"/api/empresas/{otraEmpresa}")[0] == 404, "No se consulta la empresa ajena cambiando la URL")
             check(otro.request(f"/api/establecimientos/{est}/potreros")[0] == 404, "No se listan potreros de otra empresa")

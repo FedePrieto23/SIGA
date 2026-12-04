@@ -1,3 +1,4 @@
+using Siga.Web.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Siga.Api;
@@ -20,6 +21,12 @@ if(builder.Configuration["respaldo"] is string archivoRespaldo){RespaldoLocal.Cr
 if(builder.Configuration["verificarRespaldo"] is string archivoRevision){Console.WriteLine("Respaldo íntegro. Fotos originales verificadas: "+RespaldoLocal.Verificar(Path.GetFullPath(archivoRevision)));return;}
 builder.Services.AddSigaBackend(databasePath);
 var apiUrl = builder.Configuration["Siga:ApiUrl"];
+builder.Services.AddScoped<DirectorioClient>();
+builder.Services.AddHttpClient("Siga.Api", http =>
+{
+    if (!string.IsNullOrWhiteSpace(apiUrl)) http.BaseAddress = new Uri(apiUrl.TrimEnd('/') + "/");
+    http.Timeout = TimeSpan.FromSeconds(10);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
 if (!string.IsNullOrWhiteSpace(apiUrl))
 {
     builder.Services.AddReverseProxy().LoadFromMemory(

@@ -1,3 +1,4 @@
+using Siga.Api.Repositories;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
@@ -8,7 +9,8 @@ using Siga.Web.Models;
 namespace Siga.Web.Services;
 
 // Web y API llaman a este mismo servicio: las reglas se comprueban siempre en el servidor.
-public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> factory)
+public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> factory,
+    IEmpresasRepository empresasRepository) : IEmpresasService
 {
     private static string UsuarioId(ClaimsPrincipal actor) =>
         actor.Identity?.IsAuthenticated == true && actor.FindFirstValue(ClaimTypes.NameIdentifier) is string id
@@ -87,15 +89,8 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         return new(user.Email ?? "", user.AdministradorPlataforma);
     }
 
-    public async Task<List<EmpresaVista>> Empresas(ClaimsPrincipal actor)
-    {
-        await using var db = await factory.CreateDbContextAsync();
-        var id = UsuarioId(actor);
-        return await db.PertenenciasEmpresa.AsNoTracking().Where(p => p.UsuarioId == id && p.Activa)
-            .OrderBy(p => p.Empresa.Nombre)
-            .Select(p => new EmpresaVista(p.Empresa.Id, p.Empresa.Nombre, p.Empresa.Activa,
-                p.Empresa.Version, p.Rol == RolEmpresa.Administrador)).ToListAsync();
-    }
+    public Task<List<EmpresaVista>> Empresas(ClaimsPrincipal actor) =>
+        empresasRepository.ListarPorUsuario(UsuarioId(actor));
 
     public async Task<EmpresaVista> Empresa(ClaimsPrincipal actor, int id)
     {
