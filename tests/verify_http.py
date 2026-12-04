@@ -64,12 +64,19 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
     logpath = Path(temp) / "server.log"
     env = os.environ.copy()
     env.update({"ASPNETCORE_ENVIRONMENT":"Development", "Siga__DemoData":"true", "Siga__DatabasePath":str(Path(temp)/"checks.db")})
-    configuration = sys.argv[1] if len(sys.argv) > 1 else "Debug"
+    configuration = next((arg for arg in sys.argv[1:] if not arg.startswith("--")), "Debug")
+    separar_api = "--api-separada" in sys.argv
+    api_base = "http://127.0.0.1:5189"
+    if separar_api:
+        env["Siga__ApiUrl"] = api_base
+    else:
+        env.pop("Siga__ApiUrl", None)
     exe = project / "bin" / configuration / "net10.0" / "Siga.Web.dll"
     with logpath.open("w", encoding="utf-8") as log:
         process = subprocess.Popen(["dotnet", str(exe), "--urls", base, "--contentRoot", str(project)],
             cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
+        api_process = None
         try:
             anonymous = Client()
             for _ in range(100):
@@ -82,6 +89,17 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                     time.sleep(.2)
             else:
                 raise RuntimeError("La aplicación no inició: " + logpath.read_text(encoding="utf-8"))
+            if separar_api:
+                api_project = root / "src" / "Siga.Api"
+                api_dll = api_project / "bin" / configuration / "net10.0" / "Siga.Api.dll"
+                api_process = subprocess.Popen(["dotnet", str(api_dll), "--urls", api_base],
+                    cwd=api_project, env=env, stdout=log, stderr=subprocess.STDOUT)
+                for _ in range(100):
+                    if anonymous.request("/api/empresas")[0] == 401:
+                        break
+                    if api_process.poll() is not None:
+                        raise RuntimeError("La API terminó al iniciar")
+                    time.sleep(.2)
             check(anonymous.request("/api/empresas")[0] == 401, "La API rechaza usuarios anónimos con 401")
             html = anonymous.request("/Account/Login")[1]
             check('lang="es"' in html and "Ingresar a SIGA" in html, "El ingreso se entrega en español")
@@ -231,9 +249,13 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             print(logpath.read_text(encoding="utf-8")[-6000:], file=sys.stderr)
             raise
         finally:
-            process.terminate()
-            try:
-                process.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                process.kill(); process.wait()
+            for server in (api_process, process):
+                if server is None:
+                    continue
+                server.terminate()
+                try:
+                    server.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
 

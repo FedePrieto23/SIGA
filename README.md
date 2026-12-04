@@ -1,6 +1,37 @@
-# SIGA Primera versión local
+# SIGA
 
-## Para abrirla
+## Probar Blazor y la API independiente
+
+1. Abrí `SIGA.slnx` en Visual Studio con el SDK .NET 10.
+2. Seleccioná el perfil de solución **SIGA Web + API** y presioná **F5**.
+3. Ingresá en `http://127.0.0.1:5186/Account/Login` con la cuenta de demostración indicada abajo. Al cambiar desde la versión anterior puede ser necesario iniciar sesión otra vez.
+4. En **Tus empresas**, abrí una empresa. En otra pestaña del mismo navegador, abrí `http://127.0.0.1:5188/api/empresas` para consultar los datos desde la API con la misma sesión. Usá `127.0.0.1` en ambas pestañas.
+
+También podés iniciar los proyectos desde la carpeta de la solución, cada comando en su propia terminal:
+
+```powershell
+dotnet run --project src/Siga.Api --launch-profile Siga.Api
+```
+
+```powershell
+dotnet run --project src/Siga.Web --launch-profile "SIGA con API"
+```
+
+**Avance.** Los controladores, servicios de negocio, entidades y migraciones de EF Core están en `src/Siga.Api`. La portada de Blazor consulta el perfil, lista las empresas y permite dar de alta una empresa por HTTP. El navegador envía las solicitudes al mismo origen de la web y el servidor las reenvía a la API. El resto de las pantallas Blazor y el ingreso todavía usan servicios locales. El próximo paso es conectar la ficha de empresa y sus establecimientos. React Native queda para una etapa posterior.
+
+En esta etapa local los dos procesos usan la misma base SQLite de la web y sus claves de sesión. La web prepara las cuentas de demostración en desarrollo. Para una instalación publicada habrá que configurar la base y la autenticación del entorno.
+
+Para repetir las pruebas desde la carpeta de la solución, con Python y .NET 10:
+
+```powershell
+dotnet build SIGA.slnx
+dotnet run --no-build --project tests/Siga.Checks
+python tests/verify_http.py --api-separada
+```
+
+## Notas de la primera versión local
+
+### Abrir la copia compilada de esa versión
 Hacé doble clic en **Abrir SIGA.cmd**. Se abre en el navegador de esta computadora.
 La aplicación necesita el runtime ASP.NET Core 10, que ya está disponible en la computadora donde se preparó.
 
@@ -40,7 +71,7 @@ Este primer avance no es todavía la entrega final. Varias reglas agrícolas, lo
 - `scripts`: apertura y cierre de la demostración.
 - `Aplicacion/Data`: datos locales que crea la demostración al iniciarse. No se incluyen en el paquete inicial.
 
-La web y los controladores de API están por ahora en el mismo proyecto y comparten CatalogoService. Los componentes Blazor llaman al servicio en el servidor; los controladores exponen el mismo comportamiento por HTTP. Esto evita duplicar las reglas y mantiene pocos proyectos mientras se aprende el recorrido.
+En la primera versión, la web y los controladores de API estaban en el mismo proyecto y comparten CatalogoService. Los componentes Blazor llaman al servicio en el servidor; los controladores exponen el mismo comportamiento por HTTP. Esto evita duplicar las reglas y mantiene pocos proyectos mientras se aprende el recorrido.
 
 ## Base de datos
 Se eligió SQLite para esta demostración para evitar una instalación adicional. SQL Server sigue siendo una alternativa para una etapa posterior; cambiar el proveedor requerirá sus migraciones y una migración de datos si ya hay información a conservar.

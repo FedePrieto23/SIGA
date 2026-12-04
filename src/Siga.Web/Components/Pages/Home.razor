@@ -1,8 +1,8 @@
 @page "/"
 @attribute [Authorize]
 @rendermode InteractiveServer
-@inject CatalogoService Catalogo
-@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
 <PageTitle>Tu territorio · SIGA</PageTitle>
 <section class="territory-hero">
@@ -24,9 +24,9 @@
         <label for="nombre-empresa">Nombre de la empresa</label><InputText id="nombre-empresa" @bind-Value="nueva.Nombre" />
         <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar empresa</button><button type="button" class="button secondary" @onclick="() => mostrarAlta = false">Cancelar</button></div>
     </EditForm></section> }
-    @if (empresas is null) { <p class="loading-note">Abriendo el cuaderno…</p> }
-    else if (empresas.Count == 0) { <div class="empty-state"><h3>Tu territorio empieza acá.</h3><p>Necesitás una empresa asignada para recorrer sus establecimientos.</p></div> }
-    else {
+    @if (empresas is null && error is null) { <p class="loading-note">Abriendo el cuaderno…</p> }
+    else if (empresas?.Count == 0) { <div class="empty-state"><h3>Tu territorio empieza acá.</h3><p>Necesitás una empresa asignada para recorrer sus establecimientos.</p></div> }
+    else if (empresas is not null) {
         <div class="company-directory">@for (var i = 0; i < empresas.Count; i++) { var e = empresas[i];
             <a class="company-entry @(e.Activa ? "" : "entry-inactive")" href="@($"/empresas/{e.Id}")">
                 <span class="folio-number">@((i + 1).ToString("00"))<small>EMPRESA</small></span>
@@ -41,16 +41,53 @@
 @code {
     private List<EmpresaVista>? empresas; private PerfilUsuario? perfil;
     private EmpresaInput nueva = new(); private string? error, mensaje;
-    private bool mostrarAlta, ocupado; private ClaimsPrincipal actor = new();
-    protected override async Task OnInitializedAsync() {
-        actor = (await Auth.GetAuthenticationStateAsync()).User;
-        try { perfil = await Catalogo.Perfil(actor); empresas = await Catalogo.Empresas(actor); }
-        catch (ReglaException e) { error = e.Message; }
+    private bool mostrarAlta, ocupado;
+    private IJSObjectReference? modulo;
+    private sealed record Directorio(PerfilUsuario Perfil, List<EmpresaVista> Empresas);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./empresas.js");
+            await Cargar();
+        }
+        catch (JSDisconnectedException) { return; }
+        catch (JSException) { error = "No se pudo cargar el catálogo. Revisá que la API esté iniciada y recargá la página."; }
+        StateHasChanged();
     }
-    private async Task Crear() {
-        if (ocupado) return; ocupado = true; error = null; mensaje = null;
-        try { await Catalogo.CrearEmpresa(actor, nueva); empresas = await Catalogo.Empresas(actor); nueva = new(); mostrarAlta = false; mensaje = "Empresa creada. Ya podés agregar sus establecimientos."; }
-        catch (Exception e) when (e is ReglaException or Microsoft.EntityFrameworkCore.DbUpdateException) { error = e is ReglaException ? e.Message : "No se pudo guardar. Recargá la información e intentá nuevamente."; }
+
+    private async Task Cargar()
+    {
+        var directorio = await modulo!.InvokeAsync<Directorio>("cargar");
+        perfil = directorio.Perfil;
+        empresas = directorio.Empresas;
+    }
+
+    private async Task Crear()
+    {
+        if (ocupado || modulo is null) return;
+        ocupado = true;
+        mensaje = error = null;
+        try
+        {
+            error = await modulo.InvokeAsync<string?>("crear", nueva);
+            if (error is not null) return;
+            nueva = new();
+            mostrarAlta = false;
+            mensaje = "Empresa creada. Ya podés agregar sus establecimientos.";
+            await Cargar();
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { error = "Revisá la conexión y recargá el listado antes de volver a guardar."; }
         finally { ocupado = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (modulo is null) return;
+        try { await modulo.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
     }
 }

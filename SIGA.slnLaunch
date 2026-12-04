@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "SIGA Web + API",
+    "Projects": [
+      {
+        "Path": "src\\Siga.Api\\Siga.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "Siga.Api"
+      },
+      {
+        "Path": "src\\Siga.Web\\Siga.Web.csproj",
+        "Action": "Start",
+        "DebugTarget": "SIGA con API"
+      }
+    ]
+  }
+]
