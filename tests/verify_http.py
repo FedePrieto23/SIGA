@@ -144,11 +144,17 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                       f"Blazor muestra {propia} y respeta la sesión al consultar el directorio")
             otraEmpresa = otro.request("/api/empresas")[1][0]["id"]
             check(admin.request(f"/api/empresas/{otraEmpresa}")[0] == 404, "No se consulta la empresa ajena cambiando la URL")
+            ficha_ajena = otro.request(f"/empresas/{empresa}")[1]
+            check("en tus accesos" in ficha_ajena and "La Esperanza" not in ficha_ajena,
+                  "La ficha Blazor protege los establecimientos de otra empresa")
             check(otro.request(f"/api/establecimientos/{est}/potreros")[0] == 404, "No se listan potreros de otra empresa")
             check(otro.request(f"/api/estado/Potrero/{pot['id']}", "POST", {"version":pot["version"],"motivo":"Intento sin autorización"}, otrocsrf)[0] == 404,
                 "No se modifica un potrero ajeno por su identificador")
 
             tecnico = Client(); tecnicocsrf = tecnico.login("tecnico@siga.demo")
+            ficha_tecnico = tecnico.request(f"/empresas/{empresa}")[1]
+            check("La Esperanza" in ficha_tecnico and "El Omb" not in ficha_tecnico
+                  and "+ Nuevo establecimiento" not in ficha_tecnico, "La ficha filtra los campos y acciones del técnico")
             tecs = tecnico.request(f"/api/empresas/{empresa}/establecimientos")[1]
             check(len(tecs)==1 and tecs[0]["id"]==campo["id"], "El técnico recibe solo su establecimiento asignado")
             check(tecnico.request(f"/api/empresas/{empresa}/establecimientos", "POST", data, tecnicocsrf)[0] == 403, "El técnico no puede crear establecimientos")

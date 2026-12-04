@@ -4,15 +4,15 @@ async function consultar(ruta) {
     return respuesta.json();
 }
 
-export async function crear(empresa) {
+export async function guardar(ruta, metodo, datos) {
     const { token } = await consultar("/api/csrf");
-    const respuesta = await fetch("/api/empresas", {
-        method: "POST",
+    const respuesta = await fetch(ruta, {
+        method: metodo,
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token },
-        body: JSON.stringify(empresa)
+        body: JSON.stringify(datos)
     });
     if (respuesta.ok) return null;
     const detalle = await respuesta.json().catch(() => ({}));
-    return detalle.mensaje ?? "No se pudo guardar la empresa. Revisá los datos e intentá nuevamente.";
+    return detalle.mensaje ?? "No se pudo guardar el registro. Revisá los datos e intentá nuevamente.";
 }

@@ -1,63 +1,58 @@
 @page "/empresas/{Id:int}"
 @attribute [Authorize]
-@rendermode InteractiveServer
+@inject DirectorioClient Api
 @inject CatalogoService Catalogo
-@inject AuthenticationStateProvider Auth
+@inject IConfiguration Configuracion
 
 <PageTitle>@(empresa?.Nombre ?? "Empresa") · SIGA</PageTitle>
 <a class="breadcrumb" href="/">← Tus empresas</a>
 @if (error is not null) { <p class="message error" role="alert">@error</p> }
-@if (mensaje is not null) { <p class="message success" role="status">@mensaje</p> }
-@if (empresa is not null) {
-    <section class="page-heading"><div><p class="eyebrow">EMPRESA</p><h1>@empresa.Nombre</h1><p class="muted">Establecimientos, responsables y superficies en un mismo lugar.</p></div>
-        <span class="badge @(empresa.Activa ? "" : "inactive")">@(empresa.Activa ? "Activa" : "Inactiva")</span></section>
-    <div class="overview"><div><span class="metric">@establecimientos.Count(e => e.Activo)</span><span>Establecimientos activos visibles</span></div><div><span class="metric">@establecimientos.Where(e => e.Activo).Sum(e => e.SuperficieHectareas).ToString("N2") <small>ha</small></span><span>Superficie visible declarada</span></div><div class="overview-note"><p>Los registros inactivos se conservan. Podés incluirlos para consultar su información.</p></div></div>
-    <div class="toolbar"><label class="checkbox"><input type="checkbox" @bind="verInactivos" /> Mostrar inactivos</label><div class="actions">@if (empresa.PuedeEditar && empresa.Activa) { <button class="button secondary" @onclick="EditarEmpresa">Editar empresa</button><button class="button" @onclick="NuevoEstablecimiento">+ Nuevo establecimiento</button> }</div></div>
-    @if (editarEmpresa) {
-        <section class="panel form-panel"><h2>Editar empresa</h2><EditForm Model="empresaInput" OnValidSubmit="GuardarEmpresa" FormName="editar-empresa"><DataAnnotationsValidator /><ValidationSummary />
-            <label>Nombre<InputText @bind-Value="empresaInput.Nombre" /></label><label>Motivo de la corrección<InputText @bind-Value="empresaInput.Motivo" /></label>
-            <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar cambios</button><button type="button" class="button secondary" @onclick="() => editarEmpresa = false">Cancelar</button></div>
-        </EditForm></section>
-    }
-    @if (formulario) {
-        <section class="panel form-panel"><h2>@(editandoId.HasValue ? "Editar establecimiento" : "Nuevo establecimiento")</h2><EditForm Model="input" OnValidSubmit="Guardar" FormName="establecimiento"><DataAnnotationsValidator /><ValidationSummary />
-            <div class="form-grid"><label>Nombre<InputText @bind-Value="input.Nombre" /></label><label>Superficie (ha)<InputNumber @bind-Value="input.SuperficieHectareas" step="0.01" /></label>
-                <label>Ubicación<InputText @bind-Value="input.Ubicacion" /></label><label>Responsable de contacto<InputText @bind-Value="input.Responsable" /></label></div>
-            @if (editandoId.HasValue) { <label>Motivo de la corrección<InputText @bind-Value="input.Motivo" /></label> }
-            <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar establecimiento</button><button type="button" class="button secondary" @onclick="() => formulario = false">Cancelar</button></div>
-        </EditForm></section>
-    }
-    <section class="panel"><div class="panel-heading"><h2>Establecimientos</h2><span class="muted">@establecimientos.Count(e => verInactivos || e.Activo) visibles</span></div>
-        @if (!establecimientos.Any(e => verInactivos || e.Activo)) { <div class="empty-state"><h3>No hay establecimientos para mostrar</h3><p>@(empresa.PuedeEditar ? "Agregá el primer establecimiento de esta empresa." : "No tenés establecimientos asignados en esta vista.")</p></div> }
-        else { <div class="table-wrap"><table><thead><tr><th>Establecimiento</th><th>Responsable</th><th>Superficie</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-            @foreach (var e in establecimientos.Where(e => verInactivos || e.Activo)) { <tr><td><a class="record-link" href="@($"/establecimientos/{e.Id}")">@e.Nombre →</a><small>@e.Ubicacion</small></td><td>@e.Responsable</td><td class="number">@e.SuperficieHectareas.ToString("N2") ha</td><td><span class="badge @(e.Activo ? "" : "inactive")">@(e.Activo ? "Activo" : "Inactivo")</span></td><td>
-                @if (empresa.PuedeEditar) { <div class="row-actions">@if (e.Activo && empresa.Activa) { <button class="text-button" @onclick="() => Editar(e)">Editar</button> }<CambioEstado @key="e.Version" Activo="e.Activo" Version="e.Version" OnConfirmar="s => EstadoEstablecimiento(e.Id, s)" /></div> }
-                else { <span class="muted">Consulta</span> }
-            </td></tr> }
-        </tbody></table></div> }
-    </section>
-    <div class="secondary-actions"><a href="@($"/empresas/{Id}/informes")">Problemas, resultados y costos ↗</a></div>
-    @if (empresa.PuedeEditar) { <div class="secondary-actions"><a href="@($"/empresas/{Id}/usuarios")">Administrar personas y accesos ↗</a><a href="@($"/empresas/{Id}/historia")">Ver historial de cambios →</a><CambioEstado @key="empresa.Version" Activo="empresa.Activa" Version="empresa.Version" OnConfirmar="EstadoEmpresa" /></div> }
+else if (empresa is not null)
+{
+    <FichaEmpresa Empresa="empresa" Establecimientos="establecimientos" IncluirInactivos="@(Inactivos == "1")"
+                 Confirmacion="@Confirmacion" @rendermode="InteractiveServer" />
 }
+
 @code {
     [Parameter] public int Id { get; set; }
-    private EmpresaVista? empresa; private List<EstablecimientoVista> establecimientos = [];
-    private ClaimsPrincipal actor = new(); private bool formulario, editarEmpresa, verInactivos, ocupado;
-    private int? editandoId; private EstablecimientoInput input = new(); private EmpresaInput empresaInput = new();
-    private string? error, mensaje;
-    protected override async Task OnParametersSetAsync() { actor = (await Auth.GetAuthenticationStateAsync()).User; empresa = null; await Cargar(); }
-    private async Task Cargar() { try { empresa = await Catalogo.Empresa(actor, Id); establecimientos = await Catalogo.Establecimientos(actor, Id); } catch (ReglaException e) { error = e.Message; } }
-    private void NuevoEstablecimiento() { input = new(); editandoId = null; formulario = true; editarEmpresa = false; error = null; mensaje = null; }
-    private void Editar(EstablecimientoVista e) { input = new() { Nombre = e.Nombre, Ubicacion = e.Ubicacion, Responsable = e.Responsable, SuperficieHectareas = e.SuperficieHectareas, Version = e.Version }; editandoId = e.Id; formulario = true; editarEmpresa = false; error = null; }
-    private void EditarEmpresa() { empresaInput = new() { Nombre = empresa!.Nombre, Version = empresa.Version }; editarEmpresa = true; formulario = false; }
-    private async Task Ejecutar(Func<Task> accion, string exito) {
-        if (ocupado) return; ocupado = true; error = null; mensaje = null;
-        try { await accion(); mensaje = exito; await Cargar(); }
-        catch (Exception e) when (e is ReglaException or Microsoft.EntityFrameworkCore.DbUpdateException) { error = e is ReglaException ? e.Message : "No se pudo guardar: el registro cambió o el nombre ya existe. Recargá antes de reintentar."; }
-        finally { ocupado = false; }
+    [CascadingParameter] private HttpContext Contexto { get; set; } = default!;
+    [SupplyParameterFromQuery] private string? Aviso { get; set; }
+    [SupplyParameterFromQuery] private string? Inactivos { get; set; }
+    private EmpresaVista? empresa;
+    private List<EstablecimientoVista> establecimientos = [];
+    private string? error;
+    private string? Confirmacion => Aviso switch
+    {
+        "empresa" => "Empresa actualizada. La información anterior quedó en el historial.",
+        "establecimiento" => "Establecimiento guardado.",
+        "estado" => "Estado actualizado. La información se conserva.",
+        _ => null
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        error = null;
+        empresa = null;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(Configuracion["Siga:ApiUrl"]))
+            {
+                empresa = await Catalogo.Empresa(Contexto.User, Id);
+                establecimientos = await Catalogo.Establecimientos(Contexto.User, Id);
+            }
+            else
+            {
+                (empresa, establecimientos) = await Api.Ficha(Contexto, Id);
+            }
+        }
+        catch (ReglaException ex) { error = ex.Message; }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            error = "No se encontró la empresa en tus accesos.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            error = "No se pudo cargar la ficha. Revisá que la API esté iniciada y recargá la página.";
+        }
     }
-    private Task Guardar() => Ejecutar(async () => { await Catalogo.GuardarEstablecimiento(actor, Id, editandoId, input); formulario = false; }, "Establecimiento guardado.");
-    private Task GuardarEmpresa() => Ejecutar(async () => { await Catalogo.GuardarEmpresa(actor, Id, empresaInput); editarEmpresa = false; }, "Empresa actualizada. La información anterior quedó en el historial.");
-    private Task EstadoEstablecimiento(int id, EstadoInput estado) => Ejecutar(() => Catalogo.CambiarEstado(actor, "Establecimiento", id, estado), "Estado actualizado. La información se conserva.");
-    private Task EstadoEmpresa(EstadoInput estado) => Ejecutar(() => Catalogo.CambiarEstado(actor, "Empresa", Id, estado), "Estado actualizado.");
 }

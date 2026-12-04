@@ -40,7 +40,7 @@
         try
         {
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./empresas.js");
-            error = await modulo.InvokeAsync<string?>("crear", nueva);
+            error = await modulo.InvokeAsync<string?>("guardar", "/api/empresas", "POST", nueva);
             if (error is null)
                 Navegacion.NavigateTo("/?creada=true#empresas", forceLoad: true);
         }
