@@ -51,7 +51,7 @@ public partial class CatalogoService
         await RegistrarCambio(db,actor,empresa,"Tarea",t.Id,id.HasValue?"Rectificación":"Planificación",antes,Datos(t),id.HasValue?Motivo(input.Motivo):"Trabajo planificado");
         await tx.CommitAsync();return t.Id;
     }
-    private static async Task<TareaAgricola> AccesoTarea(ApplicationDbContext db,ClaimsPrincipal actor,int id)
+    private async Task<TareaAgricola> AccesoTarea(ApplicationDbContext db,ClaimsPrincipal actor,int id)
     {
         var t=await db.Tareas.SingleOrDefaultAsync(t=>t.Id==id) ?? throw new ReglaException("No se encontró la tarea.",404);
         var (_,_,rol,_)=await AccesoCampana(db,actor,t.CampanaId);

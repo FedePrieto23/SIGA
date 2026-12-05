@@ -10,7 +10,7 @@ namespace Siga.Web.Services;
 
 // Web y API llaman a este mismo servicio: las reglas se comprueban siempre en el servidor.
 public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> factory,
-    IEmpresasRepository empresasRepository) : IEmpresasService
+    IEmpresasRepository empresasRepository, IPotrerosRepository potrerosRepository) : IEmpresasService, IPotrerosService
 {
     private static string UsuarioId(ClaimsPrincipal actor) =>
         actor.Identity?.IsAuthenticated == true && actor.FindFirstValue(ClaimTypes.NameIdentifier) is string id
@@ -153,14 +153,6 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         return Vista(e, permiso.Rol == RolEmpresa.Administrador);
     }
 
-    public async Task<FichaEstablecimientoVista> FichaEstablecimiento(ClaimsPrincipal actor, int id)
-    {
-        var establecimiento = await Establecimiento(actor, id);
-        var empresa = await Empresa(actor, establecimiento.EmpresaId);
-        var potreros = await Potreros(actor, id);
-        return new(establecimiento, empresa, potreros);
-    }
-
     public async Task<int> GuardarEstablecimiento(ClaimsPrincipal actor, int empresaId, int? id, EstablecimientoInput input)
     {
         Validar(input);
@@ -191,45 +183,6 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         return e.Id;
     }
 
-    public async Task<List<PotreroVista>> Potreros(ClaimsPrincipal actor, int establecimientoId)
-    {
-        await using var db = await factory.CreateDbContextAsync();
-        await AccesoEstablecimiento(db, actor, establecimientoId);
-        return await db.Potreros.AsNoTracking().Where(p => p.EstablecimientoId == establecimientoId)
-            .OrderBy(p => p.Nombre).Select(p => new PotreroVista(p.Id, p.EstablecimientoId, p.Nombre,
-                p.SuperficieHectareas, p.ReferenciaLimites, p.Latitud, p.Longitud, p.Activo, p.Version,p.LimitesGeoJson)).ToListAsync();
-    }
-
-    public async Task<int> GuardarPotrero(ClaimsPrincipal actor, int establecimientoId, int? id, PotreroInput input)
-    {
-        Validar(input);
-        var motivo = id.HasValue ? Motivo(input.Motivo) : "Registro inicial";
-        await using var db = await factory.CreateDbContextAsync();
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var establecimiento = await AccesoEstablecimiento(db, actor, establecimientoId, true);
-        if (!establecimiento.Activo || !await db.Empresas.AnyAsync(e => e.Id == establecimiento.EmpresaId && e.Activa))
-            throw new ReglaException("La empresa y el establecimiento deben estar activos para guardar potreros.");
-        var p = id.HasValue
-            ? await db.Potreros.SingleOrDefaultAsync(p => p.Id == id && p.EstablecimientoId == establecimientoId)
-                ?? throw new ReglaException("No se encontró el potrero.", 404)
-            : new Potrero { EstablecimientoId = establecimientoId };
-        if (id.HasValue) { VersionActual(p.Version, input.Version); if (!p.Activo) throw new ReglaException("Reactivá el potrero antes de editarlo."); }
-        var antes = id.HasValue ? JsonSerializer.Serialize(Vista(p)) : null;
-        var normalizado = input.Nombre.Trim().ToUpperInvariant();
-        if (await db.Potreros.AnyAsync(x => x.EstablecimientoId == establecimientoId && x.NombreNormalizado == normalizado && x.Id != (id ?? 0)))
-            throw new ReglaException("Ya hay un potrero con ese nombre, incluso entre los inactivos.", 409);
-        p.Nombre = input.Nombre.Trim(); p.NombreNormalizado = normalizado;
-        p.SuperficieHectareas = input.SuperficieHectareas;
-        p.ReferenciaLimites = input.ReferenciaLimites.Trim();
-        p.Latitud = input.Latitud; p.Longitud = input.Longitud; p.Version = Guid.NewGuid();
-        if (!id.HasValue) db.Potreros.Add(p);
-        await db.SaveChangesAsync();
-        await RegistrarCambio(db, actor, establecimiento.EmpresaId, "Potrero", p.Id,
-            id.HasValue ? "Edición" : "Alta", antes, Vista(p), motivo);
-        await tx.CommitAsync();
-        return p.Id;
-    }
-
     public async Task CambiarEstado(ClaimsPrincipal actor, string entidad, int id, EstadoInput input)
     {
         var motivo = Motivo(input.Motivo);
@@ -250,7 +203,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         {
             var e = await AccesoEstablecimiento(db, actor, id, true);
             VersionActual(e.Version, input.Version); activo = !e.Activo;
-            if (!activo && await db.Potreros.AnyAsync(x => x.EstablecimientoId == id && x.Activo))
+            if (!activo && await potrerosRepository.HayActivos(db, id))
                 throw new ReglaException("Inactivá primero los potreros activos de este establecimiento.");
             if (activo && !await db.Empresas.AnyAsync(x => x.Id == e.EmpresaId && x.Activa))
                 throw new ReglaException("Reactivá primero la empresa.");
@@ -259,7 +212,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         }
         else if (entidad == "Potrero")
         {
-            var p = await db.Potreros.SingleOrDefaultAsync(p => p.Id == id)
+            var p = await potrerosRepository.Buscar(db, id)
                 ?? throw new ReglaException("No se encontró el potrero.", 404);
             var e = await AccesoEstablecimiento(db, actor, p.EstablecimientoId, true);
             VersionActual(p.Version, input.Version); activo = !p.Activo;

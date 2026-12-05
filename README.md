@@ -31,6 +31,13 @@ dotnet run --no-build --project tests/Siga.Checks
 python tests/verify_http.py --api-separada
 ```
 
+## Seguir una operación de Potreros en Visual Studio
+
+1. `PotrerosController.cs` recibe la solicitud y obtiene el usuario de la sesión.
+2. `IPotrerosService.cs` define las operaciones que usa el controlador. Su implementación está en `PotrerosService.cs`, como parte de `CatalogoService`, para reutilizar los permisos y la auditoría del catálogo.
+3. `IPotrerosRepository.cs` define las consultas y el alta. `PotrerosRepository.cs` opera sobre los potreros con Entity Framework Core.
+4. Al guardar, el servicio valida los permisos y la versión. El repositorio usa el mismo contexto que la auditoría para confirmar el cambio y su historial en una transacción.
+
 ## Probar SIGA en Expo
 
 Usá Node.js 22.13+ (LTS 22) compatible con Expo SDK 58 y Expo Go para ese SDK. Para la prueba en el celular, conectalo a la misma red Wi-Fi que la PC. En PowerShell, corré `ipconfig` y anotá la IPv4 del adaptador activo. En el ejemplo la IPv4 es `192.168.1.20`; reemplazala por la tuya.

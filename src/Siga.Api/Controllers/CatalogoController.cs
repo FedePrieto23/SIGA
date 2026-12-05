@@ -21,10 +21,6 @@ public class CatalogoController(CatalogoService catalogo) : ControllerBase
     [Authorize(Policy = "ConsultarCatalogo")]
     [HttpGet("empresas/{empresaId:int}/establecimientos")]
     public async Task<IActionResult> Establecimientos(int empresaId) => Ok(await catalogo.Establecimientos(User, empresaId));
-    [Authorize(Policy = "ConsultarCatalogo")]
-    [HttpGet("establecimientos/{id:int}/ficha")]
-    public async Task<IActionResult> FichaEstablecimiento(int id) => Ok(await catalogo.FichaEstablecimiento(User, id));
-
     [HttpGet("establecimientos/{id:int}")]
     public async Task<IActionResult> Establecimiento(int id) => Ok(await catalogo.Establecimiento(User, id));
     [HttpPost("empresas/{empresaId:int}/establecimientos")]
@@ -33,19 +29,9 @@ public class CatalogoController(CatalogoService catalogo) : ControllerBase
     [HttpPut("empresas/{empresaId:int}/establecimientos/{id:int}")]
     public async Task<IActionResult> GuardarEstablecimiento(int empresaId, int id, EstablecimientoInput input)
     { await catalogo.GuardarEstablecimiento(User, empresaId, id, input); return NoContent(); }
-    [HttpGet("establecimientos/{establecimientoId:int}/potreros")]
-    public async Task<IActionResult> Potreros(int establecimientoId) => Ok(await catalogo.Potreros(User, establecimientoId));
-    [HttpPost("establecimientos/{establecimientoId:int}/potreros")]
-    public async Task<IActionResult> CrearPotrero(int establecimientoId, PotreroInput input)
-    { var id = await catalogo.GuardarPotrero(User, establecimientoId, null, input); return Created($"/api/establecimientos/{establecimientoId}/potreros", new { id }); }
-    [HttpPut("establecimientos/{establecimientoId:int}/potreros/{id:int}")]
-    public async Task<IActionResult> GuardarPotrero(int establecimientoId, int id, PotreroInput input)
-    { await catalogo.GuardarPotrero(User, establecimientoId, id, input); return NoContent(); }
     [HttpPost("estado/{entidad}/{id:int}")]
     public async Task<IActionResult> Estado(string entidad, int id, EstadoInput input)
     { await catalogo.CambiarEstado(User, entidad, id, input); return NoContent(); }
-    [HttpGet("potreros/{id:int}")]
-    public async Task<IActionResult> Potrero(int id) => Ok(await catalogo.Potrero(User, id));
     [HttpGet("potreros/{potreroId:int}/campanas")]
     public async Task<IActionResult> Campanas(int potreroId) => Ok(await catalogo.Campanas(User, potreroId));
     [HttpPost("potreros/{potreroId:int}/campanas")]

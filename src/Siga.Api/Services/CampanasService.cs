@@ -17,21 +17,6 @@ public partial class CatalogoService
     private static CampanaVista Vista(Campana c) => new(c.Id, c.PotreroId, c.Nombre, c.Cultivo,
         c.FechaInicio, c.FechaCierre, c.ResultadoCierre, c.ProduccionKg, c.MotivoCierre, c.Version);
 
-    private static async Task<Potrero> AccesoPotrero(ApplicationDbContext db, ClaimsPrincipal actor,
-        int id, bool editar = false)
-    {
-        var p = await db.Potreros.SingleOrDefaultAsync(p => p.Id == id)
-            ?? throw new ReglaException("No se encontró el potrero.", 404);
-        await AccesoEstablecimiento(db, actor, p.EstablecimientoId, editar);
-        return p;
-    }
-
-    public async Task<PotreroVista> Potrero(ClaimsPrincipal actor, int id)
-    {
-        await using var db = await factory.CreateDbContextAsync();
-        return Vista(await AccesoPotrero(db, actor, id));
-    }
-
     public async Task<List<CampanaVista>> Campanas(ClaimsPrincipal actor, int potreroId)
     {
         await using var db = await factory.CreateDbContextAsync();

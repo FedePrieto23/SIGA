@@ -17,7 +17,7 @@ public partial class CatalogoService
         var e = await AccesoEstablecimiento(db, actor, establecimientoId);
         return (await AccesoEmpresa(db, actor, e.EmpresaId)).Rol;
     }
-    private static async Task<(Campana c, Potrero p, RolEmpresa rol, int empresaId)> AccesoCampana(
+    private async Task<(Campana c, Potrero p, RolEmpresa rol, int empresaId)> AccesoCampana(
         ApplicationDbContext db, ClaimsPrincipal actor, int id, bool gestionar = false, bool abierta = false)
     {
         var c = await db.Campanas.SingleOrDefaultAsync(c => c.Id == id)

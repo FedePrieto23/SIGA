@@ -44,7 +44,9 @@ public static class SigaBackend
             options.Lockout.MaxFailedAccessAttempts = 5;
         }).AddEntityFrameworkStores<ApplicationDbContext>().AddSignInManager().AddDefaultTokenProviders();
         services.AddScoped<IEmpresasRepository, EmpresasRepository>();
+        services.AddScoped<IPotrerosRepository, PotrerosRepository>();
         services.AddScoped<CatalogoService>();
+        services.AddScoped<IPotrerosService>(sp => sp.GetRequiredService<CatalogoService>());
         services.AddScoped<IEmpresasService>(sp => sp.GetRequiredService<CatalogoService>());
         services.AddScoped<UsuariosService>();
         services.AddControllersWithViews().AddApplicationPart(typeof(CatalogoController).Assembly);

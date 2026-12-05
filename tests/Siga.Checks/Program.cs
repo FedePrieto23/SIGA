@@ -16,7 +16,7 @@ services.AddIdentityCore<ApplicationUser>(options => options.Stores.SchemaVersio
     .AddEntityFrameworkStores<ApplicationDbContext>();
 using var provider = services.BuildServiceProvider();
 var factory = provider.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
-var servicio = new CatalogoService(factory, new EmpresasRepository(factory));
+var servicio = new CatalogoService(factory, new EmpresasRepository(factory), new PotrerosRepository());
 var comprobaciones = 0;
 void Bien(bool condicion, string mensaje) { if (!condicion) throw new Exception(mensaje); comprobaciones++; Console.WriteLine("OK " + mensaje); }
 async Task Rechaza(Func<Task> accion, int estado, string mensaje) {
@@ -111,7 +111,7 @@ try {
     var eInactivo = await servicio.Establecimiento(admin, establecimiento);
     await servicio.CambiarEstado(admin, "Establecimiento", establecimiento, new(eInactivo.Version, "Reapertura autorizada"));
     await servicio.CambiarEstado(admin, "Potrero", potrero, new(inactivo.Version, "Retomar el trabajo agrícola"));
-    var nuevoServicio = new CatalogoService(factory, new EmpresasRepository(factory));
+    var nuevoServicio = new CatalogoService(factory, new EmpresasRepository(factory), new PotrerosRepository());
     Bien((await nuevoServicio.Potreros(admin, establecimiento)).Single().Activo, "Otro contexto recupera la información persistida y reactivada");
     await Rechaza(async () => await servicio.CambiarEstado(admin, "Potrero", potrero, new((await servicio.Potreros(admin, establecimiento)).Single().Version, "x")), 400, "Las correcciones requieren un motivo suficiente");
 
