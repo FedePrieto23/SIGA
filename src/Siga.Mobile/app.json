@@ -12,6 +12,22 @@
     },
     "android": {
       "package": "uy.siga.mobile"
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Permití que SIGA fotografíe observaciones en el campo.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permití que SIGA guarde la ubicación de tus observaciones."
+        }
+      ]
+    ]
   }
 }

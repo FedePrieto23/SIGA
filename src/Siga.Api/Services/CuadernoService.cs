@@ -92,6 +92,16 @@ public partial class CatalogoService
             eventos.OrderByDescending(x=>x.FechaOcurrencia).Select(x=>Vista(x,fotos.Where(f=>f.EventoId==x.Id).Select(f=>f.Vista).ToList())).ToList(),vistas,usuarios,costos);
     }
 
+    public async Task<CapturaCampoVista> PrepararCaptura(ClaimsPrincipal actor, int campanaId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var (campana, potrero, rol, _) = await AccesoCampana(db, actor, campanaId, abierta: true);
+        if (rol == RolEmpresa.Contratista)
+            throw new ReglaException("El contratista registra jornadas de las tareas asignadas.", 403);
+        var establecimiento = await AccesoEstablecimiento(db, actor, potrero.EstablecimientoId);
+        return new(campana.Id, campana.Nombre, potrero.Nombre, establecimiento.Nombre);
+    }
+
     public async Task<int> GuardarEvento(ClaimsPrincipal actor, int campanaId, int? id, EventoInput input)
     {
         Validar(input); Texto(input.Tipo,"el tipo",2); Texto(input.Descripcion,"la descripción",5);

@@ -32,6 +32,7 @@ public class CatalogoController(CatalogoService catalogo) : ControllerBase
     [HttpPost("estado/{entidad}/{id:int}")]
     public async Task<IActionResult> Estado(string entidad, int id, EstadoInput input)
     { await catalogo.CambiarEstado(User, entidad, id, input); return NoContent(); }
+    [Authorize(Policy = "ConsultarCatalogo")]
     [HttpGet("potreros/{potreroId:int}/campanas")]
     public async Task<IActionResult> Campanas(int potreroId) => Ok(await catalogo.Campanas(User, potreroId));
     [HttpPost("potreros/{potreroId:int}/campanas")]

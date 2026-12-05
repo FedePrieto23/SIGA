@@ -1,21 +1,28 @@
 const base = process.env.EXPO_PUBLIC_SIGA_API_URL?.replace(/\/+$/, '');
 
+export const claveServidor = encodeURIComponent(base ?? 'sin-servidor');
+
 export async function pedir(ruta, { token, datos } = {}) {
   if (!base) throw new Error('Configurá EXPO_PUBLIC_SIGA_API_URL para conectar con SIGA.');
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (datos) headers['Content-Type'] = 'application/json';
 
+  const controlador = new AbortController();
+  const limite = setTimeout(() => controlador.abort(), 15000);
   let respuesta;
   try {
     respuesta = await fetch(`${base}${ruta}`, {
+      signal: controlador.signal,
       credentials: 'omit',
       headers,
       method: datos ? 'POST' : 'GET',
       body: datos ? JSON.stringify(datos) : undefined,
     });
   } catch {
-    throw new Error('No se pudo conectar con SIGA. Revisá la conexión y que la API esté iniciada.');
+    throw new Error('No se pudo conectar con SIGA. Revisá la conexión y que la API esté iniciada.', { cause: 0 });
+  } finally {
+    clearTimeout(limite);
   }
 
   if (respuesta.status === 401)
@@ -24,6 +31,9 @@ export async function pedir(ruta, { token, datos } = {}) {
     throw new Error('No tenés acceso a este registro.');
   if (respuesta.status === 400 && !token)
     throw new Error('Revisá el correo y la contraseña.');
-  if (!respuesta.ok) throw new Error('SIGA no pudo completar la consulta. Probá de nuevo.');
+  if (!respuesta.ok) {
+    const detalle = await respuesta.json().catch(() => null);
+    throw new Error(detalle?.mensaje ?? 'SIGA no pudo completar la consulta. Probá de nuevo.', { cause: respuesta.status });
+  }
   return respuesta.json();
 }

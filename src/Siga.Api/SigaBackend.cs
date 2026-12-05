@@ -27,10 +27,13 @@ public static class SigaBackend
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.SlidingExpiration = true;
         });
-        services.AddAuthorization(opciones =>
+        services.AddAuthorization(opciones => {
+            opciones.AddPolicy("SesionMovil", politica => politica
+                .AddAuthenticationSchemes(IdentityConstants.BearerScheme).RequireAuthenticatedUser());
             opciones.AddPolicy("ConsultarCatalogo", politica => politica
                 .AddAuthenticationSchemes(IdentityConstants.ApplicationScheme, IdentityConstants.BearerScheme)
-                .RequireAuthenticatedUser()));
+                .RequireAuthenticatedUser());
+        });
         services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 
         var keyProtection = services.AddDataProtection().SetApplicationName("SIGA").PersistKeysToFileSystem(

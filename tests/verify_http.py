@@ -244,6 +244,24 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             import base64
             check(admin.request(f"/api/fotos/{fid}")[1]==base64.b64decode(foto),"Se recupera el archivo fotográfico original por HTTP")
             check(otro.request(f"/api/fotos/{fid}")[0]==404,"La fotografía exige acceso a su empresa")
+            token_campo = movil.request("/api/movil/sesion", "POST",
+                {"email":cuenta["email"],"password":credenciales["password"]})[1]["accessToken"]
+            captura = f"/api/movil/campanas/{operativo['id']}/captura"
+            entrada_movil = f"/api/movil/campanas/{operativo['id']}/observaciones"
+            check(movil.request("/api/movil/cuenta", bearer=token_campo)[1]["id"] == uid
+                  and movil.request(captura, bearer=token_campo)[1]["potrero"] == asignado["nombre"],
+                  "La cuenta móvil de operario prepara su campaña asignada")
+            check(operador.request(captura)[0] == 401 and operador.request(entrada_movil, "POST", evento, operatorcsrf)[0] == 401,
+                  "Las rutas móviles de campo requieren Bearer en lugar de la cookie web")
+            check(movil.request(f"/api/movil/campanas/{camp['id']}/captura", bearer=token_campo)[0] == 404,
+                  "El operario no prepara campañas fuera de su asignación")
+            evento_movil = dict(evento, operacionId=str(uuid4()), descripcion="Observación móvil con evidencia")
+            status, resultado, _ = movil.request(entrada_movil, "POST", evento_movil, bearer=token_campo)
+            repetido = movil.request(entrada_movil, "POST", evento_movil, bearer=token_campo)
+            observaciones = [e for e in admin.request(cuadernoRuta)[1]["eventos"] if e["descripcion"] == evento_movil["descripcion"]]
+            check(status == 200 and repetido[:2] == (200, resultado) and len(observaciones) == 1
+                  and len(observaciones[0]["fotos"]) == 1 and observaciones[0]["latitud"] == evento["latitud"],
+                  "El reintento móvil conserva una sola observación con su foto y GPS")
             tarea={"operacionId":str(uuid4()),"tipo":"Tratamiento HTTP","descripcion":"Intervención indicada por agronomía","eventoId":ev['id'],"responsable":"Operario HTTP","asignadoUsuarioId":uid,"fechaPrevista":(hoy-timedelta(days=2)).isoformat()}
             tareaRuta=f"/api/campanas/{operativo['id']}/tareas"
             check(operador.request(tareaRuta,"POST",tarea,operatorcsrf)[0]==403,"Operarios no planifican tratamientos")

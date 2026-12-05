@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { pedir } from './api';
+import { guardarSesion, leerSesion } from './sesion';
+import { guardarPreparada, leerPreparada } from './campoLocal';
+import Observacion from './Observacion';
 
 function Boton({ texto, onPress, ocupado, secundario }) {
   return (
@@ -15,7 +18,13 @@ function Boton({ texto, onPress, ocupado, secundario }) {
 function Directorio() {
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
-  const [token, setToken] = useState(null);
+  const [sesion, setSesion] = useState(null);
+  const [iniciando, setIniciando] = useState(true);
+  const [preparada, setPreparada] = useState(null);
+  const [enCampo, setEnCampo] = useState(false);
+  const [potrero, setPotrero] = useState(null);
+  const [campanas, setCampanas] = useState([]);
+  const token = sesion?.token;
   const [empresas, setEmpresas] = useState([]);
   const [establecimientos, setEstablecimientos] = useState([]);
   const [empresa, setEmpresa] = useState(null);
@@ -23,14 +32,38 @@ function Directorio() {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
 
-  function salir() {
-    setToken(null);
+  useEffect(() => {
+    async function restaurar() {
+      try {
+        const anterior = await leerSesion();
+        if (!anterior) return;
+        const guardada = await leerPreparada(anterior.id);
+        setPreparada(guardada);
+        setEnCampo(!!guardada);
+        setSesion(anterior);
+        try { setEmpresas(await pedir('/api/empresas', { token: anterior.token })); }
+        catch (e) { if (e.cause === 401) await salir(true); }
+      } catch {
+        setError('No se pudo recuperar la sesión. Ingresá de nuevo.');
+      } finally { setIniciando(false); }
+    }
+    restaurar();
+  }, []);
+
+  async function salir(vencida = false) {
+    try { await guardarSesion(null); }
+    catch { setError('No se pudo borrar la sesión de este dispositivo. Volvé a intentar.'); return; }
+    setSesion(null);
+    setPotrero(null);
+    setCampanas([]);
+    setPreparada(null);
+    setEnCampo(false);
     setEmpresas([]);
     setEmpresa(null);
     setEstablecimientos([]);
     setFicha(null);
     setClave('');
-    setError('');
+    setError(vencida ? 'La sesión venció. Volvé a ingresar para sincronizar.' : '');
   }
 
   async function cargar(accion) {
@@ -40,7 +73,7 @@ function Directorio() {
     try {
       await accion();
     } catch (e) {
-      if (token && e.cause === 401) salir();
+      if (token && e.cause === 401) await salir(true);
       setError(e.message);
     } finally {
       setOcupado(false);
@@ -53,10 +86,15 @@ function Directorio() {
       return;
     }
     cargar(async () => {
-      const sesion = await pedir('/api/movil/sesion', { datos: { email: correo.trim(), password: clave } });
-      const lista = await pedir('/api/empresas', { token: sesion.accessToken });
+      const acceso = await pedir('/api/movil/sesion', { datos: { email: correo.trim(), password: clave } });
+      const cuenta = await pedir('/api/movil/cuenta', { token: acceso.accessToken });
+      const lista = await pedir('/api/empresas', { token: acceso.accessToken });
+      const guardada = await leerPreparada(cuenta.id);
+      const nueva = { ...cuenta, token: acceso.accessToken };
+      await guardarSesion(nueva);
+      setPreparada(guardada);
       setEmpresas(lista);
-      setToken(sesion.accessToken);
+      setSesion(nueva);
       setClave('');
     });
   }
@@ -74,9 +112,27 @@ function Directorio() {
     });
   }
 
+  function abrirPotrero(p) {
+    cargar(async () => {
+      setCampanas(await pedir(`/api/potreros/${p.id}/campanas`, { token }));
+      setPotrero(p);
+    });
+  }
+
+  function preparar(campana) {
+    cargar(async () => {
+      const datos = await pedir(`/api/movil/campanas/${campana.id}/captura`, { token });
+      await guardarPreparada(sesion.id, datos);
+      setPreparada(datos);
+      setEnCampo(true);
+    });
+  }
+
   function volver() {
     setError('');
-    if (ficha) setFicha(null);
+    if (enCampo) setEnCampo(false);
+    else if (potrero) setPotrero(null);
+    else if (ficha) setFicha(null);
     else setEmpresa(null);
   }
 
@@ -85,15 +141,21 @@ function Directorio() {
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
         <View style={estilos.cabecera}>
           <Text style={estilos.marca}>SIGA<Text style={estilos.punto}>.</Text></Text>
-          {token && <Boton texto="Salir" secundario ocupado={ocupado} onPress={salir} />}
+          {token && <Boton texto="Salir" secundario ocupado={ocupado} onPress={() => salir()} />}
         </View>
-        {empresa && <Boton texto={ficha ? '‹ Establecimientos' : '‹ Tus empresas'} secundario ocupado={ocupado} onPress={volver} />}
+        {(empresa || enCampo) && <Boton texto={enCampo ? '‹ Volver al directorio' : potrero ? '‹ Potreros' : ficha ? '‹ Establecimientos' : '‹ Tus empresas'} secundario ocupado={ocupado} onPress={volver} />}
         <Text accessibilityRole="header" style={estilos.titulo}>
-          {ficha?.establecimiento.nombre ?? empresa?.nombre ?? (token ? 'Tus empresas' : 'Ingresar a SIGA')}
+          {enCampo ? 'Observación de campo' : potrero?.nombre ?? ficha?.establecimiento.nombre ?? empresa?.nombre ?? (token ? 'Tus empresas' : 'Ingresar a SIGA')}
         </Text>
         {!!error && <Text accessibilityRole="alert" style={estilos.error}>{error}</Text>}
-        {ocupado && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
-        {!token ? (
+        {(ocupado || iniciando) && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
+        {sesion && (
+          <Observacion key={sesion.id} sesion={sesion} campana={preparada} visible={enCampo}
+            alVencer={() => salir(true)} Boton={Boton} estilos={estilos} />
+        )}
+        {token && !enCampo && <Boton texto={preparada ? 'Continuar en campo' : 'Pendientes de campo'}
+          secundario ocupado={ocupado} onPress={() => setEnCampo(true)} />}
+        {iniciando || enCampo ? null : !token ? (
           <View style={estilos.formulario}>
             <Text style={estilos.etiqueta}>Correo electrónico</Text>
             <TextInput accessibilityLabel="Correo electrónico" style={estilos.campo} value={correo} onChangeText={setCorreo}
@@ -102,6 +164,14 @@ function Directorio() {
             <TextInput accessibilityLabel="Contraseña" style={estilos.campo} value={clave} onChangeText={setClave}
               secureTextEntry autoComplete="current-password" onSubmitEditing={ingresar} />
             <Boton texto="Ingresar" ocupado={ocupado} onPress={ingresar} />
+          </View>
+        ) : potrero ? (
+          <View style={estilos.lista}>
+            <Text accessibilityRole="header" style={estilos.subtitulo}>Campañas abiertas</Text>
+            {!campanas.some(c => !c.fechaCierre) && <Text style={estilos.detalle}>No hay campañas abiertas.</Text>}
+            {campanas.filter(c => !c.fechaCierre).map(c => (
+              <Boton key={c.id} texto={`Preparar ${c.nombre}`} secundario ocupado={ocupado} onPress={() => preparar(c)} />
+            ))}
           </View>
         ) : ficha ? (
           <View style={estilos.lista}>
@@ -115,11 +185,14 @@ function Directorio() {
                 <Text style={estilos.nombre}>{p.nombre}</Text>
                 <Text style={estilos.detalle}>{p.superficieHectareas.toLocaleString('es-UY')} ha · {p.activo ? 'Activo' : 'Inactivo'}</Text>
                 <Text style={estilos.detalle}>{p.referenciaLimites}</Text>
+                {p.activo && <Boton texto={`Campañas de ${p.nombre}`} secundario ocupado={ocupado} onPress={() => abrirPotrero(p)} />}
               </View>
             ))}
           </View>
         ) : (
           <View style={estilos.lista}>
+            {!empresa && <Boton texto="Actualizar empresas" secundario ocupado={ocupado}
+              onPress={() => cargar(async () => setEmpresas(await pedir('/api/empresas', { token })))} />}
             {empresa && <Text accessibilityRole="header" style={estilos.subtitulo}>Establecimientos</Text>}
             {(empresa ? establecimientos : empresas).length === 0 && (
               <Text style={estilos.detalle}>{empresa ? 'No hay establecimientos disponibles.' : 'No tenés empresas asignadas.'}</Text>

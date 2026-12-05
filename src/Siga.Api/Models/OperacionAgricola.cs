@@ -180,6 +180,7 @@ public class EvaluacionInput
     [StringLength(300,ErrorMessage="Revisá la longitud del texto.")] public string Motivo { get; set; } = "";
 }
 public record TareaEstadoInput(Guid Version, string Estado, string Motivo);
+public record CapturaCampoVista(int Id, string Campana, string Potrero, string Establecimiento);
 public record FotoVista(int Id, string AutorCaptura, DateTimeOffset? FechaCaptura, double? Latitud,
     double? Longitud, string OrigenDatos, string CargadaPor, DateTime FechaRecepcionUtc, string HuellaSha256);
 public record EventoVista(int Id, string Tipo, string Descripcion, DateTimeOffset FechaOcurrencia,

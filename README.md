@@ -73,6 +73,17 @@ El desarrollo local usa HTTP en una red de confianza con cuentas de prueba. Para
 
 **Repetir el recorrido con Expo web.** En la terminal de la API, antes de iniciar, fijá `$env:Siga__ExpoWebOrigin = "http://localhost:8081"`. En la terminal de Expo configurá `$env:EXPO_PUBLIC_SIGA_API_URL = "http://127.0.0.1:5188"` y ejecutá `npm run web -- --port 8081`. Abrí exactamente `http://localhost:8081`. El origen adicional se habilita en desarrollo.
 
+### Pendiente de verificación en iPhone físico
+
+1. Prepará la API, Blazor y Expo con la base de demo como se indica arriba. Como administrador, elegí **Agro Norte → La Esperanza → Potrero 1 → Recorrer sus campañas** y abrí una campaña si todavía no hay ninguna.
+2. En el iPhone, iniciá sesión como técnico con Expo Go, entrá al potrero y tocá **Preparar** en la campaña abierta. Permití acceso a cámara y ubicación. Antes de cortar la conexión, comprobá que la pantalla de observación esté abierta.
+3. Cortá Wi-Fi y datos móviles. Escribí una descripción reconocible, sacá una foto, usá **Usar mi ubicación** y tocá **Guardar observación**. Confirmá que aparece como pendiente con foto y coordenadas. Cerrá Expo Go por completo y reabrí el proyecto. Si Expo Go necesita descargar el código de Metro para arrancar, levantá el proyecto con red, mantené la API detenida durante la reapertura o usá una compilación instalada para ensayar el arranque completamente offline.
+4. Verificá que el pendiente siga visible. Restablecé la conexión con la API. Si es necesario iniciá sesión con la misma cuenta y tocá **Sincronizar ahora**. Abrí el cuaderno de la campaña en Blazor y verificá una sola observación, su foto y el punto GPS. Otra sincronización debe dejar la misma cantidad.
+
+Expo guarda la campaña preparada y cada observación por servidor y cuenta. El acceso nativo se conserva en SecureStore y la demo web usa el almacenamiento de sesión del navegador. Para pruebas web podés adjuntar una imagen desde un archivo y autorizar la geolocalización en localhost. En el celular se usa la cámara. La imagen se adjunta en JPEG de hasta 1280 px para acotar el almacenamiento local.
+
+**Alcance de Móviles.** La consigna del cliente (`Obligatorio Andres (1).docx`) pide observaciones, fotografías y tareas offline, y sincronización sin pérdidas ni duplicados. Ya se puede consultar territorio y registrar observaciones con evidencia en Expo. El cuaderno Blazor y la API comparten permisos y la misma base. Queda trasladar a Expo el trabajo de tareas y jornadas según rol. El formulario compartido muestra opciones de datos, dispositivo e IA, sin respuestas finales visibles. La elección de IA queda por confirmar.
+
 ## Notas de la primera versión local
 
 ### Abrir la copia compilada de esa versión
