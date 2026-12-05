@@ -82,7 +82,9 @@ El desarrollo local usa HTTP en una red de confianza con cuentas de prueba. Para
 
 Expo guarda la campaña preparada y cada observación por servidor y cuenta. El acceso nativo se conserva en SecureStore y la demo web usa el almacenamiento de sesión del navegador. Para pruebas web podés adjuntar una imagen desde un archivo y autorizar la geolocalización en localhost. En el celular se usa la cámara. La imagen se adjunta en JPEG de hasta 1280 px para acotar el almacenamiento local.
 
-**Alcance de Móviles.** La consigna del cliente (`Obligatorio Andres (1).docx`) pide observaciones, fotografías y tareas offline, y sincronización sin pérdidas ni duplicados. Ya se puede consultar territorio y registrar observaciones con evidencia en Expo. El cuaderno Blazor y la API comparten permisos y la misma base. Queda trasladar a Expo el trabajo de tareas y jornadas según rol. El formulario compartido muestra opciones de datos, dispositivo e IA, sin respuestas finales visibles. La elección de IA queda por confirmar.
+**Alcance de Móviles.** La consigna del cliente (`Obligatorio Andres (1).docx`) pide observaciones, fotografías y tareas offline, y sincronización sin pérdidas ni duplicados. Ya se puede consultar territorio y registrar observaciones con evidencia en Expo. El cuaderno Blazor y la API comparten permisos y la misma base. Expo también guarda jornadas de tareas vigentes según rol. El trabajo queda pendiente de revisión si la tarea cambió o se cerró antes de sincronizar. La planificación de tareas se mantiene en Blazor. El formulario compartido muestra opciones de datos, dispositivo e IA, sin respuestas finales visibles. La elección de IA queda por confirmar.
+
+**Repetir una jornada offline.** En Blazor, dentro del cuaderno de una campaña abierta, creá una tarea y asignala a la cuenta del operario. En Expo, con esa cuenta y conexión, prepará la campaña. Cortá la conexión, elegí **Registrar jornada**, describí el trabajo y guardalo. Al volver a conectar, verificá en Blazor una jornada bajo esa tarea. Para ingresar otra jornada de la misma tarea, tocá **Actualizar tareas** y descargá su nueva versión.
 
 ## Notas de la primera versión local
 

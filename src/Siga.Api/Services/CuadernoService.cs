@@ -96,10 +96,17 @@ public partial class CatalogoService
     {
         await using var db = await factory.CreateDbContextAsync();
         var (campana, potrero, rol, _) = await AccesoCampana(db, actor, campanaId, abierta: true);
-        if (rol == RolEmpresa.Contratista)
-            throw new ReglaException("El contratista registra jornadas de las tareas asignadas.", 403);
         var establecimiento = await AccesoEstablecimiento(db, actor, potrero.EstablecimientoId);
-        return new(campana.Id, campana.Nombre, potrero.Nombre, establecimiento.Nombre);
+        var usuario = UsuarioId(actor);
+        var gestiona = Gestiona(rol);
+        var tareas = await db.Tareas.AsNoTracking()
+            .Where(t => t.CampanaId == campanaId && (t.Estado == "Pendiente" || t.Estado == "En curso")
+                && (gestiona || t.AsignadoUsuarioId == usuario))
+            .OrderBy(t => t.FechaPrevista).ThenBy(t => t.Id)
+            .Select(t => new TareaCampoVista(t.Id, t.Tipo, t.Descripcion, t.Version))
+            .ToListAsync();
+        return new(campana.Id, campana.Nombre, potrero.Nombre, establecimiento.Nombre,
+            rol != RolEmpresa.Contratista, tareas);
     }
 
     public async Task<int> GuardarEvento(ClaimsPrincipal actor, int campanaId, int? id, EventoInput input)

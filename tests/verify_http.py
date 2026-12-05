@@ -267,23 +267,36 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             check(operador.request(tareaRuta,"POST",tarea,operatorcsrf)[0]==403,"Operarios no planifican tratamientos")
             status,t,_=tecnico.request(tareaRuta,"POST",tarea,tecnicocsrf)
             check(status==200,"Agronomía indica una intervención vinculada al evento")
-            task=admin.request(cuadernoRuta)[1]['tareas'][0]
+            task=next(x for x in admin.request(cuadernoRuta)[1]['tareas'] if x['id']==t['id'])
             jornada={"operacionId":str(uuid4()),"versionTarea":task['version'],"fecha":(hoy-timedelta(days=2)).isoformat(),"ejecutor":"Operario HTTP","trabajoRealizado":"Primer sector del tratamiento completado","recursos":[{"clase":"Insumo","nombre":"Producto de prueba","cantidad":2,"unidad":"L","costoUnitario":0}]}
             jRuta=f"/api/tareas/{t['id']}/jornadas"
+            status, movil_tarea, _ = tecnico.request(tareaRuta, "POST",
+                dict(tarea, operacionId=str(uuid4()), descripcion="Trabajo asignado para móvil"), tecnicocsrf)
+            lista_movil = movil.request(captura, bearer=token_campo)[1]["tareas"]
+            tarea_para_movil = next(t for t in lista_movil if t["id"] == movil_tarea["id"])
+            ruta_jornada = f"/api/movil/tareas/{movil_tarea['id']}/jornadas"
+            trabajo_movil = dict(jornada, operacionId=str(uuid4()), versionTarea=tarea_para_movil["version"])
+            estado, registrada, _ = movil.request(ruta_jornada, "POST", trabajo_movil, bearer=token_campo)
+            repetida = movil.request(ruta_jornada, "POST", trabajo_movil, bearer=token_campo)
+            check(status == 200 and estado == 200 and repetida[:2] == (200, registrada),
+                  "Una jornada del operario por Bearer se reintenta con el mismo identificador")
+            estado, _, _ = movil.request(ruta_jornada, "POST",
+                dict(trabajo_movil, operacionId=str(uuid4())), bearer=token_campo)
+            check(estado == 409, "Una jornada móvil nueva con versión obsoleta conserva el conflicto")
             check(operador.request(jRuta,"POST",jornada,operatorcsrf)[0]==200,"El ejecutor asignado registra una jornada con recursos")
             check(operador.request(jRuta,"POST",jornada,operatorcsrf)[0]==200,"Reintentar la jornada devuelve la operación confirmada")
-            task=admin.request(cuadernoRuta)[1]['tareas'][0]
+            task=next(x for x in admin.request(cuadernoRuta)[1]['tareas'] if x['id']==t['id'])
             jornada2=dict(jornada,operacionId=str(uuid4()),versionTarea=task['version'],fecha=(hoy-timedelta(days=1)).isoformat(),costoTrabajo=100,moneda="UYU",recursos=[{"clase":"Maquinaria","nombre":"Equipo HTTP","cantidad":2,"unidad":"horas","costoUnitario":25}])
             check(operador.request(jRuta,"POST",jornada2,operatorcsrf)[0]==403,"El operario no incorpora precios reservados")
             check(admin.request(jRuta,"POST",jornada2,csrf)[0]==200,"Administración registra la segunda jornada con costos")
             vista=operador.request(cuadernoRuta)[1]
             check(not vista['puedeVerCostos'] and vista['costos']==[] and all(j['total'] is None for j in vista['tareas'][0]['jornadas']),"La respuesta del operario no filtra importes reservados")
-            task=admin.request(cuadernoRuta)[1]['tareas'][0]
+            task=next(x for x in admin.request(cuadernoRuta)[1]['tareas'] if x['id']==t['id'])
             check(tecnico.request(f"/api/tareas/{t['id']}/estado","POST",{"version":task['version'],"estado":"Finalizada","motivo":"Trabajo de ambas jornadas completado"},tecnicocsrf)[0]==204,"Agronomía finaliza la intervención de varias jornadas")
             evaluacion={"fecha":hoy.isoformat(),"resultado":"Favorable","observaciones":"En la revisión se observa disminución del problema"}
             check(tecnico.request(f"/api/tareas/{t['id']}/evaluaciones","POST",evaluacion,tecnicocsrf)[0]==200,"La revisión posterior se registra por separado")
             vista=admin.request(cuadernoRuta)[1]
-            check(vista['costos'][0]['total']==150 and vista['tareas'][0]['evaluaciones'][0]['diasDesdeUltimaJornada']==1,"El total y el tiempo hasta revisión se calculan con datos reales")
+            check(vista['costos'][0]['total']==150 and next(x for x in vista['tareas'] if x['id']==t['id'])['evaluaciones'][0]['diasDesdeUltimaJornada']==1,"El total y el tiempo hasta revisión se calculan con datos reales")
             mapa=admin.request('/api/mapa')[1]
             check(any(r['eventos'] for r in mapa),"El mapa recibe eventos con ubicación autorizada")
             geo=json.dumps({"type":"Polygon","coordinates":[[[-57.962,-33.248],[-57.96,-33.248],[-57.96,-33.246],[-57.962,-33.248]]]})

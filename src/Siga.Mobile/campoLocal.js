@@ -18,7 +18,7 @@ export async function leerPendientes(cuenta) {
   const inicio = prefijo(cuenta) + 'pendiente.';
   const claves = (await AsyncStorage.getAllKeys()).filter(clave => clave.startsWith(inicio));
   const pendientes = await Promise.all(claves.map(async clave => JSON.parse(await AsyncStorage.getItem(clave))));
-  return pendientes.filter(Boolean).sort((a, b) => a.datos.fechaOcurrencia.localeCompare(b.datos.fechaOcurrencia));
+  return pendientes.filter(Boolean).sort((a, b) => (a.creado ?? a.datos.fechaOcurrencia).localeCompare(b.creado ?? b.datos.fechaOcurrencia));
 }
 
 export function guardarPendiente(cuenta, pendiente) {

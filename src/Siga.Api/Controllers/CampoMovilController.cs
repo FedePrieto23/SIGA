@@ -21,4 +21,8 @@ public class CampoMovilController(CatalogoService catalogo) : ControllerBase
     [HttpPost("campanas/{id:int}/observaciones"), RequestSizeLimit(25_000_000)]
     public async Task<IActionResult> Observar(int id, EventoInput input) =>
         Ok(new { id = await catalogo.GuardarEvento(User, id, null, input) });
+
+    [HttpPost("tareas/{id:int}/jornadas")]
+    public async Task<IActionResult> Jornada(int id, JornadaInput input) =>
+        Ok(new { id = await catalogo.GuardarJornada(User, id, null, input) });
 }

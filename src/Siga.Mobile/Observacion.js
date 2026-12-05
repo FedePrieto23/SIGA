@@ -8,7 +8,9 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { pedir } from './api';
 import { confirmarPendiente, guardarPendiente, leerPendientes } from './campoLocal';
 
-export default function Observacion({ sesion, campana, visible, alVencer, Boton, estilos }) {
+export default function Observacion({ sesion, campana, visible, alVencer, alActualizar, Boton, estilos }) {
+  const [tarea, setTarea] = useState(null);
+  const [trabajo, setTrabajo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [foto, setFoto] = useState(null);
   const [ubicacion, setUbicacion] = useState(null);
@@ -37,14 +39,23 @@ export default function Observacion({ sesion, campana, visible, alVencer, Boton,
       setError('');
       for (const pendiente of lista) {
         if (!montado.current) return;
-        await pedir(`/api/movil/campanas/${pendiente.campanaId}/observaciones`, {
-          token: sesion.token,
-          datos: pendiente.datos,
-        });
+        const ruta = pendiente.tareaId
+          ? `/api/movil/tareas/${pendiente.tareaId}/jornadas`
+          : `/api/movil/campanas/${pendiente.campanaId}/observaciones`;
+        try {
+          await pedir(ruta, { token: sesion.token, datos: pendiente.datos });
+        } catch (e) {
+          if (![400, 403, 404, 409].includes(e.cause)) throw e;
+          const retenido = { ...pendiente, revision: e.message };
+          await guardarPendiente(sesion.id, retenido);
+          setPendientes(actuales => actuales.map(p =>
+            p.datos.operacionId === retenido.datos.operacionId ? retenido : p));
+          continue;
+        }
         await confirmarPendiente(sesion.id, pendiente.datos.operacionId);
         setPendientes(actuales => actuales.filter(p => p.datos.operacionId !== pendiente.datos.operacionId));
       }
-      setAviso('Observación sincronizada.');
+      setAviso('Sincronización revisada. Los registros pendientes siguen en el dispositivo.');
     })().catch(e => {
       if (!montado.current) return;
       if (e.cause === 401) alVencer();
@@ -73,6 +84,8 @@ export default function Observacion({ sesion, campana, visible, alVencer, Boton,
     setDescripcion('');
     setFoto(null);
     setUbicacion(null);
+    setTarea(null);
+    setTrabajo('');
   }, [campana?.id]);
 
   async function actuar(accion) {
@@ -150,6 +163,37 @@ export default function Observacion({ sesion, campana, visible, alVencer, Boton,
     });
   }
 
+  function guardarJornada() {
+    actuar(async () => {
+      if (!campana || !tarea || trabajo.trim().length < 5)
+        throw new Error('Describí el trabajo realizado en al menos cinco caracteres.');
+      const actuales = await leerPendientes(sesion.id);
+      if (actuales.some(p => p.tareaId === tarea.id))
+        throw new Error('Esta tarea ya tiene una jornada pendiente. Sincronizala antes de registrar otra.');
+      const ahora = new Date();
+      const fecha = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+      const jornada = {
+        campanaId: campana.id,
+        campana: campana.campana,
+        tareaId: tarea.id,
+        creado: ahora.toISOString(),
+        datos: {
+          operacionId: Crypto.randomUUID(),
+          versionTarea: tarea.version,
+          fecha,
+          ejecutor: sesion.correo,
+          trabajoRealizado: trabajo.trim(),
+        },
+      };
+      await guardarPendiente(sesion.id, jornada);
+      setPendientes(p => [...p, jornada]);
+      setTrabajo('');
+      setTarea(null);
+      setAviso('Jornada guardada en el dispositivo.');
+      sincronizar();
+    });
+  }
+
   if (!visible) return null;
 
   return (
@@ -158,6 +202,11 @@ export default function Observacion({ sesion, campana, visible, alVencer, Boton,
         <View style={estilos.formulario}>
           <Text style={estilos.detalle}>{campana.establecimiento} · {campana.potrero}</Text>
           <Text accessibilityRole="header" style={estilos.subtitulo}>{campana.campana}</Text>
+        </View>
+      )}
+      {campana && campana.puedeObservar !== false && (
+        <View style={estilos.formulario}>
+          <Text accessibilityRole="header" style={estilos.subtitulo}>Observación</Text>
           <Text style={estilos.etiqueta}>Descripción</Text>
           <TextInput accessibilityLabel="Descripción" multiline maxLength={2000} style={estilos.campo}
             value={descripcion} onChangeText={setDescripcion} />
@@ -168,17 +217,49 @@ export default function Observacion({ sesion, campana, visible, alVencer, Boton,
           <Boton texto="Guardar observación" ocupado={ocupado} onPress={guardar} />
         </View>
       )}
+      {campana && (
+        <View style={estilos.formulario}>
+          <Text accessibilityRole="header" style={estilos.subtitulo}>Jornadas de trabajo</Text>
+          <Boton texto="Actualizar tareas" secundario ocupado={ocupado} onPress={() => {
+            setTarea(null);
+            setTrabajo('');
+            alActualizar(campana);
+          }} />
+          {!(campana.tareas?.length) && <Text style={estilos.detalle}>No hay tareas para registrar jornadas.</Text>}
+          {campana.tareas?.map(t => (
+            <Boton key={t.id} texto={`Registrar jornada: ${t.tipo}`} secundario
+              ocupado={ocupado || pendientes.some(p => p.tareaId === t.id)} onPress={() => {
+                setTarea(t);
+                setTrabajo('');
+              }} />
+          ))}
+          {tarea && (
+            <>
+              <Text style={estilos.detalle}>{tarea.descripcion}</Text>
+              <Text style={estilos.etiqueta}>Trabajo realizado</Text>
+              <TextInput accessibilityLabel="Trabajo realizado" style={estilos.campo} multiline
+                maxLength={2000} value={trabajo} onChangeText={setTrabajo} />
+              <Boton texto="Guardar jornada" ocupado={ocupado} onPress={guardarJornada} />
+            </>
+          )}
+        </View>
+      )}
       {!!error && <Text accessibilityRole="alert" style={estilos.error}>{error}</Text>}
       {!!aviso && <Text accessibilityLiveRegion="polite" style={estilos.detalle}>{aviso}</Text>}
       <Text accessibilityRole="header" style={estilos.subtitulo}>Pendientes de sincronización</Text>
-      {pendientes.length === 0 && <Text style={estilos.detalle}>No hay observaciones pendientes.</Text>}
+      {pendientes.length === 0 && <Text style={estilos.detalle}>No hay registros pendientes.</Text>}
       {pendientes.map(p => (
         <View style={estilos.tarjeta} key={p.datos.operacionId}>
-          <Text style={estilos.nombre}>{p.datos.descripcion}</Text>
-          <Text style={estilos.detalle}>{p.campana} · Pendiente</Text>
-          <Image accessibilityLabel="Foto pendiente" source={{ uri: 'data:image/jpeg;base64,' + p.datos.fotos[0].base64 }}
-            style={{ height: 72, width: 100 }} resizeMode="contain" />
-          <Text style={estilos.detalle}>{p.datos.latitud.toFixed(5)}, {p.datos.longitud.toFixed(5)}</Text>
+          <Text style={estilos.nombre}>{p.datos.descripcion ?? p.datos.trabajoRealizado}</Text>
+          <Text style={estilos.detalle}>{p.campana} · {p.revision ? 'Para revisar' : 'Pendiente'}</Text>
+          {p.revision && <Text style={estilos.error}>{p.revision}</Text>}
+          {!p.tareaId && (
+            <>
+              <Image accessibilityLabel="Foto pendiente" source={{ uri: 'data:image/jpeg;base64,' + p.datos.fotos[0].base64 }}
+                style={{ height: 72, width: 100 }} resizeMode="contain" />
+              <Text style={estilos.detalle}>{p.datos.latitud.toFixed(5)}, {p.datos.longitud.toFixed(5)}</Text>
+            </>
+          )}
         </View>
       ))}
       <Boton texto="Sincronizar ahora" secundario ocupado={ocupado} onPress={sincronizar} />

@@ -145,13 +145,13 @@ function Directorio() {
         </View>
         {(empresa || enCampo) && <Boton texto={enCampo ? '‹ Volver al directorio' : potrero ? '‹ Potreros' : ficha ? '‹ Establecimientos' : '‹ Tus empresas'} secundario ocupado={ocupado} onPress={volver} />}
         <Text accessibilityRole="header" style={estilos.titulo}>
-          {enCampo ? 'Observación de campo' : potrero?.nombre ?? ficha?.establecimiento.nombre ?? empresa?.nombre ?? (token ? 'Tus empresas' : 'Ingresar a SIGA')}
+          {enCampo ? 'Trabajo de campo' : potrero?.nombre ?? ficha?.establecimiento.nombre ?? empresa?.nombre ?? (token ? 'Tus empresas' : 'Ingresar a SIGA')}
         </Text>
         {!!error && <Text accessibilityRole="alert" style={estilos.error}>{error}</Text>}
         {(ocupado || iniciando) && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
         {sesion && (
           <Observacion key={sesion.id} sesion={sesion} campana={preparada} visible={enCampo}
-            alVencer={() => salir(true)} Boton={Boton} estilos={estilos} />
+            alVencer={() => salir(true)} alActualizar={preparar} Boton={Boton} estilos={estilos} />
         )}
         {token && !enCampo && <Boton texto={preparada ? 'Continuar en campo' : 'Pendientes de campo'}
           secundario ocupado={ocupado} onPress={() => setEnCampo(true)} />}
