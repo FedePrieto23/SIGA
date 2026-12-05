@@ -17,6 +17,8 @@ public static class SigaBackend
             options.DefaultScheme = IdentityConstants.ApplicationScheme;
             options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
         }).AddIdentityCookies();
+        services.AddAuthentication().AddBearerToken(IdentityConstants.BearerScheme, opciones =>
+            opciones.BearerTokenExpiration = TimeSpan.FromHours(1));
         services.ConfigureApplicationCookie(options => {
             options.LoginPath = "/Account/Login";
             options.AccessDeniedPath = "/Account/AccessDenied";
@@ -25,7 +27,10 @@ public static class SigaBackend
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.SlidingExpiration = true;
         });
-        services.AddAuthorization();
+        services.AddAuthorization(opciones =>
+            opciones.AddPolicy("ConsultarCatalogo", politica => politica
+                .AddAuthenticationSchemes(IdentityConstants.ApplicationScheme, IdentityConstants.BearerScheme)
+                .RequireAuthenticatedUser()));
         services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 
         var keyProtection = services.AddDataProtection().SetApplicationName("SIGA").PersistKeysToFileSystem(

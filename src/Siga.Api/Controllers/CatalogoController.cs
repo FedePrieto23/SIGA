@@ -9,6 +9,7 @@ namespace Siga.Web.Controllers;
 public class CatalogoController(CatalogoService catalogo) : ControllerBase
 {
     [HttpGet("perfil")] public async Task<IActionResult> Perfil() => Ok(await catalogo.Perfil(User));
+    [Authorize(Policy = "ConsultarCatalogo")]
     [HttpGet("empresas")]
     public async Task<IActionResult> Empresas([FromServices] IEmpresasService empresas) =>
         Ok(await empresas.Empresas(User));
@@ -17,8 +18,10 @@ public class CatalogoController(CatalogoService catalogo) : ControllerBase
     { var id = await catalogo.CrearEmpresa(User, input); return Created($"/api/empresas/{id}", new { id }); }
     [HttpPut("empresas/{id:int}")] public async Task<IActionResult> GuardarEmpresa(int id, EmpresaInput input)
     { await catalogo.GuardarEmpresa(User, id, input); return NoContent(); }
+    [Authorize(Policy = "ConsultarCatalogo")]
     [HttpGet("empresas/{empresaId:int}/establecimientos")]
     public async Task<IActionResult> Establecimientos(int empresaId) => Ok(await catalogo.Establecimientos(User, empresaId));
+    [Authorize(Policy = "ConsultarCatalogo")]
     [HttpGet("establecimientos/{id:int}/ficha")]
     public async Task<IActionResult> FichaEstablecimiento(int id) => Ok(await catalogo.FichaEstablecimiento(User, id));
 

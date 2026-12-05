@@ -30,11 +30,13 @@ class HiddenInputs(HTMLParser):
 class Client:
     def __init__(self):
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    def request(self, path, method="GET", data=None, token=None, form=False):
+    def request(self, path, method="GET", data=None, token=None, form=False, bearer=None):
         headers = {}
         if data is not None:
             data = urllib.parse.urlencode(data).encode() if form else json.dumps(data).encode()
             headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
+        if bearer:
+            headers["Authorization"] = "Bearer " + bearer
         if token:
             headers["X-CSRF-TOKEN"] = token
         try:
@@ -165,6 +167,23 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                   "La ficha no expone datos de un campo sin asignar ni de otra empresa")
             check(tecnico.request(f"/api/establecimientos/{campo['id']}/potreros", "POST", potrero, tecnicocsrf)[0] == 403,
                   "El técnico con acceso de consulta no puede crear potreros")
+            movil = Client()
+            credenciales = {"email": "tecnico@siga.demo", "password": "incorrecta"}
+            check(movil.request("/api/movil/sesion", "POST", credenciales)[0] == 401,
+                  "El ingreso móvil rechaza una contraseña incorrecta")
+            credenciales["password"] = "Siga.Demo2026!"
+            status, sesion, _ = movil.request("/api/movil/sesion", "POST", credenciales)
+            check(status == 200 and sesion["tokenType"] == "Bearer" and sesion["accessToken"],
+                  "Identity entrega un token al iniciar sesión desde el móvil")
+            acceso = sesion["accessToken"]
+            check(movil.request("/api/empresas", bearer="invalido")[0] == 401
+                  and movil.request("/api/empresas", bearer=acceso)[1] == tecnico.request("/api/empresas")[1],
+                  "El token móvil es obligatorio y conserva el filtro de empresas")
+            check(movil.request(f"/api/establecimientos/{est}/ficha", bearer=acceso)[0] == 404
+                  and movil.request(f"/api/establecimientos/{campo['id']}/ficha", bearer=acceso)[1] == ficha,
+                  "La lectura móvil conserva el filtro por establecimiento")
+            check(movil.request(f"/api/establecimientos/{campo['id']}/potreros", "POST", potrero, bearer=acceso)[0] == 401,
+                  "El token de consulta móvil no autoriza escrituras")
             tecs = tecnico.request(f"/api/empresas/{empresa}/establecimientos")[1]
             check(len(tecs)==1 and tecs[0]["id"]==campo["id"], "El técnico recibe solo su establecimiento asignado")
             check(tecnico.request(f"/api/empresas/{empresa}/establecimientos", "POST", data, tecnicocsrf)[0] == 403, "El técnico no puede crear establecimientos")

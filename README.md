@@ -19,7 +19,7 @@ dotnet run --project src/Siga.Web --launch-profile "SIGA con API"
 
 **Directorio de empresas.** En el perfil «SIGA con API», la página de inicio de Blazor consulta el perfil y las empresas con `HttpClient` en C#. La API identifica al usuario por su sesión. Para seguir el listado en Visual Studio, abrí `Home.razor`, `DirectorioClient.cs`, la acción `Empresas` de `CatalogoController.cs`, `IEmpresasService.cs`, `CatalogoService.cs`, `IEmpresasRepository.cs` y `EmpresasRepository.cs`. El repositorio usa EF Core para recuperar las pertenencias activas del usuario y ordenar las empresas por nombre. El formulario de alta conserva el envío con token antifalsificación y vuelve a consultar el listado al guardar.
 
-Para probar el aislamiento de los datos de ejemplo, ingresá con `admin@siga.demo` y comprobá que figura Agro Norte. Abrí una ventana privada con `sur@siga.demo` y comprobá que figura Agro Sur. Al tocar **Explorar**, Blazor consulta la empresa y sus establecimientos por HTTP. La ficha permite crear y editar establecimientos, cambiar su estado y editar la empresa por la API, que valida permisos, versión y token antifalsificación. En el perfil local de un solo proceso se conservan las consultas directas. En **La Esperanza**, la ficha carga los potreros desde `GET /api/establecimientos/{id}/ficha`. El administrador puede crearlos, corregirlos e inactivarlos. El técnico puede consultar los del establecimiento asignado. Una modificación actualiza la ficha con los datos de la API y conserva los filtros y la vista elegida. El ingreso, las campañas y otras pantallas aún usan servicios locales. La app React Native queda pendiente.
+Para probar el aislamiento de los datos de ejemplo, ingresá con `admin@siga.demo` y comprobá que figura Agro Norte. Abrí una ventana privada con `sur@siga.demo` y comprobá que figura Agro Sur. Al tocar **Explorar**, Blazor consulta la empresa y sus establecimientos por HTTP. La ficha permite crear y editar establecimientos, cambiar su estado y editar la empresa por la API, que valida permisos, versión y token antifalsificación. En el perfil local de un solo proceso se conservan las consultas directas. En **La Esperanza**, la ficha carga los potreros desde `GET /api/establecimientos/{id}/ficha`. El administrador puede crearlos, corregirlos e inactivarlos. El técnico puede consultar los del establecimiento asignado. Una modificación actualiza la ficha con los datos de la API y conserva los filtros y la vista elegida. El ingreso, las campañas y otras pantallas aún usan servicios locales. El proyecto React Native está en `src/Siga.Mobile` y consulta esa misma API.
 
 En esta etapa local los dos procesos usan la misma base SQLite de la web y sus claves de sesión. La web prepara las cuentas de demostración en desarrollo. Para una instalación publicada habrá que configurar la base y la autenticación del entorno.
 
@@ -30,6 +30,41 @@ dotnet build SIGA.slnx
 dotnet run --no-build --project tests/Siga.Checks
 python tests/verify_http.py --api-separada
 ```
+
+## Probar SIGA en Expo
+
+Usá Node.js 22.13+ (LTS 22) compatible con Expo SDK 58 y Expo Go para ese SDK. Para la prueba en el celular, conectalo a la misma red Wi-Fi que la PC. En PowerShell, corré `ipconfig` y anotá la IPv4 del adaptador activo. En el ejemplo la IPv4 es `192.168.1.20`; reemplazala por la tuya.
+
+**Terminal 1 · API independiente** (desde la raíz del repositorio)
+
+```powershell
+$baseDemo = "$PWD/.local/siga-demo-movil/siga.db"
+dotnet run --project src/Siga.Api --launch-profile Siga.Api -- --Siga:DatabasePath "$baseDemo" --urls "http://127.0.0.1:5188;http://192.168.1.20:5188"
+```
+
+**Terminal 2 · Web Blazor** (desde la raíz del repositorio)
+
+```powershell
+$baseDemo = "$PWD/.local/siga-demo-movil/siga.db"
+dotnet run --project src/Siga.Web --launch-profile "SIGA con API" -- --Siga:DatabasePath "$baseDemo" --Siga:DemoData true
+```
+
+Entrá en `http://127.0.0.1:5186` como `admin@siga.demo` con contraseña `Siga.Demo2026!`. Abrí **Agro Norte → La Esperanza → Nuevo potrero** y guardá un nombre que puedas reconocer.
+
+**Terminal 3 · Expo**
+
+```powershell
+cd src/Siga.Mobile
+npm ci
+$env:EXPO_PUBLIC_SIGA_API_URL = "http://192.168.1.20:5188"
+npm start -- --lan
+```
+
+Escaneá el QR con Expo Go en Android o con la cámara en iPhone. Permití el acceso a la red local si el sistema lo pide. Ingresá como `tecnico@siga.demo` con la misma contraseña de demo y abrí **Agro Norte → La Esperanza**. El potrero creado en Blazor tiene que aparecer. Si lo cambiás en Blazor, tocá **Actualizar potreros** para consultar otra vez.
+
+El desarrollo local usa HTTP en una red de confianza con cuentas de prueba. Para una instalación publicada, configurá la URL HTTPS de la API. La app conserva el token en memoria durante la sesión. La API usa ASP.NET Core Identity para validar el ingreso y aplica los mismos permisos de empresa y establecimiento que usa Blazor.
+
+**Repetir el recorrido con Expo web.** En la terminal de la API, antes de iniciar, fijá `$env:Siga__ExpoWebOrigin = "http://localhost:8081"`. En la terminal de Expo configurá `$env:EXPO_PUBLIC_SIGA_API_URL = "http://127.0.0.1:5188"` y ejecutá `npm run web -- --port 8081`. Abrí exactamente `http://localhost:8081`. El origen adicional se habilita en desarrollo.
 
 ## Notas de la primera versión local
 

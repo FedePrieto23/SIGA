@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "SIGA",
+    "slug": "siga-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "ios": {
+      "bundleIdentifier": "uy.siga.mobile",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "SIGA consulta la API de demostración en tu red local."
+      }
+    },
+    "android": {
+      "package": "uy.siga.mobile"
+    }
+  }
+}
