@@ -283,6 +283,42 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             estado, _, _ = movil.request(ruta_jornada, "POST",
                 dict(trabajo_movil, operacionId=str(uuid4())), bearer=token_campo)
             check(estado == 409, "Una jornada móvil nueva con versión obsoleta conserva el conflicto")
+            pendiente = dict(trabajo_movil, operacionId=str(uuid4()), trabajoRealizado="Jornada revisada por el operario")
+            ruta_revision = ruta_jornada + "/pendientes/" + pendiente["operacionId"]
+            check(operador.request(ruta_revision)[0] == 401
+                  and movil.request(ruta_jornada, "POST", pendiente, bearer=token_campo)[0] == 409,
+                  "La revisión exige sesión móvil y la jornada sin confirmar mantiene el conflicto")
+            revision = movil.request(ruta_revision, bearer=token_campo)[1]
+            reenvio = {"versionConfirmada": revision["version"], "jornada": pendiente}
+            check(revision["estado"] == "Disponible" and revision["version"] != pendiente["versionTarea"]
+                  and revision["descripcion"] == "Trabajo asignado para móvil",
+                  "El operario consulta la tarea actual antes de confirmar un reenvío")
+            check(movil.request(ruta_jornada + "/reenvio", "POST",
+                  dict(reenvio, versionConfirmada=pendiente["versionTarea"]), bearer=token_campo)[0] == 409,
+                  "Confirmar con una versión desactualizada conserva el conflicto")
+            reenviada = movil.request(ruta_jornada + "/reenvio", "POST", reenvio, bearer=token_campo)
+            repetida = movil.request(ruta_jornada + "/reenvio", "POST", reenvio, bearer=token_campo)
+            lista = next(x for x in admin.request(cuadernoRuta)[1]["tareas"] if x["id"] == movil_tarea["id"])
+            check(reenviada[0] == 200 and reenviada[:2] == repetida[:2]
+                  and movil.request(ruta_revision, bearer=token_campo)[1]["estado"] == "Recibida"
+                  and sum(j["trabajoRealizado"] == pendiente["trabajoRealizado"] for j in lista["jornadas"]) == 1,
+                  "El reenvío conserva el trabajo y la confirmación repetida devuelve la misma jornada")
+            check(movil.request(ruta_jornada, "POST", pendiente, bearer=token_campo)[:2] == reenviada[:2]
+                  and movil.request(ruta_jornada + "/reenvio", "POST",
+                      dict(reenvio, jornada=dict(pendiente, trabajoRealizado="Otro contenido")), bearer=token_campo)[0] == 409,
+                  "La revisión conserva la identidad del envío original y rechaza cambios de contenido")
+            check(tecnico.request(f"/api/tareas/{movil_tarea['id']}/estado", "POST",
+                {"version":lista["version"],"estado":"Finalizada","motivo":"Finalizar tarea de prueba"}, tecnicocsrf)[0] == 204,
+                  "La tarea de prueba queda finalizada")
+            ruta_bloqueada = ruta_jornada + "/pendientes/" + str(uuid4())
+            check(movil.request(ruta_bloqueada, bearer=token_campo)[1]["estado"] == "Bloqueada"
+                  and movil.request(ruta_revision, bearer=token_campo)[1]["estado"] == "Recibida",
+                  "El cierre bloquea jornadas nuevas y conserva la confirmación de las ya guardadas")
+            otra_cuenta = movil.request("/api/movil/sesion", "POST",
+                {"email":"sur@siga.demo","password":credenciales["password"]})[1]["accessToken"]
+            ajena = movil.request(ruta_revision, bearer=otra_cuenta)[1]
+            check(ajena["estado"] == "Bloqueada" and ajena["version"] is None and ajena["descripcion"] is None,
+                  "Consultar un pendiente ajeno no revela la tarea ni confirma la jornada")
             check(operador.request(jRuta,"POST",jornada,operatorcsrf)[0]==200,"El ejecutor asignado registra una jornada con recursos")
             check(operador.request(jRuta,"POST",jornada,operatorcsrf)[0]==200,"Reintentar la jornada devuelve la operación confirmada")
             task=next(x for x in admin.request(cuadernoRuta)[1]['tareas'] if x['id']==t['id'])

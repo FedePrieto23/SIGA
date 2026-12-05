@@ -58,7 +58,47 @@ public partial class CatalogoService
         if (rol==RolEmpresa.Contratista && t.AsignadoUsuarioId!=UsuarioId(actor)) throw new ReglaException("No se encontró la tarea.",404);
         return t;
     }
-    public async Task<int> GuardarJornada(ClaimsPrincipal actor,int tareaId,int? id,JornadaInput input)
+    public async Task<RevisionJornadaVista> ConsultarRevisionJornada(ClaimsPrincipal actor, int tareaId, Guid operacionId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var usuario = UsuarioId(actor);
+        var operacion = await db.OperacionesCampo.FindAsync(usuario, operacionId);
+        if (operacion is not null)
+        {
+            if (operacion.Tipo == "Jornada" && await db.Jornadas.AnyAsync(j =>
+                j.Id == operacion.RegistroId && j.TareaAgricolaId == tareaId))
+                return new("Recibida", "La jornada ya figura en SIGA.");
+            return new("Bloqueada", "El identificador del pendiente ya pertenece a otro registro.");
+        }
+
+        try
+        {
+            var tarea = await AccesoTarea(db, actor, tareaId);
+            var (_, _, rol, _) = await AccesoCampana(db, actor, tarea.CampanaId);
+            ComprobarAsignacionJornada(actor, tarea, rol);
+            if (tarea.Estado is "Finalizada" or "Cancelada")
+                return new("Bloqueada", $"La tarea está {tarea.Estado.ToLowerInvariant()}.", EstadoTarea: tarea.Estado);
+            await AccesoCampana(db, actor, tarea.CampanaId, abierta: true);
+            return new("Disponible", "Revisá la tarea actual y confirmá el reenvío de tu jornada.",
+                tarea.Version, tarea.Tipo, tarea.Descripcion, tarea.Estado);
+        }
+        catch (ReglaException ex) when (ex.Estado is 400 or 403 or 404 or 409)
+        {
+            var motivo = ex.Estado == 404
+                ? "La tarea dejó de estar disponible para tu cuenta."
+                : ex.Message;
+            return new("Bloqueada", motivo);
+        }
+    }
+
+    private static void ComprobarAsignacionJornada(ClaimsPrincipal actor, TareaAgricola tarea, RolEmpresa rol)
+    {
+        if (!Gestiona(rol) && tarea.AsignadoUsuarioId != UsuarioId(actor))
+            throw new ReglaException("La tarea ya no está asignada a tu cuenta.", 403);
+    }
+
+    public async Task<int> GuardarJornada(ClaimsPrincipal actor, int tareaId, int? id, JornadaInput input,
+        Guid? versionConfirmada = null)
     {
         Validar(input);Texto(input.Ejecutor,"quién realizó el trabajo");Texto(input.TrabajoRealizado,"el trabajo realizado",5);
         if (input.Moneda is not ("UYU" or "USD")) throw new ReglaException("Elegí UYU o USD; los totales se muestran por separado.");
@@ -68,12 +108,13 @@ public partial class CatalogoService
         await using var tx=await db.Database.BeginTransactionAsync();
         var t=await AccesoTarea(db,actor,tareaId);
         var (c,_,rol,empresa)=await AccesoCampana(db,actor,t.CampanaId);
-        if (!Gestiona(rol) && t.AsignadoUsuarioId!=UsuarioId(actor)) throw new ReglaException("Solo podés registrar jornadas de tus tareas asignadas.",403);
+        ComprobarAsignacionJornada(actor, t, rol);
         if (!Gestiona(rol) && (input.CostoTrabajo!=0 || input.Recursos.Any(r=>r.CostoUnitario!=0))) throw new ReglaException("Los costos los completa administración o agronomía.",403);
         var operacion=new {tareaId,id,input};
         if (!id.HasValue && await Reintento(db,actor,input.OperacionId,"Jornada",operacion) is int anterior) return anterior;
         await AccesoCampana(db,actor,t.CampanaId,abierta:true);
-        VersionActual(t.Version,input.VersionTarea);
+        // La versión confirmada autoriza el reenvío sin cambiar la huella del trabajo original.
+        VersionActual(t.Version, versionConfirmada ?? input.VersionTarea);
         if (t.Estado is "Finalizada" or "Cancelada") throw new ReglaException("La tarea está finalizada o cancelada. El pendiente se conserva para revisión.",409);
         FechaEnCampana(input.Fecha,c);
         if (t.EventoId.HasValue) {

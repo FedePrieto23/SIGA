@@ -86,6 +86,8 @@ Expo guarda la campaña preparada y cada observación por servidor y cuenta. El 
 
 **Repetir una jornada offline.** En Blazor, dentro del cuaderno de una campaña abierta, creá una tarea y asignala a la cuenta del operario. En Expo, con esa cuenta y conexión, prepará la campaña. Cortá la conexión, elegí **Registrar jornada**, describí el trabajo y guardalo. Al volver a conectar, verificá en Blazor una jornada bajo esa tarea. Para ingresar otra jornada de la misma tarea, tocá **Actualizar tareas** y descargá su nueva versión.
 
+**Repetir un conflicto de jornada.** Prepará en Expo una campaña que tenga una tarea asignada a tu cuenta de prueba. Con la API inaccesible desde Expo, guardá una jornada. Desde Blazor, cambiá la descripción de la tarea y mantenela asignada y vigente. Al reconectar Expo, la jornada queda **Para revisar**. Recargá, tocá **Consultar estado de la tarea**, compará el trabajo guardado con la descripción y el estado actuales y elegí **Confirmar reenvío**. Blazor debe mostrar una sola jornada. Si se pierde la respuesta, el reintento conserva el mismo identificador. Repetí con una tarea cancelada o reasignada. En esos casos Expo muestra el motivo y conserva la jornada en el dispositivo.
+
 ## Notas de la primera versión local
 
 ### Abrir la copia compilada de esa versión

@@ -25,4 +25,18 @@ public class CampoMovilController(CatalogoService catalogo) : ControllerBase
     [HttpPost("tareas/{id:int}/jornadas")]
     public async Task<IActionResult> Jornada(int id, JornadaInput input) =>
         Ok(new { id = await catalogo.GuardarJornada(User, id, null, input) });
+
+    [HttpGet("tareas/{id:int}/jornadas/pendientes/{operacionId:guid}")]
+    public async Task<IActionResult> RevisarJornada(int id, Guid operacionId) =>
+        Ok(await catalogo.ConsultarRevisionJornada(User, id, operacionId));
+
+    [HttpPost("tareas/{id:int}/jornadas/reenvio")]
+    public async Task<IActionResult> ReenviarJornada(int id, ReenvioJornada input)
+    {
+        if (input.VersionConfirmada == Guid.Empty)
+            return BadRequest(new { mensaje = "Consultá la versión actual antes de confirmar el reenvío." });
+        return Ok(new { id = await catalogo.GuardarJornada(User, id, null, input.Jornada, input.VersionConfirmada) });
+    }
+
+    public sealed record ReenvioJornada(Guid VersionConfirmada, JornadaInput Jornada);
 }

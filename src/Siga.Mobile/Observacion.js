@@ -18,44 +18,61 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
   const [aviso, setAviso] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [revision, setRevision] = useState(null);
+  const [sincronizando, setSincronizando] = useState(false);
+  const actuando = useRef(false);
+  const otraPasada = useRef(false);
   const enviando = useRef(false);
   const reintento = useRef(null);
   const montado = useRef(false);
 
   function sincronizar() {
-    if (enviando.current || !montado.current) return;
+    if (!montado.current) return;
+    if (enviando.current) {
+      otraPasada.current = true;
+      return;
+    }
     clearTimeout(reintento.current);
     enviando.current = true;
+    setSincronizando(true);
     (async () => {
       const lista = await leerPendientes(sesion.id);
       setPendientes(lista);
-      if (!lista.length) return;
+      const enviables = lista.filter(pendiente => !pendiente.tareaId || !pendiente.revision);
+      if (!enviables.length) return;
       const red = await NetInfo.fetch();
       if (red.isConnected === false) {
-        setAviso('Sin conexión. La observación sigue guardada en este dispositivo.');
+        setAviso('Sin conexión. Los pendientes siguen guardados en este dispositivo.');
         return;
       }
 
       setError('');
-      for (const pendiente of lista) {
+      let enviados = 0;
+      let jornadas = 0;
+      for (const pendiente of enviables) {
         if (!montado.current) return;
         const ruta = pendiente.tareaId
           ? `/api/movil/tareas/${pendiente.tareaId}/jornadas`
           : `/api/movil/campanas/${pendiente.campanaId}/observaciones`;
+        const version = pendiente.versionConfirmada;
+        const datos = version ? { jornada: pendiente.datos, versionConfirmada: version } : pendiente.datos;
         try {
-          await pedir(ruta, { token: sesion.token, datos: pendiente.datos });
+          await pedir(version ? ruta + '/reenvio' : ruta, { token: sesion.token, datos });
         } catch (e) {
           if (![400, 403, 404, 409].includes(e.cause)) throw e;
-          const retenido = { ...pendiente, revision: e.message };
+          const retenido = { ...pendiente, versionConfirmada: null, revision: e.message };
           await guardarPendiente(sesion.id, retenido);
           setPendientes(actuales => actuales.map(p =>
             p.datos.operacionId === retenido.datos.operacionId ? retenido : p));
           continue;
         }
         await confirmarPendiente(sesion.id, pendiente.datos.operacionId);
+        enviados++;
+        if (pendiente.tareaId) jornadas++;
         setPendientes(actuales => actuales.filter(p => p.datos.operacionId !== pendiente.datos.operacionId));
       }
-      setAviso('Sincronización revisada. Los registros pendientes siguen en el dispositivo.');
+      if (jornadas) setAviso('Jornada sincronizada. Actualizá las tareas antes de registrar otra.');
+      else if (enviados) setAviso('Observación sincronizada.');
     })().catch(e => {
       if (!montado.current) return;
       if (e.cause === 401) alVencer();
@@ -64,7 +81,15 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
         reintento.current = setTimeout(sincronizar, 12000);
       }
       else setError(e.message);
-    }).finally(() => { enviando.current = false; });
+    }).finally(() => {
+      enviando.current = false;
+      if (!montado.current) return;
+      setSincronizando(false);
+      if (otraPasada.current) {
+        otraPasada.current = false;
+        sincronizar();
+      }
+    });
   }
 
   useEffect(() => {
@@ -89,13 +114,20 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
   }, [campana?.id]);
 
   async function actuar(accion) {
-    if (ocupado) return;
+    if (actuando.current) return;
+    actuando.current = true;
     setOcupado(true);
     setError('');
     setAviso('');
     try { await accion(); }
-    catch (e) { setError(e.message); }
-    finally { setOcupado(false); }
+    catch (e) {
+      if (e.cause === 401) alVencer();
+      else setError(e.message);
+    }
+    finally {
+      actuando.current = false;
+      setOcupado(false);
+    }
   }
 
   function tomarFoto() {
@@ -194,6 +226,39 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
     });
   }
 
+  function consultarJornada(pendiente) {
+    actuar(async () => {
+      setRevision(null);
+      const operacion = pendiente.datos.operacionId;
+      const estado = await pedir(`/api/movil/tareas/${pendiente.tareaId}/jornadas/pendientes/${operacion}`,
+        { token: sesion.token });
+      if (estado.estado === 'Recibida') {
+        await confirmarPendiente(sesion.id, operacion);
+        setPendientes(actuales => actuales.filter(p => p.datos.operacionId !== operacion));
+        setAviso('La jornada ya figura en SIGA. Se confirmó el pendiente.');
+        return;
+      }
+      if (estado.estado === 'Bloqueada') {
+        const retenido = { ...pendiente, revision: estado.mensaje };
+        await guardarPendiente(sesion.id, retenido);
+        setPendientes(actuales => actuales.map(p => p.datos.operacionId === operacion ? retenido : p));
+      }
+      setRevision({ operacion, ...estado });
+    });
+  }
+
+  function confirmarJornada(pendiente) {
+    actuar(async () => {
+      if (revision?.operacion !== pendiente.datos.operacionId || revision.estado !== 'Disponible') return;
+      const reenvio = { ...pendiente, revision: null, versionConfirmada: revision.version };
+      await guardarPendiente(sesion.id, reenvio);
+      setRevision(null);
+      setPendientes(actuales => actuales.map(p => p.datos.operacionId === reenvio.datos.operacionId ? reenvio : p));
+      setAviso('Reenvío confirmado. La jornada queda guardada hasta recibir la respuesta.');
+      sincronizar();
+    });
+  }
+
   if (!visible) return null;
 
   return (
@@ -253,6 +318,26 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
           <Text style={estilos.nombre}>{p.datos.descripcion ?? p.datos.trabajoRealizado}</Text>
           <Text style={estilos.detalle}>{p.campana} · {p.revision ? 'Para revisar' : 'Pendiente'}</Text>
           {p.revision && <Text style={estilos.error}>{p.revision}</Text>}
+          {p.tareaId && p.revision && (
+            <>
+              <Text style={estilos.detalle}>Fecha de la jornada: {p.datos.fecha}</Text>
+              <Boton texto="Consultar estado de la tarea" secundario ocupado={ocupado || sincronizando}
+                onPress={() => consultarJornada(p)} />
+              {revision?.operacion === p.datos.operacionId && (
+                <View style={estilos.formulario}>
+                  {revision.estado === 'Disponible' ? (
+                    <>
+                      <Text style={estilos.nombre}>Tarea actual: {revision.tipo}</Text>
+                      <Text style={estilos.detalle}>{revision.descripcion} · {revision.estadoTarea}</Text>
+                      <Text style={estilos.detalle}>{revision.mensaje}</Text>
+                      <Boton texto="Confirmar reenvío" ocupado={ocupado || sincronizando} onPress={() => confirmarJornada(p)} />
+                    </>
+                  ) : <Text style={estilos.detalle}>La jornada sigue guardada en este dispositivo.</Text>}
+                  <Boton texto="Cerrar revisión" secundario ocupado={ocupado} onPress={() => setRevision(null)} />
+                </View>
+              )}
+            </>
+          )}
           {!p.tareaId && (
             <>
               <Image accessibilityLabel="Foto pendiente" source={{ uri: 'data:image/jpeg;base64,' + p.datos.fotos[0].base64 }}

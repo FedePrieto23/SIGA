@@ -182,6 +182,8 @@ public class EvaluacionInput
 public record TareaEstadoInput(Guid Version, string Estado, string Motivo);
 public record CapturaCampoVista(int Id, string Campana, string Potrero, string Establecimiento,
     bool PuedeObservar, List<TareaCampoVista> Tareas);
+public record RevisionJornadaVista(string Estado, string Mensaje, Guid? Version = null,
+    string? Tipo = null, string? Descripcion = null, string? EstadoTarea = null);
 public record TareaCampoVista(int Id, string Tipo, string Descripcion, Guid Version);
 public record FotoVista(int Id, string AutorCaptura, DateTimeOffset? FechaCaptura, double? Latitud,
     double? Longitud, string OrigenDatos, string CargadaPor, DateTime FechaRecepcionUtc, string HuellaSha256);
