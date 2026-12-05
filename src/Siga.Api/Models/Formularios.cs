@@ -39,6 +39,8 @@ public class PotreroInput : EmpresaInput, IValidatableObject
 }
 
 public record EstadoInput(Guid Version, string Motivo);
+public record FichaEstablecimientoVista(EstablecimientoVista Establecimiento, EmpresaVista Empresa, List<PotreroVista> Potreros);
+
 public record PerfilUsuario(string Email, bool AdministradorPlataforma);
 public record EmpresaVista(int Id, string Nombre, bool Activa, Guid Version, bool PuedeEditar);
 public record EstablecimientoVista(int Id, int EmpresaId, string Nombre, string Ubicacion,

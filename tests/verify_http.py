@@ -155,6 +155,16 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             ficha_tecnico = tecnico.request(f"/empresas/{empresa}")[1]
             check("La Esperanza" in ficha_tecnico and "El Omb" not in ficha_tecnico
                   and "+ Nuevo establecimiento" not in ficha_tecnico, "La ficha filtra los campos y acciones del técnico")
+            status, ficha, _ = tecnico.request(f"/api/establecimientos/{campo['id']}/ficha")
+            check(status == 200 and ficha["establecimiento"]["id"] == campo["id"]
+                  and not ficha["establecimiento"]["puedeEditar"] and ficha["empresa"]["id"] == empresa
+                  and all(p["establecimientoId"] == campo["id"] for p in ficha["potreros"]),
+                  "La ficha del técnico reúne solo los potreros de su establecimiento")
+            check(tecnico.request(f"/api/establecimientos/{est}/ficha")[0] == 404
+                  and otro.request(f"/api/establecimientos/{est}/ficha")[0] == 404,
+                  "La ficha no expone datos de un campo sin asignar ni de otra empresa")
+            check(tecnico.request(f"/api/establecimientos/{campo['id']}/potreros", "POST", potrero, tecnicocsrf)[0] == 403,
+                  "El técnico con acceso de consulta no puede crear potreros")
             tecs = tecnico.request(f"/api/empresas/{empresa}/establecimientos")[1]
             check(len(tecs)==1 and tecs[0]["id"]==campo["id"], "El técnico recibe solo su establecimiento asignado")
             check(tecnico.request(f"/api/empresas/{empresa}/establecimientos", "POST", data, tecnicocsrf)[0] == 403, "El técnico no puede crear establecimientos")
@@ -254,6 +264,12 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             check(admin.request("/Account/Register")[0] == 404, "No hay registro público de cuentas")
             check(admin.request("/Account/Logout", "POST", {}, csrf, form=True)[0] == 200 and admin.request("/api/empresas")[0] == 401,
                 "Salir elimina el acceso autenticado")
+            if api_process is not None:
+                api_process.terminate()
+                api_process.wait(timeout=8)
+                status, portada, _ = tecnico.request(f"/establecimientos/{campo['id']}")
+                check(status == 200 and "No se pudieron cargar los potreros" in portada and "Potrero 1" not in portada,
+                      "Si la API se detiene, Blazor avisa sin mostrar potreros locales")
             print(f"\n{count} comprobaciones HTTP correctas.", flush=True)
         except Exception:
             print(logpath.read_text(encoding="utf-8")[-6000:], file=sys.stderr)

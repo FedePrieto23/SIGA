@@ -153,6 +153,14 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         return Vista(e, permiso.Rol == RolEmpresa.Administrador);
     }
 
+    public async Task<FichaEstablecimientoVista> FichaEstablecimiento(ClaimsPrincipal actor, int id)
+    {
+        var establecimiento = await Establecimiento(actor, id);
+        var empresa = await Empresa(actor, establecimiento.EmpresaId);
+        var potreros = await Potreros(actor, id);
+        return new(establecimiento, empresa, potreros);
+    }
+
     public async Task<int> GuardarEstablecimiento(ClaimsPrincipal actor, int empresaId, int? id, EstablecimientoInput input)
     {
         Validar(input);

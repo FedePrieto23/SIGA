@@ -8,6 +8,14 @@ namespace Siga.Web.Services;
 
 public class DirectorioClient(IHttpClientFactory clientes, IOptionsMonitor<CookieAuthenticationOptions> opciones)
 {
+    public async Task<FichaEstablecimientoVista> Establecimiento(HttpContext contexto, int id)
+    {
+        using var http = CrearCliente(contexto);
+        return await http.GetFromJsonAsync<FichaEstablecimientoVista>(
+            $"api/establecimientos/{id}/ficha", contexto.RequestAborted)
+            ?? throw new System.Text.Json.JsonException("La API devolvió una ficha vacía.");
+    }
+
     private HttpClient CrearCliente(HttpContext contexto)
     {
         // El cliente pertenece a esta petición. Solo la API configurada recibe la sesión.

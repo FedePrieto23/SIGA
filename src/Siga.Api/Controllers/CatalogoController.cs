@@ -19,6 +19,9 @@ public class CatalogoController(CatalogoService catalogo) : ControllerBase
     { await catalogo.GuardarEmpresa(User, id, input); return NoContent(); }
     [HttpGet("empresas/{empresaId:int}/establecimientos")]
     public async Task<IActionResult> Establecimientos(int empresaId) => Ok(await catalogo.Establecimientos(User, empresaId));
+    [HttpGet("establecimientos/{id:int}/ficha")]
+    public async Task<IActionResult> FichaEstablecimiento(int id) => Ok(await catalogo.FichaEstablecimiento(User, id));
+
     [HttpGet("establecimientos/{id:int}")]
     public async Task<IActionResult> Establecimiento(int id) => Ok(await catalogo.Establecimiento(User, id));
     [HttpPost("empresas/{empresaId:int}/establecimientos")]
