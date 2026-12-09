@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Platform, Text, TextInput, View } from 'react-native';
+import { AppState, Image, Platform, Text, TextInput, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
@@ -8,7 +8,48 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { pedir } from './api';
 import { confirmarPendiente, guardarPendiente, leerPendientes } from './campoLocal';
 
-export default function Observacion({ sesion, campana, visible, alVencer, alActualizar, Boton, estilos }) {
+const etiquetasEnvio = {
+  enviando: 'Enviando',
+  guardado: 'Guardado en este dispositivo',
+  sinConexion: 'No se puede conectar a SIGA',
+  sincronizado: 'Sincronizado',
+  revision: 'Para revisar',
+  vacio: 'Sin pendientes',
+};
+
+function FotoPendiente({ base64, estilos }) {
+  const [falloVista, setFalloVista] = useState(false);
+  if (!base64) return <Text style={estilos.detalle}>Este pendiente no tiene una foto adjunta.</Text>;
+
+  return (
+    <View style={estilos.lista}>
+      <Text style={estilos.detalle}>
+        {falloVista ? 'Foto guardada. Vista previa no disponible.' : 'Foto guardada en este dispositivo.'}
+      </Text>
+      {!falloVista && (
+        <Image
+          accessibilityLabel="Foto pendiente"
+          source={{ uri: 'data:image/jpeg;base64,' + base64 }}
+          style={{ height: 72, width: 100 }}
+          resizeMode="contain"
+          onError={() => setFalloVista(true)}
+        />
+      )}
+    </View>
+  );
+}
+
+export default function Observacion({
+  sesion,
+  campana,
+  visible,
+  alVencer,
+  alActualizar,
+  Actualizar,
+  estadoTareas,
+  Boton,
+  estilos,
+}) {
   const [tarea, setTarea] = useState(null);
   const [trabajo, setTrabajo] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -20,6 +61,7 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
   const [ocupado, setOcupado] = useState(false);
   const [revision, setRevision] = useState(null);
   const [sincronizando, setSincronizando] = useState(false);
+  const [estadoEnvio, setEstadoEnvio] = useState('vacio');
   const actuando = useRef(false);
   const otraPasada = useRef(false);
   const enviando = useRef(false);
@@ -38,14 +80,17 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
     (async () => {
       const lista = await leerPendientes(sesion.id);
       setPendientes(lista);
-      const enviables = lista.filter((pendiente) => !pendiente.tareaId || !pendiente.revision);
-      if (!enviables.length) return;
-      const red = await NetInfo.fetch();
-      if (red.isConnected === false) {
-        setAviso('Sin conexión. Los pendientes siguen guardados en este dispositivo.');
+      const enviables = lista.filter((pendiente) => !pendiente.revision);
+      if (!enviables.length) {
+        setEstadoEnvio((actual) =>
+          lista.length ? 'revision' : actual === 'sincronizado' ? actual : 'vacio',
+        );
         return;
       }
 
+      // La red local puede estar lista aunque el indicador del sistema todavía diga lo contrario.
+      setEstadoEnvio('enviando');
+      setAviso('');
       setError('');
       let enviados = 0;
       let jornadas = 0;
@@ -74,16 +119,20 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
           actuales.filter((p) => p.datos.operacionId !== pendiente.datos.operacionId),
         );
       }
-      if (jornadas) setAviso('Jornada sincronizada. Actualizá las tareas antes de registrar otra.');
-      else if (enviados) setAviso('Observación sincronizada.');
+      setEstadoEnvio(enviados ? 'sincronizado' : 'revision');
+      if (jornadas) setAviso('Actualizá las tareas antes de registrar otra jornada.');
     })()
       .catch((e) => {
         if (!montado.current) return;
         if (e.cause === 401) alVencer();
-        else if (e.cause === 0) {
-          setAviso('No hay conexión con SIGA. El pendiente sigue guardado.');
+        else if (e.cause === 0 || e.cause === 408 || e.cause === 429 || e.cause >= 500) {
+          setEstadoEnvio('sinConexion');
+          setAviso('Los pendientes siguen en el dispositivo. Podés reintentar al volver a conectar.');
           reintento.current = setTimeout(sincronizar, 12000);
-        } else setError(e.message);
+        } else {
+          setEstadoEnvio('guardado');
+          setError(e.message);
+        }
       })
       .finally(() => {
         enviando.current = false;
@@ -102,9 +151,13 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
     const cancelar = NetInfo.addEventListener((red) => {
       if (red.isConnected) sincronizar();
     });
+    const alVolver = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') sincronizar();
+    });
     return () => {
       montado.current = false;
       cancelar();
+      alVolver.remove();
       clearTimeout(reintento.current);
     };
   }, [sesion.id, sesion.token]);
@@ -198,7 +251,7 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
       setDescripcion('');
       setFoto(null);
       setUbicacion(null);
-      setAviso('Observación guardada en el dispositivo.');
+      setEstadoEnvio('guardado');
       sincronizar();
     });
   }
@@ -229,7 +282,7 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
       setPendientes((p) => [...p, jornada]);
       setTrabajo('');
       setTarea(null);
-      setAviso('Jornada guardada en el dispositivo.');
+      setEstadoEnvio('guardado');
       sincronizar();
     });
   }
@@ -244,7 +297,8 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
       if (estado.estado === 'Recibida') {
         await confirmarPendiente(sesion.id, operacion);
         setPendientes((actuales) => actuales.filter((p) => p.datos.operacionId !== operacion));
-        setAviso('La jornada ya figura en SIGA. Se confirmó el pendiente.');
+        setEstadoEnvio('sincronizado');
+        setAviso('La jornada ya figura en SIGA.');
         return;
       }
       if (estado.estado === 'Bloqueada') {
@@ -265,7 +319,7 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
       setPendientes((actuales) =>
         actuales.map((p) => (p.datos.operacionId === reenvio.datos.operacionId ? reenvio : p)),
       );
-      setAviso('Reenvío confirmado. La jornada queda guardada hasta recibir la respuesta.');
+      setEstadoEnvio('guardado');
       sincronizar();
     });
   }
@@ -326,18 +380,17 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
           <Text accessibilityRole="header" style={estilos.subtitulo}>
             Jornadas de trabajo
           </Text>
-          <Boton
+          <Actualizar
             texto="Actualizar tareas"
-            secundario
+            estado={estadoTareas}
             ocupado={ocupado}
-            onPress={() => {
-              setTarea(null);
-              setTrabajo('');
-              alActualizar(campana);
-            }}
+            onPress={() => alActualizar(campana)}
           />
           {!campana.tareas?.length && (
-            <Text style={estilos.detalle}>No hay tareas para registrar jornadas.</Text>
+            <Text style={estilos.detalle}>
+              No hay tareas disponibles para tu cuenta en esta campaña. Si te asignaron una en Blazor, tocá
+              Actualizar tareas con conexión.
+            </Text>
           )}
           {campana.tareas?.map((t) => (
             <Boton
@@ -373,20 +426,18 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
           {error}
         </Text>
       )}
-      {!!aviso && (
-        <Text accessibilityLiveRegion="polite" style={estilos.detalle}>
-          {aviso}
-        </Text>
-      )}
       <Text accessibilityRole="header" style={estilos.subtitulo}>
         Pendientes de sincronización
       </Text>
-      {pendientes.length === 0 && <Text style={estilos.detalle}>No hay registros pendientes.</Text>}
+      <Text accessibilityLiveRegion="polite" style={estilos.estado}>
+        {etiquetasEnvio[estadoEnvio]}
+      </Text>
+      {!!aviso && <Text style={estilos.detalle}>{aviso}</Text>}
       {pendientes.map((p) => (
         <View style={estilos.tarjeta} key={p.datos.operacionId}>
           <Text style={estilos.nombre}>{p.datos.descripcion ?? p.datos.trabajoRealizado}</Text>
           <Text style={estilos.detalle}>
-            {p.campana} · {p.revision ? 'Para revisar' : 'Pendiente'}
+            {p.campana} · {p.revision ? 'Para revisar' : 'Guardado en este dispositivo'}
           </Text>
           {p.revision && <Text style={estilos.error}>{p.revision}</Text>}
           {p.tareaId && p.revision && (
@@ -428,20 +479,22 @@ export default function Observacion({ sesion, campana, visible, alVencer, alActu
           )}
           {!p.tareaId && (
             <>
-              <Image
-                accessibilityLabel="Foto pendiente"
-                source={{ uri: 'data:image/jpeg;base64,' + p.datos.fotos[0].base64 }}
-                style={{ height: 72, width: 100 }}
-                resizeMode="contain"
-              />
-              <Text style={estilos.detalle}>
-                {p.datos.latitud.toFixed(5)}, {p.datos.longitud.toFixed(5)}
-              </Text>
+              <FotoPendiente base64={p.datos.fotos?.[0]?.base64} estilos={estilos} />
+              {Number.isFinite(p.datos.latitud) && Number.isFinite(p.datos.longitud) && (
+                <Text style={estilos.detalle}>
+                  {p.datos.latitud.toFixed(5)}, {p.datos.longitud.toFixed(5)}
+                </Text>
+              )}
             </>
           )}
         </View>
       ))}
-      <Boton texto="Sincronizar ahora" secundario ocupado={ocupado} onPress={sincronizar} />
+      <Boton
+        texto="Sincronizar ahora"
+        secundario
+        ocupado={ocupado || sincronizando || !pendientes.some((p) => !p.revision)}
+        onPress={sincronizar}
+      />
     </View>
   );
 }

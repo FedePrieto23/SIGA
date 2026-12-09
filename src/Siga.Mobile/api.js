@@ -19,6 +19,7 @@ export async function pedir(ruta, { token, datos } = {}) {
       method: datos ? 'POST' : 'GET',
       body: datos ? JSON.stringify(datos) : undefined,
     });
+    if (respuesta.ok) return await respuesta.json();
   } catch {
     throw new Error('No se pudo conectar con SIGA. Revisá la conexión y que la API esté iniciada.', {
       cause: 0,
@@ -40,5 +41,4 @@ export async function pedir(ruta, { token, datos } = {}) {
         : 'SIGA no pudo completar la consulta. Probá de nuevo.';
     throw new Error(detalle?.mensaje ?? mensaje, { cause: respuesta.status });
   }
-  return respuesta.json();
 }

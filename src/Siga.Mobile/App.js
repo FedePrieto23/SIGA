@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { pedir } from './api';
@@ -19,6 +19,24 @@ function Boton({ texto, onPress, ocupado, secundario }) {
   );
 }
 
+function Actualizar({ texto, estado, ocupado, onPress }) {
+  return (
+    <View>
+      <Boton texto={texto} secundario ocupado={ocupado || estado?.pendiente} onPress={onPress} />
+      <View style={estilos.actualizacion}>
+        {estado?.pendiente && <ActivityIndicator size="small" color="#244437" />}
+        <Text
+          accessibilityLiveRegion="polite"
+          numberOfLines={2}
+          style={[estilos.detalle, estado?.fallo && estilos.textoError]}
+        >
+          {estado?.pendiente ? 'Actualizando…' : (estado?.mensaje ?? '')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 function Directorio() {
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
@@ -35,6 +53,8 @@ function Directorio() {
   const [ficha, setFicha] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
+  const [actualizacion, setActualizacion] = useState(null);
+  const peticionActualizacion = useRef(null);
 
   useEffect(() => {
     async function restaurar() {
@@ -66,6 +86,8 @@ function Directorio() {
       setError('No se pudo borrar la sesión de este dispositivo. Volvé a intentar.');
       return;
     }
+    peticionActualizacion.current = null;
+    setActualizacion(null);
     setSesion(null);
     setPotrero(null);
     setCampanas([]);
@@ -141,6 +163,40 @@ function Directorio() {
     });
   }
 
+  async function actualizar(zona, ruta, aplicar, mensaje) {
+    if (ocupado || peticionActualizacion.current) return;
+    const peticion = {};
+    peticionActualizacion.current = peticion;
+    setActualizacion({ zona, pendiente: true });
+
+    try {
+      const datos = await pedir(ruta, { token });
+      if (peticionActualizacion.current !== peticion) return;
+      await aplicar(datos);
+      if (peticionActualizacion.current === peticion) setActualizacion({ zona, mensaje });
+    } catch (e) {
+      if (peticionActualizacion.current !== peticion) return;
+      if (e.cause === 401) await salir(true);
+      else setActualizacion({ zona, mensaje: e.message, fallo: true });
+    } finally {
+      if (peticionActualizacion.current === peticion) peticionActualizacion.current = null;
+    }
+  }
+
+  const estadoDe = (zona) => (actualizacion?.zona === zona ? actualizacion : null);
+
+  function actualizarTareas(campana) {
+    actualizar(
+      `tareas-${campana.id}`,
+      `/api/movil/campanas/${campana.id}/captura`,
+      async (datos) => {
+        await guardarPreparada(sesion.id, datos);
+        setPreparada((actual) => (actual?.id === campana.id ? datos : actual));
+      },
+      'Tareas actualizadas.',
+    );
+  }
+
   function volver() {
     setError('');
     if (enCampo) setEnCampo(false);
@@ -195,7 +251,9 @@ function Directorio() {
             campana={preparada}
             visible={enCampo}
             alVencer={() => salir(true)}
-            alActualizar={preparar}
+            alActualizar={actualizarTareas}
+            Actualizar={Actualizar}
+            estadoTareas={estadoDe(`tareas-${preparada?.id}`)}
             Boton={Boton}
             estilos={estilos}
           />
@@ -238,8 +296,23 @@ function Directorio() {
             <Text accessibilityRole="header" style={estilos.subtitulo}>
               Campañas abiertas
             </Text>
+            <Actualizar
+              texto="Actualizar campañas"
+              estado={estadoDe(`campanas-${potrero.id}`)}
+              ocupado={ocupado}
+              onPress={() =>
+                actualizar(
+                  `campanas-${potrero.id}`,
+                  `/api/potreros/${potrero.id}/campanas`,
+                  setCampanas,
+                  'Campañas actualizadas.',
+                )
+              }
+            />
             {!campanas.some((c) => !c.fechaCierre) && (
-              <Text style={estilos.detalle}>No hay campañas abiertas.</Text>
+              <Text style={estilos.detalle}>
+                Este potrero no tiene campañas abiertas. Si abrieron una en Blazor, actualizá con conexión.
+              </Text>
             )}
             {campanas
               .filter((c) => !c.fechaCierre)
@@ -259,11 +332,19 @@ function Directorio() {
             <Text accessibilityRole="header" style={estilos.subtitulo}>
               Potreros
             </Text>
-            <Boton
+            <Actualizar
               texto="Actualizar potreros"
-              secundario
+              estado={estadoDe(`potreros-${ficha.establecimiento.id}`)}
               ocupado={ocupado}
-              onPress={() => abrirCampo(ficha.establecimiento)}
+              onPress={() => {
+                const id = ficha.establecimiento.id;
+                actualizar(
+                  `potreros-${id}`,
+                  `/api/establecimientos/${id}/ficha`,
+                  (datos) => setFicha((actual) => (actual?.establecimiento.id === id ? datos : actual)),
+                  'Potreros actualizados.',
+                );
+              }}
             />
             {!ficha.potreros.length && (
               <Text style={estilos.detalle}>Todavía no hay potreros registrados.</Text>
@@ -289,11 +370,11 @@ function Directorio() {
         ) : (
           <View style={estilos.lista}>
             {!empresa && (
-              <Boton
+              <Actualizar
                 texto="Actualizar empresas"
-                secundario
+                estado={estadoDe('empresas')}
                 ocupado={ocupado}
-                onPress={() => cargar(async () => setEmpresas(await pedir('/api/empresas', { token })))}
+                onPress={() => actualizar('empresas', '/api/empresas', setEmpresas, 'Empresas actualizadas.')}
               />
             )}
             {empresa && (
@@ -372,5 +453,8 @@ const estilos = StyleSheet.create({
   },
   nombre: { color: '#233f31', fontSize: 18, fontWeight: '700' },
   detalle: { color: '#465044', fontSize: 15 },
+  actualizacion: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  estado: { color: '#233f31', fontSize: 16, fontWeight: '700' },
+  textoError: { color: '#7e2b1b' },
   error: { color: '#7e2b1b', backgroundColor: '#f5dfd4', padding: 12, borderRadius: 6 },
 });
