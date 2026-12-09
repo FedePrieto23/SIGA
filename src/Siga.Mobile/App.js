@@ -8,8 +8,12 @@ import Observacion from './Observacion';
 
 function Boton({ texto, onPress, ocupado, secundario }) {
   return (
-    <Pressable accessibilityRole="button" disabled={ocupado} onPress={onPress}
-      style={[estilos.boton, secundario && estilos.secundario, ocupado && estilos.desactivado]}>
+    <Pressable
+      accessibilityRole="button"
+      disabled={ocupado}
+      onPress={onPress}
+      style={[estilos.boton, secundario && estilos.secundario, ocupado && estilos.desactivado]}
+    >
       <Text style={secundario ? estilos.textoSecundario : estilos.textoBoton}>{texto}</Text>
     </Pressable>
   );
@@ -41,18 +45,27 @@ function Directorio() {
         setPreparada(guardada);
         setEnCampo(!!guardada);
         setSesion(anterior);
-        try { setEmpresas(await pedir('/api/empresas', { token: anterior.token })); }
-        catch (e) { if (e.cause === 401) await salir(true); }
+        try {
+          setEmpresas(await pedir('/api/empresas', { token: anterior.token }));
+        } catch (e) {
+          if (e.cause === 401) await salir(true);
+        }
       } catch {
         setError('No se pudo recuperar la sesión. Ingresá de nuevo.');
-      } finally { setIniciando(false); }
+      } finally {
+        setIniciando(false);
+      }
     }
     restaurar();
   }, []);
 
   async function salir(vencida = false) {
-    try { await guardarSesion(null); }
-    catch { setError('No se pudo borrar la sesión de este dispositivo. Volvé a intentar.'); return; }
+    try {
+      await guardarSesion(null);
+    } catch {
+      setError('No se pudo borrar la sesión de este dispositivo. Volvé a intentar.');
+      return;
+    }
     setSesion(null);
     setPotrero(null);
     setCampanas([]);
@@ -140,66 +153,167 @@ function Directorio() {
     <SafeAreaView style={estilos.pantalla}>
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
         <View style={estilos.cabecera}>
-          <Text style={estilos.marca}>SIGA<Text style={estilos.punto}>.</Text></Text>
+          <Text style={estilos.marca}>
+            SIGA<Text style={estilos.punto}>.</Text>
+          </Text>
           {token && <Boton texto="Salir" secundario ocupado={ocupado} onPress={() => salir()} />}
         </View>
-        {(empresa || enCampo) && <Boton texto={enCampo ? '‹ Volver al directorio' : potrero ? '‹ Potreros' : ficha ? '‹ Establecimientos' : '‹ Tus empresas'} secundario ocupado={ocupado} onPress={volver} />}
+        {(empresa || enCampo) && (
+          <Boton
+            texto={
+              enCampo
+                ? '‹ Volver al directorio'
+                : potrero
+                  ? '‹ Potreros'
+                  : ficha
+                    ? '‹ Establecimientos'
+                    : '‹ Tus empresas'
+            }
+            secundario
+            ocupado={ocupado}
+            onPress={volver}
+          />
+        )}
         <Text accessibilityRole="header" style={estilos.titulo}>
-          {enCampo ? 'Trabajo de campo' : potrero?.nombre ?? ficha?.establecimiento.nombre ?? empresa?.nombre ?? (token ? 'Tus empresas' : 'Ingresar a SIGA')}
+          {enCampo
+            ? 'Trabajo de campo'
+            : (potrero?.nombre ??
+              ficha?.establecimiento.nombre ??
+              empresa?.nombre ??
+              (token ? 'Tus empresas' : 'Ingresar a SIGA'))}
         </Text>
-        {!!error && <Text accessibilityRole="alert" style={estilos.error}>{error}</Text>}
+        {!!error && (
+          <Text accessibilityRole="alert" style={estilos.error}>
+            {error}
+          </Text>
+        )}
         {(ocupado || iniciando) && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
         {sesion && (
-          <Observacion key={sesion.id} sesion={sesion} campana={preparada} visible={enCampo}
-            alVencer={() => salir(true)} alActualizar={preparar} Boton={Boton} estilos={estilos} />
+          <Observacion
+            key={sesion.id}
+            sesion={sesion}
+            campana={preparada}
+            visible={enCampo}
+            alVencer={() => salir(true)}
+            alActualizar={preparar}
+            Boton={Boton}
+            estilos={estilos}
+          />
         )}
-        {token && !enCampo && <Boton texto={preparada ? 'Continuar en campo' : 'Pendientes de campo'}
-          secundario ocupado={ocupado} onPress={() => setEnCampo(true)} />}
+        {token && !enCampo && (
+          <Boton
+            texto={preparada ? 'Continuar en campo' : 'Pendientes de campo'}
+            secundario
+            ocupado={ocupado}
+            onPress={() => setEnCampo(true)}
+          />
+        )}
         {iniciando || enCampo ? null : !token ? (
           <View style={estilos.formulario}>
             <Text style={estilos.etiqueta}>Correo electrónico</Text>
-            <TextInput accessibilityLabel="Correo electrónico" style={estilos.campo} value={correo} onChangeText={setCorreo}
-              keyboardType="email-address" autoComplete="email" autoCapitalize="none" autoCorrect={false} />
+            <TextInput
+              accessibilityLabel="Correo electrónico"
+              style={estilos.campo}
+              value={correo}
+              onChangeText={setCorreo}
+              keyboardType="email-address"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
             <Text style={estilos.etiqueta}>Contraseña</Text>
-            <TextInput accessibilityLabel="Contraseña" style={estilos.campo} value={clave} onChangeText={setClave}
-              secureTextEntry autoComplete="current-password" onSubmitEditing={ingresar} />
+            <TextInput
+              accessibilityLabel="Contraseña"
+              style={estilos.campo}
+              value={clave}
+              onChangeText={setClave}
+              secureTextEntry
+              autoComplete="current-password"
+              onSubmitEditing={ingresar}
+            />
             <Boton texto="Ingresar" ocupado={ocupado} onPress={ingresar} />
           </View>
         ) : potrero ? (
           <View style={estilos.lista}>
-            <Text accessibilityRole="header" style={estilos.subtitulo}>Campañas abiertas</Text>
-            {!campanas.some(c => !c.fechaCierre) && <Text style={estilos.detalle}>No hay campañas abiertas.</Text>}
-            {campanas.filter(c => !c.fechaCierre).map(c => (
-              <Boton key={c.id} texto={`Preparar ${c.nombre}`} secundario ocupado={ocupado} onPress={() => preparar(c)} />
-            ))}
+            <Text accessibilityRole="header" style={estilos.subtitulo}>
+              Campañas abiertas
+            </Text>
+            {!campanas.some((c) => !c.fechaCierre) && (
+              <Text style={estilos.detalle}>No hay campañas abiertas.</Text>
+            )}
+            {campanas
+              .filter((c) => !c.fechaCierre)
+              .map((c) => (
+                <Boton
+                  key={c.id}
+                  texto={`Preparar ${c.nombre}`}
+                  secundario
+                  ocupado={ocupado}
+                  onPress={() => preparar(c)}
+                />
+              ))}
           </View>
         ) : ficha ? (
           <View style={estilos.lista}>
             <Text style={estilos.detalle}>{ficha.establecimiento.ubicacion}</Text>
-            <Text accessibilityRole="header" style={estilos.subtitulo}>Potreros</Text>
-            <Boton texto="Actualizar potreros" secundario ocupado={ocupado}
-              onPress={() => abrirCampo(ficha.establecimiento)} />
-            {!ficha.potreros.length && <Text style={estilos.detalle}>Todavía no hay potreros registrados.</Text>}
-            {ficha.potreros.map(p => (
+            <Text accessibilityRole="header" style={estilos.subtitulo}>
+              Potreros
+            </Text>
+            <Boton
+              texto="Actualizar potreros"
+              secundario
+              ocupado={ocupado}
+              onPress={() => abrirCampo(ficha.establecimiento)}
+            />
+            {!ficha.potreros.length && (
+              <Text style={estilos.detalle}>Todavía no hay potreros registrados.</Text>
+            )}
+            {ficha.potreros.map((p) => (
               <View key={p.id} style={estilos.tarjeta}>
                 <Text style={estilos.nombre}>{p.nombre}</Text>
-                <Text style={estilos.detalle}>{p.superficieHectareas.toLocaleString('es-UY')} ha · {p.activo ? 'Activo' : 'Inactivo'}</Text>
+                <Text style={estilos.detalle}>
+                  {p.superficieHectareas.toLocaleString('es-UY')} ha · {p.activo ? 'Activo' : 'Inactivo'}
+                </Text>
                 <Text style={estilos.detalle}>{p.referenciaLimites}</Text>
-                {p.activo && <Boton texto={`Campañas de ${p.nombre}`} secundario ocupado={ocupado} onPress={() => abrirPotrero(p)} />}
+                {p.activo && (
+                  <Boton
+                    texto={`Campañas de ${p.nombre}`}
+                    secundario
+                    ocupado={ocupado}
+                    onPress={() => abrirPotrero(p)}
+                  />
+                )}
               </View>
             ))}
           </View>
         ) : (
           <View style={estilos.lista}>
-            {!empresa && <Boton texto="Actualizar empresas" secundario ocupado={ocupado}
-              onPress={() => cargar(async () => setEmpresas(await pedir('/api/empresas', { token })))} />}
-            {empresa && <Text accessibilityRole="header" style={estilos.subtitulo}>Establecimientos</Text>}
-            {(empresa ? establecimientos : empresas).length === 0 && (
-              <Text style={estilos.detalle}>{empresa ? 'No hay establecimientos disponibles.' : 'No tenés empresas asignadas.'}</Text>
+            {!empresa && (
+              <Boton
+                texto="Actualizar empresas"
+                secundario
+                ocupado={ocupado}
+                onPress={() => cargar(async () => setEmpresas(await pedir('/api/empresas', { token })))}
+              />
             )}
-            {(empresa ? establecimientos : empresas).map(item => (
-              <Boton key={item.id} texto={item.nombre} secundario ocupado={ocupado}
-                onPress={() => empresa ? abrirCampo(item) : abrirEmpresa(item)} />
+            {empresa && (
+              <Text accessibilityRole="header" style={estilos.subtitulo}>
+                Establecimientos
+              </Text>
+            )}
+            {(empresa ? establecimientos : empresas).length === 0 && (
+              <Text style={estilos.detalle}>
+                {empresa ? 'No hay establecimientos disponibles.' : 'No tenés empresas asignadas.'}
+              </Text>
+            )}
+            {(empresa ? establecimientos : empresas).map((item) => (
+              <Boton
+                key={item.id}
+                texto={item.nombre}
+                secundario
+                ocupado={ocupado}
+                onPress={() => (empresa ? abrirCampo(item) : abrirEmpresa(item))}
+              />
             ))}
           </View>
         )}
@@ -209,7 +323,11 @@ function Directorio() {
 }
 
 export default function App() {
-  return <SafeAreaProvider><Directorio /></SafeAreaProvider>;
+  return (
+    <SafeAreaProvider>
+      <Directorio />
+    </SafeAreaProvider>
+  );
 }
 
 const estilos = StyleSheet.create({
@@ -223,13 +341,35 @@ const estilos = StyleSheet.create({
   lista: { gap: 12 },
   formulario: { gap: 10 },
   etiqueta: { color: '#26392d', fontSize: 16, fontWeight: '600' },
-  campo: { backgroundColor: '#fbfaf4', minHeight: 48, borderWidth: 1, borderColor: '#978f78', borderRadius: 6, padding: 12, color: '#24382d', fontSize: 16 },
-  boton: { backgroundColor: '#a33e27', borderRadius: 6, minHeight: 46, padding: 12, justifyContent: 'center' },
+  campo: {
+    backgroundColor: '#fbfaf4',
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: '#978f78',
+    borderRadius: 6,
+    padding: 12,
+    color: '#24382d',
+    fontSize: 16,
+  },
+  boton: {
+    backgroundColor: '#a33e27',
+    borderRadius: 6,
+    minHeight: 46,
+    padding: 12,
+    justifyContent: 'center',
+  },
   secundario: { backgroundColor: '#fbfaf4', borderWidth: 1, borderColor: '#9b9f86' },
   desactivado: { opacity: 0.55 },
   textoBoton: { color: '#fff', fontWeight: '700', fontSize: 16, textAlign: 'center' },
   textoSecundario: { color: '#233f31', fontWeight: '600', fontSize: 16 },
-  tarjeta: { backgroundColor: '#fbfaf4', borderRadius: 6, borderLeftWidth: 4, borderLeftColor: '#657f56', padding: 14, gap: 4 },
+  tarjeta: {
+    backgroundColor: '#fbfaf4',
+    borderRadius: 6,
+    borderLeftWidth: 4,
+    borderLeftColor: '#657f56',
+    padding: 14,
+    gap: 4,
+  },
   nombre: { color: '#233f31', fontSize: 18, fontWeight: '700' },
   detalle: { color: '#465044', fontSize: 15 },
   error: { color: '#7e2b1b', backgroundColor: '#f5dfd4', padding: 12, borderRadius: 6 },

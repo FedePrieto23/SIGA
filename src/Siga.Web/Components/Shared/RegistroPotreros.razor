@@ -87,24 +87,51 @@
     private int? editandoId, seleccionadoId;
     private record ResultadoGuardado(int? Id, string? Error);
 
-    private bool formulario, ocupado, verInactivos, vistaLista; private string? error, mensaje;
+    private bool formulario, ocupado, verInactivos, vistaLista; 
+
+    private string? error, mensaje;
     private string busqueda = "";
     // Distribuye fichas para navegar: no calcula geometrías ni áreas en un mapa.
     private List<PotreroVista> PotrerosVisibles => (ficha?.Potreros ?? []).Where(p => (verInactivos || p.Activo) &&
         (p.Nombre.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) || p.ReferenciaLimites.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
     private PotreroVista? PotreroSeleccionado => PotrerosVisibles.FirstOrDefault(p => p.Id == seleccionadoId) ?? PotrerosVisibles.FirstOrDefault();
+
     protected override void OnParametersSet() => ficha = Inicial;
 
-    private void Nuevo() { editandoId = null; input = new(); formulario = true; error = null; mensaje = null; }
-    private void Editar(PotreroVista p) { editandoId = p.Id; input = new() { Nombre = p.Nombre, SuperficieHectareas = p.SuperficieHectareas, ReferenciaLimites = p.ReferenciaLimites, Latitud = p.Latitud, Longitud = p.Longitud, Version = p.Version }; formulario = true; error = null; }
+    private void Nuevo()
+    {
+        editandoId = null;
+        input = new();
+        formulario = true;
+        error = null;
+        mensaje = null;
+    }
+
+    private void Editar(PotreroVista p)
+    {
+        editandoId = p.Id;
+        input = new()
+        {
+            Nombre = p.Nombre,
+            SuperficieHectareas = p.SuperficieHectareas,
+            ReferenciaLimites = p.ReferenciaLimites,
+            Latitud = p.Latitud,
+            Longitud = p.Longitud,
+            Version = p.Version
+        };
+        formulario = true;
+        error = null;
+    }
 
     private async Task Ejecutar(string ruta, string metodo, object datos, string exito, int? seleccion)
     {
-        if (ocupado || ficha is null) return;
+        if (ocupado || ficha is null)
+            return;
         ocupado = true;
         mensaje = error = null;
         var id = ficha.Establecimiento.Id;
         bool guardado = false;
+
         try
         {
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./empresas.js");
@@ -123,7 +150,8 @@
         catch (JSDisconnectedException) { }
         catch (JSException)
         {
-            if (guardado) ficha = null;
+            if (guardado)
+                ficha = null;
             error = guardado
                 ? "El cambio se guardó. Recargá la página para actualizar los potreros."
                 : "Revisá la conexión y recargá la ficha antes de volver a guardar.";

@@ -20,20 +20,24 @@ export async function pedir(ruta, { token, datos } = {}) {
       body: datos ? JSON.stringify(datos) : undefined,
     });
   } catch {
-    throw new Error('No se pudo conectar con SIGA. Revisá la conexión y que la API esté iniciada.', { cause: 0 });
+    throw new Error('No se pudo conectar con SIGA. Revisá la conexión y que la API esté iniciada.', {
+      cause: 0,
+    });
   } finally {
     clearTimeout(limite);
   }
 
   if (respuesta.status === 401)
-    throw new Error(token ? 'La sesión venció. Volvé a ingresar.' : 'Revisá el correo y la contraseña.', { cause: 401 });
-  if (respuesta.status === 400 && !token)
-    throw new Error('Revisá el correo y la contraseña.');
+    throw new Error(token ? 'La sesión venció. Volvé a ingresar.' : 'Revisá el correo y la contraseña.', {
+      cause: 401,
+    });
+  if (respuesta.status === 400 && !token) throw new Error('Revisá el correo y la contraseña.');
   if (!respuesta.ok) {
     const detalle = await respuesta.json().catch(() => null);
-    const mensaje = respuesta.status === 403 || respuesta.status === 404
-      ? 'No tenés acceso a este registro.'
-      : 'SIGA no pudo completar la consulta. Probá de nuevo.';
+    const mensaje =
+      respuesta.status === 403 || respuesta.status === 404
+        ? 'No tenés acceso a este registro.'
+        : 'SIGA no pudo completar la consulta. Probá de nuevo.';
     throw new Error(detalle?.mensaje ?? mensaje, { cause: respuesta.status });
   }
   return respuesta.json();

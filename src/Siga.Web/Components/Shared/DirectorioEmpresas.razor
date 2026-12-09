@@ -25,8 +25,16 @@
     <div class="directory-footnote"><span>EMPRESA <i>→</i> ESTABLECIMIENTO <i>→</i> POTRERO</span><p>El cultivo cambia. El potrero conserva su historia.</p></div>
 </section>
 @code {
-    [Parameter] public List<EmpresaVista>? Empresas { get; set; }
-    [Parameter] public bool PuedeCrear { get; set; }
+    [Parameter]
+    public List<EmpresaVista>? Empresas
+    {
+        get; set;
+    }
+    [Parameter]
+    public bool PuedeCrear
+    {
+        get; set;
+    }
 
     private readonly EmpresaInput nueva = new();
     private bool mostrarAlta, ocupado;
@@ -34,7 +42,8 @@
 
     private async Task Crear()
     {
-        if (ocupado) return;
+        if (ocupado)
+            return;
         ocupado = true;
         error = null;
         try

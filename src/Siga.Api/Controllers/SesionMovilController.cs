@@ -15,15 +15,26 @@ public class SesionMovilController(UserManager<ApplicationUser> usuarios,
     public async Task<IActionResult> Ingresar(Credenciales credenciales)
     {
         if (!ambiente.IsDevelopment() && !Request.IsHttps)
-            return BadRequest(new { mensaje = "Para iniciar sesión se requiere HTTPS." });
+            return BadRequest(new
+            {
+                mensaje = "Para iniciar sesión se requiere HTTPS."
+            });
 
         var usuario = await usuarios.FindByEmailAsync(credenciales.Email.Trim());
+
         if (usuario is null)
-            return Unauthorized(new { mensaje = "Revisá el correo y la contraseña." });
+            return Unauthorized(new
+            {
+                mensaje = "Revisá el correo y la contraseña."
+            });
 
         var resultado = await sesiones.CheckPasswordSignInAsync(usuario, credenciales.Password, lockoutOnFailure: true);
+
         if (!resultado.Succeeded || await usuarios.GetTwoFactorEnabledAsync(usuario))
-            return Unauthorized(new { mensaje = "No se pudo iniciar sesión. Revisá el correo y la contraseña." });
+            return Unauthorized(new
+            {
+                mensaje = "No se pudo iniciar sesión. Revisá el correo y la contraseña."
+            });
 
         var identidad = await sesiones.CreateUserPrincipalAsync(usuario);
         Response.Headers.CacheControl = "no-store";

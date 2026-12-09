@@ -8,7 +8,10 @@ public class EmpresaInput
     [Required(ErrorMessage = "Ingresá el nombre.")]
     [StringLength(100, MinimumLength = 2, ErrorMessage = "El nombre debe tener entre 2 y 100 caracteres.")]
     public string Nombre { get; set; } = "";
-    public Guid Version { get; set; }
+    public Guid Version
+    {
+        get; set;
+    }
     [StringLength(300)] public string Motivo { get; set; } = "";
 }
 
@@ -49,7 +52,10 @@ public class EstablecimientoInput : EmpresaInput, IValidatableObject
     [Required(ErrorMessage = "Indicá un responsable de contacto.")]
     [StringLength(150)] public string Responsable { get; set; } = "";
     [Range(typeof(decimal), "0.01", "1000000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "La superficie debe ser mayor que cero (mínimo 0,01 ha).")]
-    public decimal SuperficieHectareas { get; set; }
+    public decimal SuperficieHectareas
+    {
+        get; set;
+    }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
@@ -61,13 +67,23 @@ public class EstablecimientoInput : EmpresaInput, IValidatableObject
 public class PotreroInput : EmpresaInput, IValidatableObject
 {
     [Range(typeof(decimal), "0.01", "1000000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "La superficie debe ser mayor que cero (mínimo 0,01 ha).")]
-    public decimal SuperficieHectareas { get; set; }
+    public decimal SuperficieHectareas
+    {
+        get; set;
+    }
     [Required(ErrorMessage = "Describí una referencia de los límites del potrero.")]
     [StringLength(500)] public string ReferenciaLimites { get; set; } = "";
     [Range(-90, 90, ErrorMessage = "La latitud debe estar entre -90 y 90.")]
-    public double? Latitud { get; set; }
+    public double? Latitud
+    {
+        get; set;
+    }
     [Range(-180, 180, ErrorMessage = "La longitud debe estar entre -180 y 180.")]
-    public double? Longitud { get; set; }
+    public double? Longitud
+    {
+        get; set;
+    }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
         if (Latitud.HasValue != Longitud.HasValue)

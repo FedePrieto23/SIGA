@@ -12,7 +12,11 @@ else if (ficha is not null)
 }
 
 @code {
-    [Parameter] public int Id { get; set; }
+    [Parameter]
+    public int Id
+    {
+        get; set;
+    }
     [CascadingParameter] private HttpContext Contexto { get; set; } = default!;
     private FichaEstablecimientoVista? ficha;
     private string? error;

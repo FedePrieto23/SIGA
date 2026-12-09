@@ -4,15 +4,34 @@
         <button type="button" class="button secondary small" disabled="@ocupado" @onclick="Confirmar">Confirmar @(Activo ? "inactivación" : "reactivación")</button></div>
 </details>
 @code {
-    [Parameter] public bool Activo { get; set; }
-    [Parameter] public Guid Version { get; set; }
-    [Parameter] public EventCallback<EstadoInput> OnConfirmar { get; set; }
-    private string motivo = ""; private bool ocupado;
+    [Parameter]
+    public bool Activo
+    {
+        get; set;
+    }
+    [Parameter]
+    public Guid Version
+    {
+        get; set;
+    }
+    [Parameter]
+    public EventCallback<EstadoInput> OnConfirmar
+    {
+        get; set;
+    }
+    private string motivo = ""; 
+
+    private bool ocupado;
+
     private async Task Confirmar()
     {
-        if (ocupado) return;
+        if (ocupado)
+            return;
         ocupado = true;
-        try { await OnConfirmar.InvokeAsync(new(Version, motivo)); }
+        try
+        {
+            await OnConfirmar.InvokeAsync(new(Version, motivo));
+        }
         finally { ocupado = false; }
     }
 }

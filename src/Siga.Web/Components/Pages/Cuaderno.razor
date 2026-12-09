@@ -88,30 +88,188 @@
     <div class="secondary-actions"><a href="@($"/empresas/{datos.Establecimiento.EmpresaId}/informes")">Consultar problemas y resultados ↗</a>@if(datos.Rol=="Administrador"){<a href="@($"/empresas/{datos.Establecimiento.EmpresaId}/historia")">Historial de cambios ↗</a>}</div>
 }
 @code {
-    [Parameter]public int Id{get;set;}
+    [Parameter]
+    public int Id
+    {
+        get; set;
+    }
     private CuadernoVista? datos;
-    private ClaimsPrincipal actor=new();private string? usuarioId;
-    private string? error,mensaje,formulario;private int? editando;private bool ocupado,inactivos;
-    private EventoInput evento=new();private TareaInput tarea=new();private JornadaInput jornada=new();private EvaluacionInput evaluacion=new();private TareaVista? elegida;
-    private string estadoTarea="Finalizada",motivoEstado="";
-    private bool Abierta=>datos?.Campana.FechaCierre is null;
-    protected override async Task OnParametersSetAsync(){actor=(await Auth.GetAuthenticationStateAsync()).User;usuarioId=actor.FindFirst(ClaimTypes.NameIdentifier)?.Value;datos=null;Cancelar();await Cargar();}
-    private async Task Cargar(){try{datos=await Catalogo.Cuaderno(actor,Id);}catch(ReglaException ex){error=ex.Message;}}
-    private void Cancelar(){formulario=null;editando=null;elegida=null;}
-    private void Abrir(string tipo,int? id=null){Cancelar();formulario=tipo;editando=id;error=null;mensaje=null;}
-    private void NuevoEvento(){Abrir("evento");evento=new();}
-    private void EditarEvento(EventoVista e){Abrir("evento",e.Id);evento=new(){Tipo=e.Tipo,Descripcion=e.Descripcion,FechaOcurrencia=e.FechaOcurrencia,Latitud=e.Latitud,Longitud=e.Longitud,Version=e.Version};}
-    private void NuevaTarea(int? eventoId){Abrir("tarea");tarea=new(){EventoId=eventoId};}
-    private void EditarTarea(TareaVista t){Abrir("tarea",t.Id);tarea=new(){Tipo=t.Tipo,Descripcion=t.Descripcion,FechaPrevista=t.FechaPrevista,EventoId=t.EventoId,Responsable=t.Responsable,Externa=t.Externa,AsignadoUsuarioId=t.AsignadoUsuarioId,Version=t.Version};}
-    private void NuevaJornada(TareaVista t){Abrir("jornada");elegida=t;jornada=new(){VersionTarea=t.Version,Ejecutor=t.Responsable};}
-    private void EditarJornada(TareaVista t,JornadaVista j){Abrir("jornada",j.Id);elegida=t;jornada=new(){Version=j.Version,VersionTarea=t.Version,Fecha=j.Fecha,Ejecutor=j.Ejecutor,TrabajoRealizado=j.TrabajoRealizado,CostoTrabajo=j.CostoTrabajo??0,Moneda=j.Moneda,Recursos=j.Recursos.Select(r=>new RecursoInput{Clase=r.Clase,Nombre=r.Nombre,Cantidad=r.Cantidad,Unidad=r.Unidad,CostoUnitario=r.CostoUnitario??0}).ToList()};}
-    private void NuevaEvaluacion(TareaVista t){Abrir("evaluacion");elegida=t;evaluacion=new();}
-    private void EditarEvaluacion(TareaVista t,EvaluacionVista v){Abrir("evaluacion",v.Id);elegida=t;evaluacion=new(){Version=v.Version,Fecha=v.Fecha,Resultado=v.Resultado,Observaciones=v.Observaciones};}
-    private async Task Ejecutar(Func<Task> accion,string exito){if(ocupado)return;ocupado=true;error=null;mensaje=null;try{await accion();Cancelar();await Cargar();mensaje=exito;motivoEstado="";}catch(ReglaException ex){error=ex.Message;}catch(Microsoft.EntityFrameworkCore.DbUpdateException){error="Los datos cambiaron. Recargá antes de reintentar; el formulario sigue disponible.";}finally{ocupado=false;}}
-    private Task GuardarEvento()=>Ejecutar(async()=>{await Catalogo.GuardarEvento(actor,Id,editando,evento);},"Observación y fotos originales conservadas.");
-    private Task GuardarTarea()=>Ejecutar(async()=>{await Catalogo.GuardarTarea(actor,Id,editando,tarea);},"Tarea guardada. La ejecución se registra en jornadas.");
-    private Task GuardarJornada()=>Ejecutar(async()=>{await Catalogo.GuardarJornada(actor,elegida!.Id,editando,jornada);},"Jornada guardada. Finalizá la tarea cuando corresponda.");
-    private Task GuardarEvaluacion()=>Ejecutar(async()=>{await Catalogo.GuardarEvaluacion(actor,elegida!.Id,editando,evaluacion);},"Revisión posterior guardada.");
-    private Task CambiarTarea(TareaVista t)=>Ejecutar(()=>Catalogo.EstadoTarea(actor,t.Id,new(t.Version,estadoTarea,motivoEstado)),"Estado de tarea actualizado.");
-    private Task Inactivar(string entidad,int id,Guid version)=>Ejecutar(()=>Catalogo.InactivarRegistro(actor,entidad,id,new(version,motivoEstado)),"Registro inactivado; su historia permanece.");
+    private ClaimsPrincipal actor = new(); 
+
+    private string? usuarioId;
+    private string? error, mensaje, formulario; 
+
+    private int? editando; 
+
+    private bool ocupado, inactivos;
+    private EventoInput evento = new(); 
+
+    private TareaInput tarea = new(); 
+
+    private JornadaInput jornada = new(); 
+
+    private EvaluacionInput evaluacion = new(); 
+
+    private TareaVista? elegida;
+    private string estadoTarea = "Finalizada", motivoEstado = "";
+    private bool Abierta => datos?.Campana.FechaCierre is null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        actor = (await Auth.GetAuthenticationStateAsync()).User;
+        usuarioId = actor.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        datos = null;
+        Cancelar();
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        try
+        {
+            datos = await Catalogo.Cuaderno(actor, Id);
+        }
+        catch (ReglaException ex) { error = ex.Message; }
+    }
+
+    private void Cancelar()
+    {
+        formulario = null;
+        editando = null;
+        elegida = null;
+    }
+
+    private void Abrir(string tipo, int? id = null)
+    {
+        Cancelar();
+        formulario = tipo;
+        editando = id;
+        error = null;
+        mensaje = null;
+    }
+
+    private void NuevoEvento()
+    {
+        Abrir("evento");
+        evento = new();
+    }
+
+    private void EditarEvento(EventoVista e)
+    {
+        Abrir("evento", e.Id);
+        evento = new()
+        {
+            Tipo = e.Tipo,
+            Descripcion = e.Descripcion,
+            FechaOcurrencia = e.FechaOcurrencia,
+            Latitud = e.Latitud,
+            Longitud = e.Longitud,
+            Version = e.Version
+        };
+    }
+
+    private void NuevaTarea(int? eventoId)
+    {
+        Abrir("tarea");
+        tarea = new()
+        {
+            EventoId = eventoId
+        };
+    }
+
+    private void EditarTarea(TareaVista t)
+    {
+        Abrir("tarea", t.Id);
+        tarea = new()
+        {
+            Tipo = t.Tipo,
+            Descripcion = t.Descripcion,
+            FechaPrevista = t.FechaPrevista,
+            EventoId = t.EventoId,
+            Responsable = t.Responsable,
+            Externa = t.Externa,
+            AsignadoUsuarioId = t.AsignadoUsuarioId,
+            Version = t.Version
+        };
+    }
+
+    private void NuevaJornada(TareaVista t)
+    {
+        Abrir("jornada");
+        elegida = t;
+        jornada = new()
+        {
+            VersionTarea = t.Version,
+            Ejecutor = t.Responsable
+        };
+    }
+
+    private void EditarJornada(TareaVista t, JornadaVista j)
+    {
+        Abrir("jornada", j.Id);
+        elegida = t;
+        jornada = new()
+        {
+            Version = j.Version,
+            VersionTarea = t.Version,
+            Fecha = j.Fecha,
+            Ejecutor = j.Ejecutor,
+            TrabajoRealizado = j.TrabajoRealizado,
+            CostoTrabajo = j.CostoTrabajo ?? 0,
+            Moneda = j.Moneda,
+            Recursos = j.Recursos.Select(r => new RecursoInput { Clase = r.Clase, Nombre = r.Nombre, Cantidad = r.Cantidad, Unidad = r.Unidad, CostoUnitario = r.CostoUnitario ?? 0 }).ToList()
+        };
+    }
+
+    private void NuevaEvaluacion(TareaVista t)
+    {
+        Abrir("evaluacion");
+        elegida = t;
+        evaluacion = new();
+    }
+
+    private void EditarEvaluacion(TareaVista t, EvaluacionVista v)
+    {
+        Abrir("evaluacion", v.Id);
+        elegida = t;
+        evaluacion = new()
+        {
+            Version = v.Version,
+            Fecha = v.Fecha,
+            Resultado = v.Resultado,
+            Observaciones = v.Observaciones
+        };
+    }
+
+    private async Task Ejecutar(Func<Task> accion, string exito)
+    {
+        if (ocupado)
+            return;
+        ocupado = true;
+        error = null;
+        mensaje = null;
+        try
+        {
+            await accion();
+            Cancelar();
+            await Cargar();
+            mensaje = exito;
+            motivoEstado = "";
+        }
+        catch (ReglaException ex) { error = ex.Message; }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException) { error = "Los datos cambiaron. Recargá antes de reintentar; el formulario sigue disponible."; }
+        finally { ocupado = false; }
+    }
+
+    private Task GuardarEvento() => Ejecutar(async () => { await Catalogo.GuardarEvento(actor, Id, editando, evento); }, "Observación y fotos originales conservadas.");
+
+    private Task GuardarTarea() => Ejecutar(async () => { await Catalogo.GuardarTarea(actor, Id, editando, tarea); }, "Tarea guardada. La ejecución se registra en jornadas.");
+
+    private Task GuardarJornada() => Ejecutar(async () => { await Catalogo.GuardarJornada(actor, elegida!.Id, editando, jornada); }, "Jornada guardada. Finalizá la tarea cuando corresponda.");
+
+    private Task GuardarEvaluacion() => Ejecutar(async () => { await Catalogo.GuardarEvaluacion(actor, elegida!.Id, editando, evaluacion); }, "Revisión posterior guardada.");
+
+    private Task CambiarTarea(TareaVista t) => Ejecutar(() => Catalogo.EstadoTarea(actor, t.Id, new(t.Version, estadoTarea, motivoEstado)), "Estado de tarea actualizado.");
+
+    private Task Inactivar(string entidad, int id, Guid version) => Ejecutar(() => Catalogo.InactivarRegistro(actor, entidad, id, new(version, motivoEstado)), "Registro inactivado; su historia permanece.");
 }

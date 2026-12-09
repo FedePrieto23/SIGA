@@ -13,13 +13,17 @@ public static class ApiProgram
         builder.Services.AddSigaBackend(databasePath);
 
         var origenExpo = builder.Environment.IsDevelopment() ? builder.Configuration["Siga:ExpoWebOrigin"] : null;
+
         if (!string.IsNullOrWhiteSpace(origenExpo))
             builder.Services.AddCors(opciones => opciones.AddDefaultPolicy(politica => politica
                 .WithOrigins(origenExpo).WithMethods("GET", "POST").WithHeaders("Content-Type", "Authorization")));
 
         var app = builder.Build();
-        if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
-        if (!string.IsNullOrWhiteSpace(origenExpo)) app.UseCors();
+
+        if (!app.Environment.IsDevelopment())
+            app.UseHttpsRedirection();
+        if (!string.IsNullOrWhiteSpace(origenExpo))
+            app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseSigaErrors();

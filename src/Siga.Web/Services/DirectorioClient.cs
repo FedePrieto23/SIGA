@@ -22,6 +22,7 @@ public class DirectorioClient(IHttpClientFactory clientes, IOptionsMonitor<Cooki
         var cookie = opciones.Get(IdentityConstants.ApplicationScheme);
         var nombre = cookie.Cookie.Name!;
         var sesion = cookie.CookieManager.GetRequestCookie(contexto, nombre);
+
         if (string.IsNullOrEmpty(sesion))
             throw new HttpRequestException("La consulta requiere una sesión.");
 
@@ -35,6 +36,7 @@ public class DirectorioClient(IHttpClientFactory clientes, IOptionsMonitor<Cooki
         using var http = CrearCliente(contexto);
         var perfil = await http.GetFromJsonAsync<PerfilUsuario>("api/perfil", contexto.RequestAborted);
         var empresas = await http.GetFromJsonAsync<List<EmpresaVista>>("api/empresas", contexto.RequestAborted);
+
         if (perfil is null || empresas is null)
             throw new System.Text.Json.JsonException("La API devolvió un directorio incompleto.");
         return (perfil, empresas);
@@ -47,6 +49,7 @@ public class DirectorioClient(IHttpClientFactory clientes, IOptionsMonitor<Cooki
         var empresa = await http.GetFromJsonAsync<EmpresaVista>(ruta, contexto.RequestAborted);
         var establecimientos = await http.GetFromJsonAsync<List<EstablecimientoVista>>(
             ruta + "/establecimientos", contexto.RequestAborted);
+
         if (empresa is null || establecimientos is null)
             throw new System.Text.Json.JsonException("La API devolvió una ficha incompleta.");
         return (empresa, establecimientos);

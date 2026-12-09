@@ -30,22 +30,34 @@ public partial class CatalogoService
         await using var db = await factory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
         var establecimiento = await AccesoEstablecimiento(db, actor, establecimientoId, true);
+
         if (!establecimiento.Activo || !await db.Empresas.AnyAsync(e => e.Id == establecimiento.EmpresaId && e.Activa))
             throw new ReglaException("La empresa y el establecimiento deben estar activos para guardar potreros.");
         var p = id.HasValue
             ? await potrerosRepository.Buscar(db, id.Value, establecimientoId)
                 ?? throw new ReglaException("No se encontró el potrero.", 404)
             : new Potrero { EstablecimientoId = establecimientoId };
-        if (id.HasValue) { VersionActual(p.Version, input.Version); if (!p.Activo) throw new ReglaException("Reactivá el potrero antes de editarlo."); }
+
+        if (id.HasValue)
+        {
+            VersionActual(p.Version, input.Version);
+            if (!p.Activo)
+                throw new ReglaException("Reactivá el potrero antes de editarlo.");
+        }
         var antes = id.HasValue ? JsonSerializer.Serialize(Vista(p)) : null;
         var normalizado = input.Nombre.Trim().ToUpperInvariant();
+
         if (await potrerosRepository.ExisteNombre(db, establecimientoId, normalizado, id))
             throw new ReglaException("Ya hay un potrero con ese nombre, incluso entre los inactivos.", 409);
-        p.Nombre = input.Nombre.Trim(); p.NombreNormalizado = normalizado;
+        p.Nombre = input.Nombre.Trim();
+        p.NombreNormalizado = normalizado;
         p.SuperficieHectareas = input.SuperficieHectareas;
         p.ReferenciaLimites = input.ReferenciaLimites.Trim();
-        p.Latitud = input.Latitud; p.Longitud = input.Longitud; p.Version = Guid.NewGuid();
-        if (!id.HasValue) potrerosRepository.Agregar(db, p);
+        p.Latitud = input.Latitud;
+        p.Longitud = input.Longitud;
+        p.Version = Guid.NewGuid();
+        if (!id.HasValue)
+            potrerosRepository.Agregar(db, p);
         await db.SaveChangesAsync();
         await RegistrarCambio(db, actor, establecimiento.EmpresaId, "Potrero", p.Id,
             id.HasValue ? "Edición" : "Alta", antes, Vista(p), motivo);

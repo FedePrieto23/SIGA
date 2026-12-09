@@ -19,7 +19,11 @@
 
 @code {
     [CascadingParameter] private HttpContext Contexto { get; set; } = default!;
-    [SupplyParameterFromQuery] private bool? Creada { get; set; }
+    [SupplyParameterFromQuery]
+    private bool? Creada
+    {
+        get; set;
+    }
     private List<EmpresaVista>? empresas;
     private PerfilUsuario? perfil;
     private string? error;

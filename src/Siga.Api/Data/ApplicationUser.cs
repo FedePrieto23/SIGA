@@ -4,5 +4,8 @@ namespace Siga.Web.Data;
 
 public class ApplicationUser : IdentityUser
 {
-    public bool AdministradorPlataforma { get; set; }
+    public bool AdministradorPlataforma
+    {
+        get; set;
+    }
 }

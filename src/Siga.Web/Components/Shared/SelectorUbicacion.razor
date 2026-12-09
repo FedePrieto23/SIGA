@@ -25,9 +25,21 @@
 </div>
 
 @code {
-    [Parameter] public double? Latitud { get; set; }
-    [Parameter] public double? Longitud { get; set; }
-    [Parameter] public EventCallback<(double? Latitud, double? Longitud)> CambiarPunto { get; set; }
+    [Parameter]
+    public double? Latitud
+    {
+        get; set;
+    }
+    [Parameter]
+    public double? Longitud
+    {
+        get; set;
+    }
+    [Parameter]
+    public EventCallback<(double? Latitud, double? Longitud)> CambiarPunto
+    {
+        get; set;
+    }
 
     private ElementReference contenedor;
     private IJSObjectReference? modulo;

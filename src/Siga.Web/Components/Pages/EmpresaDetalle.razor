@@ -14,10 +14,22 @@ else if (empresa is not null)
 }
 
 @code {
-    [Parameter] public int Id { get; set; }
+    [Parameter]
+    public int Id
+    {
+        get; set;
+    }
     [CascadingParameter] private HttpContext Contexto { get; set; } = default!;
-    [SupplyParameterFromQuery] private string? Aviso { get; set; }
-    [SupplyParameterFromQuery] private string? Inactivos { get; set; }
+    [SupplyParameterFromQuery]
+    private string? Aviso
+    {
+        get; set;
+    }
+    [SupplyParameterFromQuery]
+    private string? Inactivos
+    {
+        get; set;
+    }
     private EmpresaVista? empresa;
     private List<EstablecimientoVista> establecimientos = [];
     private string? error;

@@ -40,8 +40,16 @@
 @code {
     [Parameter, EditorRequired] public EmpresaVista Empresa { get; set; } = default!;
     [Parameter, EditorRequired] public List<EstablecimientoVista> Establecimientos { get; set; } = [];
-    [Parameter] public bool IncluirInactivos { get; set; }
-    [Parameter] public string? Confirmacion { get; set; }
+    [Parameter]
+    public bool IncluirInactivos
+    {
+        get; set;
+    }
+    [Parameter]
+    public string? Confirmacion
+    {
+        get; set;
+    }
 
     private int Id => Empresa.Id;
     private bool formulario, editarEmpresa, verInactivos, ocupado;
@@ -56,7 +64,16 @@
         mensaje = Confirmacion;
     }
 
-    private void NuevoEstablecimiento() { input = new(); editandoId = null; formulario = true; editarEmpresa = false; error = null; mensaje = null; }
+    private void NuevoEstablecimiento()
+    {
+        input = new();
+        editandoId = null;
+        formulario = true;
+        editarEmpresa = false;
+        error = null;
+        mensaje = null;
+    }
+
     private void Editar(EstablecimientoVista e)
     {
         input = new()
@@ -81,11 +98,22 @@
         input.Latitud = punto.Latitud;
         input.Longitud = punto.Longitud;
     }
-    private void EditarEmpresa() { empresaInput = new() { Nombre = Empresa.Nombre, Version = Empresa.Version }; editarEmpresa = true; formulario = false; }
+
+    private void EditarEmpresa()
+    {
+        empresaInput = new()
+        {
+            Nombre = Empresa.Nombre,
+            Version = Empresa.Version
+        };
+        editarEmpresa = true;
+        formulario = false;
+    }
 
     private async Task GuardarCambio(string ruta, string metodo, object datos, string aviso)
     {
-        if (ocupado) return;
+        if (ocupado)
+            return;
         ocupado = true;
         error = mensaje = null;
         try
@@ -112,8 +140,10 @@
     }
 
     private Task GuardarEmpresa() => GuardarCambio($"/api/empresas/{Id}", "PUT", empresaInput, "empresa");
+
     private Task EstadoEstablecimiento(int id, EstadoInput estado) =>
         GuardarCambio($"/api/estado/Establecimiento/{id}", "POST", estado, "estado");
+
     private Task EstadoEmpresa(EstadoInput estado) =>
         GuardarCambio($"/api/estado/Empresa/{Id}", "POST", estado, "estado");
 }

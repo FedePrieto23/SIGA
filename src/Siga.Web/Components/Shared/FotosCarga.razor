@@ -15,18 +15,28 @@
 @code {
     [Parameter] public List<FotoInput> Fotos { get; set; } = [];
     private string? error;
-    private async Task Leer(InputFileChangeEventArgs e) {
-        error=null;
-        try {
-            var archivos=e.GetMultipleFiles(3);
-            if(Fotos.Count+archivos.Count>3)throw new InvalidOperationException("Adjuntá hasta tres fotos por envío.");
-            List<FotoInput> nuevas=[];
-            foreach(var archivo in archivos) {
-                await using var stream=archivo.OpenReadStream(5_000_000);
-                using var memoria=new MemoryStream();await stream.CopyToAsync(memoria);
-                nuevas.Add(new() {Base64=Convert.ToBase64String(memoria.ToArray())});
+
+    private async Task Leer(InputFileChangeEventArgs e)
+    {
+        error = null;
+        try
+        {
+            var archivos = e.GetMultipleFiles(3);
+            if (Fotos.Count + archivos.Count > 3)
+                throw new InvalidOperationException("Adjuntá hasta tres fotos por envío.");
+            List<FotoInput> nuevas = [];
+            foreach (var archivo in archivos)
+            {
+                await using var stream = archivo.OpenReadStream(5_000_000);
+                using var memoria = new MemoryStream();
+                await stream.CopyToAsync(memoria);
+                nuevas.Add(new()
+                {
+                    Base64 = Convert.ToBase64String(memoria.ToArray())
+                });
             }
             Fotos.AddRange(nuevas);
-        } catch(Exception ex) when(ex is IOException or InvalidOperationException) {error="No se cargaron las fotos: revisá cantidad y tamaño (hasta 3 de 5 MB).";}
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException) { error = "No se cargaron las fotos: revisá cantidad y tamaño (hasta 3 de 5 MB)."; }
     }
 }

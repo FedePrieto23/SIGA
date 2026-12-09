@@ -24,14 +24,45 @@
     <section class="operation-section"><h2>Volver a la evidencia</h2>@foreach(var c in Seleccion){<a class="report-campaign" href="@($"/campanas/{c.Campana.Id}/cuaderno")"><span>@c.Establecimiento.Nombre · @c.Potrero.Nombre</span><b>@c.Campana.Nombre</b><span>Abrir cuaderno ↗</span></a>}</section>
     }
 }
-@code{
-    [Parameter]public int Id{get;set;}
-    private List<CuadernoVista>? cuadernos;private string? error;private int potreroId;private string tipo="";private DateOnly? desde,hasta;
-    private IEnumerable<CuadernoVista> Seleccion=>(cuadernos??[]).Where(c=>potreroId==0||c.Potrero.Id==potreroId);
-    private bool EnPeriodo(DateOnly f)=>(!desde.HasValue||f>=desde)&&(!hasta.HasValue||f<=hasta);
-    private List<EventoVista> Eventos=>Seleccion.SelectMany(c=>c.Eventos).Where(e=>e.Activo&&EnPeriodo(DateOnly.FromDateTime(e.FechaOcurrencia.Date))&&e.Tipo.Contains(tipo.Trim(),StringComparison.OrdinalIgnoreCase)).ToList();
-    private List<TareaVista> Tareas=>Seleccion.SelectMany(c=>c.Tareas).Where(t=>string.IsNullOrWhiteSpace(tipo)
-        ? EnPeriodo(t.FechaPrevista)||t.Jornadas.Any(j=>j.Activa&&EnPeriodo(j.Fecha))||(t.EventoId.HasValue&&Eventos.Any(e=>e.Id==t.EventoId))
-        : t.EventoId.HasValue&&Eventos.Any(e=>e.Id==t.EventoId)).ToList();
-    protected override async Task OnParametersSetAsync(){cuadernos=null;error=null;try{var actor=(await Auth.GetAuthenticationStateAsync()).User;await Catalogo.Empresa(actor,Id);List<CuadernoVista> lista=[];foreach(var e in await Catalogo.Establecimientos(actor,Id))foreach(var p in await Catalogo.Potreros(actor,e.Id))foreach(var c in await Catalogo.Campanas(actor,p.Id))lista.Add(await Catalogo.Cuaderno(actor,c.Id));cuadernos=lista;}catch(ReglaException e){error=e.Message;}}
+@code {
+    [Parameter]
+    public int Id
+    {
+        get; set;
+    }
+    private List<CuadernoVista>? cuadernos; 
+
+    private string? error; 
+
+    private int potreroId; 
+
+    private string tipo = ""; 
+
+    private DateOnly? desde, hasta;
+    private IEnumerable<CuadernoVista> Seleccion => (cuadernos ?? []).Where(c => potreroId == 0 || c.Potrero.Id == potreroId);
+
+    private bool EnPeriodo(DateOnly f) => (!desde.HasValue || f >= desde) && (!hasta.HasValue || f <= hasta);
+
+    private List<EventoVista> Eventos => Seleccion.SelectMany(c => c.Eventos).Where(e => e.Activo && EnPeriodo(DateOnly.FromDateTime(e.FechaOcurrencia.Date)) && e.Tipo.Contains(tipo.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+    private List<TareaVista> Tareas => Seleccion.SelectMany(c => c.Tareas).Where(t => string.IsNullOrWhiteSpace(tipo)
+        ? EnPeriodo(t.FechaPrevista) || t.Jornadas.Any(j => j.Activa && EnPeriodo(j.Fecha)) || (t.EventoId.HasValue && Eventos.Any(e => e.Id == t.EventoId))
+        : t.EventoId.HasValue && Eventos.Any(e => e.Id == t.EventoId)).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cuadernos = null;
+        error = null;
+        try
+        {
+            var actor = (await Auth.GetAuthenticationStateAsync()).User;
+            await Catalogo.Empresa(actor, Id);
+            List<CuadernoVista> lista = [];
+            foreach (var e in await Catalogo.Establecimientos(actor, Id))
+                foreach (var p in await Catalogo.Potreros(actor, e.Id))
+                    foreach (var c in await Catalogo.Campanas(actor, p.Id))
+                        lista.Add(await Catalogo.Cuaderno(actor, c.Id));
+            cuadernos = lista;
+        }
+        catch (ReglaException e) { error = e.Message; }
+    }
 }
