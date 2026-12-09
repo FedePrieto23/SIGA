@@ -43,6 +43,12 @@ python tests/verify_http.py
 
 Para el cierre y la defensa, consultá la [matriz de entrega](docs/entrega.md).
 
+## Ubicar un potrero
+
+Creá el potrero sin coordenadas y entrá a **Mapa**. Como administrador, elegí **Establecer ubicación**, marcá el punto en el mapa y guardá. Después, **Ubicar potrero** centra el mapa en el punto guardado. **Editar ubicación** permite moverlo y **Cancelar** conserva la ubicación anterior.
+
+El [control de entrega](docs/entrega.md) detalla los ensayos en Windows y en iPhone. El [documento del obligatorio](docs/obligatorio.md) reúne los requisitos, reglas y criterios de aceptación.
+
 ## Seguir una operación de Potreros en Visual Studio
 
 1. `PotrerosController.cs` recibe la solicitud y obtiene el usuario de la sesión.

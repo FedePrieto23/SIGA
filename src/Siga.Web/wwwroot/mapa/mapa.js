@@ -8,6 +8,7 @@ let registros = [],
   dibujando = false,
   puntos = [],
   trazo = null,
+  ubicacion = null,
   ocupado = false;
 const mapa = L.map('map').setView([-33, -56], 7);
 L.control.scale({ imperial: false }).addTo(mapa);
@@ -107,16 +108,32 @@ function mostrar() {
         item.append(nodo('p', 'No se pudo leer el límite guardado.'));
       }
     }
-    if (p.latitud !== null && p.longitud !== null) {
+    const accionesUbicacion = nodo('div', '');
+    accionesUbicacion.className = 'acciones-ubicacion';
+    const tienePunto = p.latitud !== null && p.longitud !== null;
+    if (tienePunto) {
       L.circleMarker([p.latitud, p.longitud], { radius: 8, color: '#48553b', fillOpacity: 1 })
         .bindPopup(
           popup(p.nombre, 'Punto de referencia del potrero', '/establecimientos/' + p.establecimientoId),
         )
         .addTo(capas);
-      const btn = nodo('button', 'Ubicar referencia ↗');
-      btn.onclick = () => mapa.setView([p.latitud, p.longitud], 15);
-      item.append(btn);
-    } else item.append(nodo('p', 'Sin punto de referencia.'));
+      const boton = nodo('button', 'Ubicar potrero');
+      boton.type = 'button';
+      boton.onclick = () => mapa.setView([p.latitud, p.longitud], 15);
+      accionesUbicacion.append(boton);
+    } else {
+      item.append(nodo('p', 'Sin punto de referencia.'));
+    }
+
+    if (r.puedeEditarUbicacion) {
+      const boton = nodo('button', tienePunto ? 'Editar ubicación' : 'Establecer ubicación');
+      boton.type = 'button';
+      if (tienePunto) boton.className = 'editar-ubicacion';
+      boton.onclick = () => comenzarUbicacion(p, tienePunto);
+      accionesUbicacion.append(boton);
+    }
+    if (accionesUbicacion.childElementCount) item.append(accionesUbicacion);
+
     for (const e of r.eventos) {
       L.circleMarker([e.latitud, e.longitud], { radius: 7, color: '#ad4229', fillOpacity: 1 })
         .bindPopup(popup(e.tipo, e.descripcion, '/campanas/' + e.campanaId + '/cuaderno'))
@@ -158,7 +175,82 @@ function cancelarDibujo() {
   trazo = null;
   $('finish').disabled = true;
 }
+function cerrarUbicacion() {
+  if (ubicacion?.marca) ubicacion.marca.remove();
+  ubicacion = null;
+  $('editor-ubicacion').hidden = true;
+  $('editor').hidden = !elegido()?.puedeEditar;
+  $('guardar-ubicacion').disabled = true;
+}
+function comenzarUbicacion(potrero, tienePunto) {
+  if (ocupado) return;
+
+  cancelarDibujo();
+  cerrarUbicacion();
+  ubicacion = { potrero, punto: null, marca: null };
+  $('titulo-ubicacion').textContent =
+    (tienePunto ? 'Editar ubicación de ' : 'Establecer ubicación de ') + potrero.nombre;
+  $('punto-elegido').textContent = 'Hacé clic en el mapa para elegir el punto.';
+  $('editor-ubicacion').hidden = false;
+  $('editor').hidden = true;
+  $('editor-ubicacion').scrollIntoView({ block: 'nearest' });
+}
+function previsualizarUbicacion(latlng) {
+  const punto = latlng.wrap();
+  ubicacion.punto = {
+    latitud: Number(punto.lat.toFixed(7)),
+    longitud: Number(punto.lng.toFixed(7)),
+  };
+
+  if (ubicacion.marca) ubicacion.marca.remove();
+  const { latitud, longitud } = ubicacion.punto;
+  ubicacion.marca = L.circleMarker([latitud, longitud], {
+    radius: 11,
+    color: '#245a70',
+    weight: 3,
+    dashArray: '4 3',
+    fillOpacity: 0.35,
+    interactive: false,
+  }).addTo(mapa);
+  $('punto-elegido').textContent = 'Punto elegido: ' + latitud.toFixed(5) + ', ' + longitud.toFixed(5);
+  $('guardar-ubicacion').disabled = false;
+}
+$('cancelar-ubicacion').onclick = () => {
+  cerrarUbicacion();
+  message('Selección cancelada. Se conserva la ubicación guardada.');
+};
+$('guardar-ubicacion').onclick = async () => {
+  if (ocupado || !ubicacion?.punto) return;
+
+  const { potrero, punto } = ubicacion;
+  ocupado = true;
+  $('guardar-ubicacion').disabled = true;
+  $('cancelar-ubicacion').disabled = true;
+  $('plot').disabled = true;
+  let guardado = false;
+
+  try {
+    const token = (await api('/api/csrf')).token;
+    await api('/api/potreros/' + potrero.id + '/ubicacion', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+      body: JSON.stringify({ version: potrero.version, ...punto }),
+    });
+    guardado = true;
+    cerrarUbicacion();
+    await cargar();
+    message('Ubicación del potrero guardada.');
+  } catch (e) {
+    message(guardado ? 'Ubicación guardada. Recargá el mapa para ver el cambio.' : e.message);
+  } finally {
+    ocupado = false;
+    $('guardar-ubicacion').disabled = !ubicacion?.punto;
+    $('cancelar-ubicacion').disabled = false;
+    $('plot').disabled = false;
+  }
+};
 $('plot').onchange = () => {
+  cerrarUbicacion();
   cancelarDibujo();
   mostrar();
   encuadrar();
@@ -176,11 +268,19 @@ $('base').onclick = () => {
   $('base').disabled = true;
 };
 $('draw').onclick = () => {
+  if (ocupado) return;
+
+  cerrarUbicacion();
   cancelarDibujo();
   dibujando = true;
   message('Marcá al menos tres vértices en orden. Después pulsá Terminar dibujo.');
 };
 mapa.on('click', (e) => {
+  if (ocupado) return;
+  if (ubicacion) {
+    previsualizarUbicacion(e.latlng);
+    return;
+  }
   if (!dibujando) return;
   puntos.push([Number(e.latlng.lng.toFixed(7)), Number(e.latlng.lat.toFixed(7))]);
   if (trazo) mapa.removeLayer(trazo);
@@ -201,7 +301,7 @@ $('cancel-draw').onclick = () => {
   message('Dibujo sin guardar cancelado.');
 };
 $('save').onclick = async () => {
-  if (ocupado) return;
+  if (ocupado || ubicacion) return;
   const r = elegido();
   if (!r) return;
   ocupado = true;

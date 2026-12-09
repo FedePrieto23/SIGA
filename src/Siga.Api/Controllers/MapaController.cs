@@ -20,6 +20,13 @@ public class MapaController(CatalogoService catalogo) : ControllerBase
         return Ok(await catalogo.PuntosEstablecimientos(User));
     }
 
+    [HttpPut("potreros/{id:int}/ubicacion")]
+    public async Task<IActionResult> Ubicacion(int id, PuntoPotreroInput input)
+    {
+        await catalogo.GuardarPuntoPotrero(User, id, input);
+        return NoContent();
+    }
+
     [HttpPost("potreros/{id:int}/limites")]
     public async Task<IActionResult> Limites(int id, LimitesInput input)
     {

@@ -21,16 +21,35 @@
         </div><label class="checkbox"><input type="checkbox" @bind="verInactivos" /> Incluir inactivos</label></div>
         @if (establecimiento.PuedeEditar && establecimiento.Activo && empresa.Activa) { <button class="button" @onclick="Nuevo">+ Nuevo potrero</button> }
     </div>
-    @if (formulario) { <section class="panel form-panel"><p class="eyebrow">REGISTRO DEL POTRERO</p><h2>@(editandoId.HasValue ? "Editar potrero" : "Nuevo potrero")</h2>
-        <EditForm Model="input" OnValidSubmit="Guardar" FormName="potrero"><DataAnnotationsValidator /><ValidationSummary />
-            <div class="form-grid"><label>Nombre<InputText @bind-Value="input.Nombre" /></label><label>Superficie (ha)<InputNumber @bind-Value="input.SuperficieHectareas" step="0.01" /></label></div>
-            <label>Referencia de los límites<InputTextArea @bind-Value="input.ReferenciaLimites" rows="3" placeholder="Ejemplo: camino al norte y alambrado al sur" /></label>
-            <p class="field-help">Describí los límites. Las coordenadas de referencia son opcionales.</p>
-            <div class="form-grid"><label>Latitud de referencia (opcional)<InputNumber @bind-Value="input.Latitud" step="any" /></label><label>Longitud de referencia (opcional)<InputNumber @bind-Value="input.Longitud" step="any" /></label></div>
-            @if (editandoId.HasValue) { <label>Motivo de la corrección<InputText @bind-Value="input.Motivo" /></label> }
-            <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar potrero</button><button type="button" class="button secondary" @onclick="() => formulario = false">Cancelar</button></div>
-        </EditForm>
-    </section> }
+    @if (formulario)
+    {
+        <section class="panel form-panel">
+            <p class="eyebrow">REGISTRO DEL POTRERO</p>
+            <h2>@(editandoId.HasValue ? "Editar potrero" : "Nuevo potrero")</h2>
+            <EditForm Model="input" OnValidSubmit="Guardar" FormName="potrero">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="form-grid">
+                    <label>Nombre<InputText @bind-Value="input.Nombre" /></label>
+                    <label>Superficie (ha)<InputNumber @bind-Value="input.SuperficieHectareas" step="0.01" /></label>
+                </div>
+                <label>
+                    Referencia de los límites
+                    <InputTextArea @bind-Value="input.ReferenciaLimites" rows="3"
+                                   placeholder="Ejemplo: camino al norte y alambrado al sur" />
+                </label>
+                <p class="field-help">Podés establecer o editar su ubicación desde el mapa.</p>
+                @if (editandoId.HasValue)
+                {
+                    <label>Motivo de la corrección<InputText @bind-Value="input.Motivo" /></label>
+                }
+                <div class="form-actions">
+                    <button class="button" disabled="@ocupado" type="submit">Guardar potrero</button>
+                    <button type="button" class="button secondary" @onclick="() => formulario = false">Cancelar</button>
+                </div>
+            </EditForm>
+        </section>
+    }
     @if (!vistaLista) {
         <section class="atlas-workbench" aria-label="Recorrido visual de potreros">
             <div class="atlas-board">
@@ -115,8 +134,6 @@
             Nombre = p.Nombre,
             SuperficieHectareas = p.SuperficieHectareas,
             ReferenciaLimites = p.ReferenciaLimites,
-            Latitud = p.Latitud,
-            Longitud = p.Longitud,
             Version = p.Version
         };
         formulario = true;

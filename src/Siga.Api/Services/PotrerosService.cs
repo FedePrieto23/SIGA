@@ -53,8 +53,11 @@ public partial class CatalogoService
         p.NombreNormalizado = normalizado;
         p.SuperficieHectareas = input.SuperficieHectareas;
         p.ReferenciaLimites = input.ReferenciaLimites.Trim();
-        p.Latitud = input.Latitud;
-        p.Longitud = input.Longitud;
+        if (input.Latitud.HasValue && input.Longitud.HasValue)
+        {
+            p.Latitud = input.Latitud;
+            p.Longitud = input.Longitud;
+        }
         p.Version = Guid.NewGuid();
         if (!id.HasValue)
             potrerosRepository.Agregar(db, p);

@@ -851,6 +851,77 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 == 204,
                 "Agronomía conserva un límite geográfico con historial",
             )
+            ruta_potreros = f"/api/establecimientos/{campo['id']}/potreros"
+            base_potrero = {
+                "nombre": "Potrero para ubicar",
+                "superficieHectareas": 12,
+                "referenciaLimites": "Alambrado de la prueba",
+            }
+            estado, creado, _ = admin.request(ruta_potreros, "POST", base_potrero, csrf)
+            potrero_id = creado["id"]
+            ruta_potrero = f"/api/potreros/{potrero_id}"
+            ruta_punto = ruta_potrero + "/ubicacion"
+            entrada = next(r for r in admin.request("/api/mapa")[1] if r["potrero"]["id"] == potrero_id)
+            check(
+                estado == 201
+                and entrada["potrero"]["latitud"] is None
+                and entrada["potrero"]["longitud"] is None
+                and entrada["puedeEditarUbicacion"],
+                "El administrador crea sin coordenadas y lo encuentra en el mapa",
+            )
+            for cuenta_mapa, token_mapa in [(tecnico, tecnicocsrf), (operador, operatorcsrf)]:
+                entrada_lectura = next(
+                    r for r in cuenta_mapa.request("/api/mapa")[1] if r["potrero"]["id"] == potrero_id
+                )
+                check(
+                    not entrada_lectura["puedeEditarUbicacion"]
+                    and cuenta_mapa.request(
+                        ruta_punto,
+                        "PUT",
+                        {"latitud": -33, "longitud": -57, "version": entrada["potrero"]["version"]},
+                        token_mapa,
+                    )[0]
+                    == 403
+                    and cuenta_mapa.request(ruta_potreros, "POST", base_potrero, token_mapa)[0] == 403,
+                    "La API rechaza el alta y la ubicación fuera de administración",
+                )
+            punto = {"latitud": -33.25, "longitud": -57.95, "version": entrada["potrero"]["version"]}
+            check(
+                admin.request(ruta_punto, "PUT", punto)[0] == 400
+                and admin.request(ruta_punto, "PUT", dict(punto, longitud=None), csrf)[0] == 400,
+                "Guardar el punto exige protección de formulario y coordenadas completas",
+            )
+            check(
+                admin.request(ruta_punto, "PUT", punto, csrf)[0] == 204
+                and admin.request(ruta_punto, "PUT", punto, csrf)[0] == 409,
+                "Se guarda el punto y se rechaza una versión anterior",
+            )
+            ubicado = admin.request(ruta_potrero)[1]
+            check(
+                admin.request(
+                    f"{ruta_potreros}/{potrero_id}",
+                    "PUT",
+                    dict(
+                        base_potrero, version=ubicado["version"], motivo="Corregir la superficie del potrero"
+                    ),
+                    csrf,
+                )[0]
+                == 204
+                and admin.request(ruta_potrero)[1]["latitud"] == punto["latitud"],
+                "Editar la ficha sin coordenadas conserva el punto guardado",
+            )
+            previo = admin.request(f"/api/potreros/{asignado['id']}")[1]
+            puntos_establecimientos = admin.request("/api/mapa/establecimientos")[1]
+            mover = dict(punto, latitud=-33.26, version=previo["version"])
+            ruta_mover = f"/api/potreros/{asignado['id']}/ubicacion"
+            check(
+                tecnico.request(ruta_mover, "PUT", mover, tecnicocsrf)[0] == 403
+                and operador.request(ruta_mover, "PUT", mover, operatorcsrf)[0] == 403
+                and admin.request(ruta_mover, "PUT", mover, csrf)[0] == 204
+                and admin.request(f"/api/potreros/{asignado['id']}")[1]["limitesGeoJson"] == geo
+                and admin.request("/api/mapa/establecimientos")[1] == puntos_establecimientos,
+                "Solo administración mueve un punto sin alterar el polígono ni el establecimiento",
+            )
             check(
                 operador.request("/api/campo")[0] == 200,
                 "La pantalla de campo prepara solo datos autorizados",

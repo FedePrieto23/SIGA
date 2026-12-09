@@ -36,6 +36,14 @@
         OpenStreetMap recibe las solicitudes de la zona que estés mirando. No se envían nombres, fotos ni
         descripciones.</p
       >
+      <section id="editor-ubicacion" class="panel form-panel" aria-labelledby="titulo-ubicacion" hidden>
+        <h2 id="titulo-ubicacion"></h2>
+        <p id="punto-elegido" role="status">Hacé clic en el mapa para elegir el punto.</p>
+        <div class="row-actions">
+          <button type="button" id="guardar-ubicacion" class="button" disabled>Guardar ubicación</button>
+          <button type="button" id="cancelar-ubicacion" class="button secondary">Cancelar</button>
+        </div>
+      </section>
       <div class="map-workspace"
         ><div id="map" aria-label="Mapa geográfico con zoom y marcadores"></div
         ><aside id="list" aria-label="Registros del mapa"></aside

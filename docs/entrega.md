@@ -1,24 +1,33 @@
-# SIGA: control para la entrega
+# SIGA — Control de entrega
 
-Usá datos de demostración. La revisión base corresponde a `4f5e348`. La corrección del mapa se verificó después en Chromium; ninguna de las dos revisiones reemplaza el ensayo final en Windows y en un iPhone.
+Usá datos ficticios y registrá el commit exacto del ensayo. La instalación limpia con Blazor, API separada, SQLite y Expo web se verificó en Linux. La ubicación de potreros se probó con Chromium. El equipo confirmó en Windows que **+ Nuevo potrero** aparece y funciona con la cuenta administradora. Quedan pendientes la repetición del flujo completo del mapa en Windows y el ensayo en iPhone físico.
 
-| Pedido | Evidencia | Antes de entregar |
+## Estado frente a la consigna
+
+| Pedido | Función y evidencia | Pendiente |
 | --- | --- | --- |
-| Gestionar empresas, establecimientos, potreros y campañas | Instalación limpia en Linux con Blazor, API separada y SQLite. Se creó un potrero y se consultó desde Expo web. En Windows, el equipo confirmó que el catálogo cargó al iniciar la API. | Repetir en Windows el recorrido completo: alta, recarga, validación y consulta con otra cuenta. |
-| Ubicar un establecimiento haciendo clic en el mapa | En Chromium se eligió un punto, se guardó y se comprobó que se muestra aun sin potreros. También se probó editar a mano, quitar el punto y conservar la cuadrícula si falla el mapa base. | Repetir la prueba en Windows. El punto del establecimiento no sustituye los límites del potrero. |
-| Registrar observaciones con foto y ubicación sin conexión | En Expo web se adjuntó una foto, se simuló el GPS y se guardó sin API. El borrador sobrevivió a la recarga y la observación apareció una sola vez en Blazor. | Repetir en un iPhone físico con cámara, GPS y corte de red. |
-| Registrar jornadas offline sin perder ni duplicar | Se verificó que se puede reenviar una jornada de una tarea vigente que cambió y que el borrador se conserva si la tarea se cancela. También se probó la recuperación ante una sesión vencida simulada. | Repetir en iPhone. Confirmar si la consigna de Móviles también exige crear tareas nuevas sin conexión. |
-| Consultar historial, intervenciones, resultados y costos | El cuaderno, el historial y los informes están implementados. En la revisión base pasaron 84 pruebas de negocio, 109 HTTP con API separada y 108 HTTP en modo local. | Mostrar un evento con foto, la tarea asociada, el resultado y el costo desde un perfil autorizado. |
+| Gestionar el territorio y controlar accesos | Blazor permite administrar establecimientos, potreros, campañas y usuarios. Expo consultó un potrero creado desde Blazor. | Repetir el recorrido en Windows con las cuentas de demo. |
+| Ubicar establecimientos y potreros en el mapa | En Chromium se creó un potrero sin coordenadas, se eligió un punto, se recargó y se centró el mapa. Mover y cancelar conservaron el polígono y el punto del establecimiento. Técnico y operario reciben HTTP 403 al intentar cambiar el punto. | Repetir los clics y la recarga con el navegador de Windows. |
+| Guardar observaciones y evidencias sin red | En Expo web se adjuntó una foto, se simularon coordenadas y se guardó con la API inaccesible. El borrador sobrevivió a la recarga y Blazor mostró un solo registro. | Probar cámara, GPS y corte real de red en iPhone. |
+| Registrar trabajo offline y sincronizar sin duplicados | Una jornada de tarea vigente que cambió se pudo revisar y reenviar. Si la tarea se canceló o se cambió su asignación, el borrador siguió disponible. | Repetir en iPhone y confirmar el alcance de creación de tareas nuevas desde el móvil. |
+| Consultar historial, intervenciones, resultados y costos | El cuaderno, el historial y los informes están implementados y cubiertos por comprobaciones de negocio y HTTP. | En la defensa, mostrar una observación con foto, la tarea asociada, su resultado y el costo desde un perfil autorizado. |
 
-## Orden para el ensayo
+## Ensayo en Windows
 
-1. Levantá API y Blazor según el [README](../README.md). Como administrador, entrá a **Agro Norte → Explorar → La Esperanza → + Nuevo potrero**. La empresa y el establecimiento tienen que estar activos.
-2. Da de alta un establecimiento desde el mapa. Mostrá su punto al recargar y enseñá cómo se consulta desde la API. Registrá un potrero y una campaña, o usá un cuaderno con una intervención de demo para la defensa.
-3. En iPhone, prepará una campaña con conexión. Cortá la red y guardá una observación con foto y ubicación y una jornada. Reconectá con la misma cuenta y URL de API y comprobá que cada registro aparezca una sola vez en Blazor.
-4. Anotá el commit probado y distinguí en el informe las verificaciones en navegador de las hechas en el dispositivo físico.
+1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Abrí `SIGA.slnx` en Visual Studio y usá el perfil **SIGA Web + API**. Si preferís las terminales, seguí el [README](../README.md#probar-siga-en-expo). Esperá a que escuchen la web en el puerto 5186 y la API en el 5188.
+2. Ingresá como administrador de demo. En **Agro Norte → La Esperanza**, creá un potrero con nombre, superficie y referencia de límites. Si vas a probar un establecimiento nuevo, hacelo desde la ficha de empresa y comprobá que su propio punto aparezca incluso antes de crearle potreros.
+3. En **Mapa**, filtrá por el potrero nuevo. Tocá **Establecer ubicación**, hacé clic, confirmá el punto mostrado y guardá. Recargá y usá **Ubicar potrero** para centrarlo. Mové el punto con **Editar ubicación** y guardá. Volvé a editar, elegí otro punto y cancelá. La última ubicación guardada tiene que conservarse.
+4. En una sesión aparte, ingresá como técnico de demo y después como operario asignado a **La Esperanza**. El potrero debe seguir visible. Las acciones de alta y de edición del punto corresponden al administrador. Para comprobarlo también en el servidor, ejecutá `python tests/verify_http.py --api-separada` tras compilar en Debug. Ingresá la contraseña de demo cuando la prueba la pida.
+5. Registrá el resultado y el commit. Si hay un problema, anotá el paso, la cuenta utilizada y el mensaje que aparece.
 
-## Documentación y alcance
+## Ensayo pendiente en iPhone físico
 
-- Retomar el borrador `material/SIGA-analisis-inicial.md`, identificado en el informe **SIGA / Paisaje Salvia: revisión del obligatorio** (17 de noviembre). Actualizar actores, requisitos funcionales y no funcionales, reglas, modelo de datos, historias con criterios, dudas y alcance. Alinear la propuesta con Blazor, API, Expo y SQLite.
-- Confirmar en la consigna de cada materia el formato de entrega y, si corresponde, lo que se declaró en el formulario de Móviles. No dar por requeridos IA ni repositorios separados sin confirmación.
-- La primera versión cubre cultivos agrícolas. No agregar gestión ganadera, drones, sensores o satélite como condición para cerrar esta entrega.
+1. Con la PC y el iPhone en la misma Wi-Fi, seguí el [arranque por red local del README](../README.md#probar-siga-en-expo). Usá la IPv4 de la PC como URL de API en Expo y abrí el QR con la cámara del iPhone.
+2. En Blazor, prepará una campaña abierta y asigná una tarea a una cuenta de prueba de operario en **La Esperanza**. En el iPhone, iniciá sesión con esa cuenta, abrí el potrero y prepará la campaña. Verificá permisos de cámara y ubicación.
+3. Cortá Wi-Fi y datos móviles. Guardá una observación con foto y GPS, y una jornada. Confirmá que ambas queden pendientes. Cerrá y reabrí Expo Go. Si Expo Go necesita red para descargar el código de Metro, mantené la API inaccesible mientras reabrís el proyecto y anotá esa condición en el resultado.
+4. Reconectá a la misma API con la misma cuenta y sincronizá. En Blazor, comprobá que haya una sola observación con su foto y coordenadas, y una sola jornada. Para verificar el conflicto, cambiá una tarea vigente desde Blazor antes de reconectar el móvil y usá **Consultar estado de la tarea → Confirmar reenvío**.
+
+## Entrega
+
+- [Documento del obligatorio](obligatorio.md) con actores, requisitos, reglas, modelo, historias, alcance y propuesta técnica.
+- Confirmar con las consignas de las materias el formato de entrega y la respuesta del formulario de Móviles sobre IA y creación de tareas nuevas desde el celular.

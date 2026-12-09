@@ -7,8 +7,37 @@ namespace Siga.Web.Services;
 
 public record PuntoEstablecimientoMapa(int Id, string Nombre, string Empresa, double Latitud, double Longitud);
 public record LimitesInput(Guid Version, string GeoJson, string Motivo);
+public class PuntoPotreroInput : UbicacionInput
+{
+    public Guid Version
+    {
+        get; set;
+    }
+}
+
 public partial class CatalogoService
 {
+    public async Task GuardarPuntoPotrero(ClaimsPrincipal actor, int potreroId, PuntoPotreroInput input)
+    {
+        Validar(input);
+        if (!input.Latitud.HasValue || !input.Longitud.HasValue)
+            throw new ReglaException("Elegí un punto en el mapa antes de guardar.");
+
+        await using var db = await factory.CreateDbContextAsync();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var potrero = await AccesoPotrero(db, actor, potreroId, editar: true);
+        var empresa = await ComprobarTerritorioActivo(db, potrero);
+        VersionActual(potrero.Version, input.Version);
+
+        var antes = JsonSerializer.Serialize(Vista(potrero));
+        potrero.Latitud = input.Latitud;
+        potrero.Longitud = input.Longitud;
+        potrero.Version = Guid.NewGuid();
+        await RegistrarCambio(db, actor, empresa, "Potrero", potreroId, "Ubicación actualizada",
+            antes, Vista(potrero), "Punto seleccionado en el mapa.");
+        await tx.CommitAsync();
+    }
+
     public async Task GuardarLimites(ClaimsPrincipal actor, int potreroId, LimitesInput input)
     {
         var motivo = Motivo(input.Motivo);
@@ -109,6 +138,7 @@ public partial class CatalogoService
                         establecimiento = e.Nombre,
                         potrero = p,
                         puedeEditar = puede && p.Activo && e.Activo && empresa.Activa,
+                        puedeEditarUbicacion = e.PuedeEditar && p.Activo && e.Activo && empresa.Activa,
                         eventos
                     });
                 }

@@ -53,6 +53,21 @@ h1 {
   text-decoration: underline;
   font-size: 12px;
 }
+#list .acciones-ubicacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+#list .editar-ubicacion {
+  color: var(--ink);
+  font-size: 11px;
+}
+#editor-ubicacion .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .map-tools {
   display: flex;
   flex-wrap: wrap;
