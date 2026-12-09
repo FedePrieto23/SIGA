@@ -896,19 +896,63 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 and admin.request(ruta_punto, "PUT", punto, csrf)[0] == 409,
                 "Se guarda el punto y se rechaza una versión anterior",
             )
+            ruta_edicion = f"{ruta_potreros}/{potrero_id}"
+            ruta_limites = ruta_potrero + "/limites"
+            ruta_historia = f"/api/empresas/{empresa}/historia"
             ubicado = admin.request(ruta_potrero)[1]
+            auditoria_antes = admin.request(ruta_historia)[1]
+            for motivo in ("", "     ", "abcd", "x" * 301):
+                edicion = dict(
+                    base_potrero,
+                    nombre="Cambiar con motivo inválido",
+                    version=ubicado["version"],
+                    motivo=motivo,
+                )
+                limite = {"version": ubicado["version"], "geoJson": geo, "motivo": motivo}
+                check(
+                    admin.request(ruta_edicion, "PUT", edicion, csrf)[0] == 400
+                    and admin.request(ruta_limites, "POST", limite, csrf)[0] == 400
+                    and admin.request(ruta_potrero)[1] == ubicado
+                    and admin.request(ruta_historia)[1] == auditoria_antes,
+                    f"El motivo inválido de longitud {len(motivo)} no cambia el potrero ni genera auditoría",
+                )
+            for motivo in ("abcde", "x" * 300):
+                ubicacion_actual = admin.request(ruta_potrero)[1]
+                check(
+                    admin.request(
+                        ruta_limites,
+                        "POST",
+                        {"version": ubicacion_actual["version"], "geoJson": geo, "motivo": motivo},
+                        csrf,
+                    )[0]
+                    == 204,
+                    f"La API guarda el límite con motivo de {len(motivo)} caracteres",
+                )
+                con_limites = admin.request(ruta_potrero)[1]
+                check(
+                    admin.request(
+                        ruta_edicion,
+                        "PUT",
+                        dict(base_potrero, version=con_limites["version"], motivo=motivo),
+                        csrf,
+                    )[0]
+                    == 204,
+                    f"La API edita el potrero con motivo de {len(motivo)} caracteres",
+                )
+            editado = admin.request(ruta_potrero)[1]
+            auditoria_potrero = [
+                c
+                for c in admin.request(ruta_historia)[1]
+                if c["entidad"] == "Potrero"
+                and c["registroId"] == potrero_id
+                and c["accion"] in ("Límites actualizados", "Edición")
+            ]
             check(
-                admin.request(
-                    f"{ruta_potreros}/{potrero_id}",
-                    "PUT",
-                    dict(
-                        base_potrero, version=ubicado["version"], motivo="Corregir la superficie del potrero"
-                    ),
-                    csrf,
-                )[0]
-                == 204
-                and admin.request(ruta_potrero)[1]["latitud"] == punto["latitud"],
-                "Editar la ficha sin coordenadas conserva el punto guardado",
+                editado["latitud"] == punto["latitud"]
+                and editado["longitud"] == punto["longitud"]
+                and editado["limitesGeoJson"] == geo
+                and sorted(len(c["motivo"]) for c in auditoria_potrero) == [5, 5, 300, 300],
+                "La ficha conserva punto y polígono y ambos cambios válidos quedan auditados",
             )
             previo = admin.request(f"/api/potreros/{asignado['id']}")[1]
             puntos_establecimientos = admin.request("/api/mapa/establecimientos")[1]

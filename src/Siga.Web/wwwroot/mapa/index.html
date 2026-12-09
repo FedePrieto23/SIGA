@@ -58,8 +58,11 @@
           ><button class="button secondary" id="finish" disabled>Terminar dibujo</button
           ><button class="button secondary" id="cancel-draw">Cancelar dibujo</button></div
         ><label>Límite GeoJSON<textarea id="geometry" rows="5"></textarea></label
-        ><label>Motivo del alta o corrección<input id="reason" minlength="5" maxlength="300" /></label
-        ><button id="save" class="button">Guardar límite con historial</button></section
+        ><label for="reason">Motivo del alta o corrección</label>
+        <input id="reason" aria-invalid="false" aria-describedby="reason-help reason-error" />
+        <p id="reason-help" class="field-help">Escribí entre 5 y 300 caracteres.</p>
+        <p id="reason-error" class="validation-message" role="alert" hidden></p>
+        <button type="button" id="save" class="button">Guardar límite con historial</button></section
       >
     </main></body
   ></html

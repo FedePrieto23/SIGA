@@ -148,6 +148,7 @@ function mostrar() {
   $('editor').hidden = !r?.puedeEditar;
   $('geometry').value = r?.potrero.limitesGeoJson || '';
   $('reason').value = '';
+  mostrarErrorMotivo('');
   if (!$('list').children.length)
     $('list').append(
       nodo('p', 'No hay establecimientos con coordenadas ni potreros autorizados para mostrar.'),
@@ -300,10 +301,30 @@ $('cancel-draw').onclick = () => {
   cancelarDibujo();
   message('Dibujo sin guardar cancelado.');
 };
+function mostrarErrorMotivo(texto) {
+  $('reason').setAttribute('aria-invalid', String(Boolean(texto)));
+  $('reason-error').textContent = texto;
+  $('reason-error').hidden = !texto;
+}
+function motivoValido(motivo) {
+  return motivo.length >= 5 && motivo.length <= 300;
+}
+$('reason').oninput = () => {
+  if (motivoValido($('reason').value.trim())) mostrarErrorMotivo('');
+};
 $('save').onclick = async () => {
   if (ocupado || ubicacion) return;
   const r = elegido();
   if (!r) return;
+
+  const motivo = $('reason').value.trim();
+  if (!motivoValido(motivo)) {
+    mostrarErrorMotivo('Explicá el motivo del cambio en entre 5 y 300 caracteres.');
+    $('reason').focus();
+    return;
+  }
+
+  mostrarErrorMotivo('');
   ocupado = true;
   $('save').disabled = true;
   try {
@@ -314,7 +335,7 @@ $('save').onclick = async () => {
       body: JSON.stringify({
         version: r.potrero.version,
         geoJson: $('geometry').value,
-        motivo: $('reason').value,
+        motivo,
       }),
     });
     cancelarDibujo();

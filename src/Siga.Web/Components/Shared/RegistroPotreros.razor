@@ -26,7 +26,7 @@
         <section class="panel form-panel">
             <p class="eyebrow">REGISTRO DEL POTRERO</p>
             <h2>@(editandoId.HasValue ? "Editar potrero" : "Nuevo potrero")</h2>
-            <EditForm Model="input" OnValidSubmit="Guardar" FormName="potrero">
+            <EditForm Model="input" OnSubmit="Guardar" FormName="potrero">
                 <DataAnnotationsValidator />
                 <ValidationSummary />
                 <div class="form-grid">
@@ -41,7 +41,12 @@
                 <p class="field-help">Podés establecer o editar su ubicación desde el mapa.</p>
                 @if (editandoId.HasValue)
                 {
-                    <label>Motivo de la corrección<InputText @bind-Value="input.Motivo" /></label>
+                    <label for="motivo-potrero">Motivo de la corrección</label>
+                    <input id="motivo-potrero" @bind="input.Motivo" @bind:event="oninput"
+                           @bind:after="RevisarMotivo" aria-describedby="ayuda-motivo-potrero error-motivo-potrero"
+                           aria-invalid="@(errorMotivo is not null ? "true" : "false")" />
+                    <p id="ayuda-motivo-potrero" class="field-help">Escribí entre 5 y 300 caracteres.</p>
+                    <p id="error-motivo-potrero" class="validation-message" role="alert" hidden="@(errorMotivo is null)">@errorMotivo</p>
                 }
                 <div class="form-actions">
                     <button class="button" disabled="@ocupado" type="submit">Guardar potrero</button>
@@ -109,6 +114,8 @@
     private bool formulario, ocupado, verInactivos, vistaLista; 
 
     private string? error, mensaje;
+    private const string MensajeMotivo = "Explicá el motivo del cambio en entre 5 y 300 caracteres.";
+    private string? errorMotivo;
     private string busqueda = "";
     // Distribuye fichas para navegar: no calcula geometrías ni áreas en un mapa.
     private List<PotreroVista> PotrerosVisibles => (ficha?.Potreros ?? []).Where(p => (verInactivos || p.Activo) &&
@@ -119,6 +126,7 @@
 
     private void Nuevo()
     {
+        errorMotivo = null;
         editandoId = null;
         input = new();
         formulario = true;
@@ -128,6 +136,7 @@
 
     private void Editar(PotreroVista p)
     {
+        errorMotivo = null;
         editandoId = p.Id;
         input = new()
         {
@@ -176,8 +185,26 @@
         finally { ocupado = false; }
     }
 
-    private Task Guardar()
+    private bool MotivoValido => input.Motivo.Length <= 300 && input.Motivo.Trim().Length >= 5;
+
+    private void RevisarMotivo()
     {
+        if (errorMotivo is not null && MotivoValido)
+            errorMotivo = null;
+    }
+
+    private Task Guardar(EditContext contexto)
+    {
+        errorMotivo = null;
+        if (editandoId.HasValue && !MotivoValido)
+        {
+            errorMotivo = MensajeMotivo;
+            return Task.CompletedTask;
+        }
+
+        if (!contexto.Validate())
+            return Task.CompletedTask;
+
         var ruta = $"/api/establecimientos/{Inicial.Establecimiento.Id}/potreros";
         return editandoId is int id
             ? Ejecutar($"{ruta}/{id}", "PUT", input, "Potrero guardado.", id)
