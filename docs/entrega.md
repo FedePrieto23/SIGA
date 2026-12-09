@@ -1,6 +1,6 @@
 # SIGA — Control de entrega
 
-Usá datos ficticios y registrá el commit exacto del ensayo. La instalación limpia con Blazor, API separada, SQLite y Expo web se verificó en Linux. La ubicación de potreros se probó con Chromium. El equipo confirmó en Windows que **+ Nuevo potrero** aparece y funciona con la cuenta administradora. Quedan pendientes la repetición del mapa en Windows y parte del recorrido con iPhone físico.
+Usá datos ficticios y registrá el commit exacto del ensayo. La instalación limpia con Blazor, API separada, SQLite y Expo web se verificó en Linux. La ubicación de potreros se probó con Chromium. El equipo confirmó en Windows que **+ Nuevo potrero** aparece y funciona con la cuenta administradora y que el potrero permanece después de reiniciar SIGA. Quedan pendientes la repetición del mapa en Windows y parte del recorrido con iPhone físico.
 
 ## Estado frente a la consigna
 
@@ -26,6 +26,12 @@ En Chromium se verificó que la miniatura del borrador cargara tras recargar y q
 
 Se repitieron la compilación .NET, la exportación de Expo para web, Android e iOS y las comprobaciones de negocio y HTTP indicadas arriba. El arranque de los tres proyectos del README se comprobó en Linux con una base nueva.
 
+## Jornada abierta y demo compartida
+
+En Expo web, **Actualizar tareas** mostró las indicaciones nuevas sin borrar el texto de la jornada. Se guardó con la versión actual mientras la API era inaccesible. Se simuló la pérdida de la respuesta tras aceptar el envío. Al reabrir, la cola se vació y Blazor mostró una sola jornada. Se verificaron también los avisos y el guardado deshabilitado con una tarea cancelada y otra reasignada. En esta tanda pasaron 84 comprobaciones de negocio, 137 HTTP con API separada y 136 HTTP en modo local.
+
+La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos orígenes de loopback. Ambas consultaron el potrero y la foto en el mismo host. Reiniciar Web y API conservó el registro y los bytes de la foto. Se verificó el respaldo y se extrajo la base para comprobar su integridad y el potrero restaurado. La prueba desde dos redes reales queda pendiente.
+
 ## Ensayo en Windows
 
 1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Abrí `SIGA.slnx` en Visual Studio y usá el perfil **SIGA Web + API**. Si preferís las terminales, seguí el [README](../README.md#arrancar-la-demo). Esperá a que escuchen la web en el puerto 5186 y la API en el 5188.
@@ -41,6 +47,7 @@ Se repitieron la compilación .NET, la exportación de Expo para web, Android e 
 2. En Blazor, abrí una campaña y asignale una tarea al operario de prueba. En Expo Go, ingresá como ese operario, prepará la campaña y tocá **Actualizar tareas**. Con la campaña guardada, cortá Wi-Fi y datos móviles. Tomá una foto con GPS, guardá la observación y la jornada y comprobá que queden en **Pendientes de campo**.
 3. Reabrí la app y verificá que los dos borradores se conservan. Si Expo Go necesita Metro para abrir, volvé a conectar el teléfono y mantené solo la API detenida durante la reapertura. Revisá si aparece la miniatura o su aviso de vista previa.
 4. Restablecé la API en la misma URL. Probá primero el reintento automático con la app abierta y, en otro envío, tocá **Sincronizar ahora**. La cola debe quedar vacía y el cuaderno de Blazor debe mostrar una observación con foto y coordenadas y una jornada por envío. Repetí cambiando o cancelando la tarea antes de sincronizar. La tarea vigente permite revisar y confirmar el reenvío. Para una cancelada, el borrador queda **Para revisar**.
+5. Con conexión, abrí otra jornada y escribí sin guardar. En Blazor cambiá las instrucciones y tocá **Actualizar tareas** en Expo. Deben aparecer las instrucciones nuevas y mantenerse tu texto. Repetí con otra tarea que se cancele o reasigne mientras escribís. La app debe explicar la causa y deshabilitar **Guardar jornada** sin limpiar el formulario.
 
 ## Entrega
 

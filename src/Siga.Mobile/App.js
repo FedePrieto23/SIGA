@@ -177,7 +177,7 @@ function Directorio() {
     } catch (e) {
       if (peticionActualizacion.current !== peticion) return;
       if (e.cause === 401) await salir(true);
-      else setActualizacion({ zona, mensaje: e.message, fallo: true });
+      else setActualizacion({ zona, mensaje: e.message, fallo: true, codigo: e.cause });
     } finally {
       if (peticionActualizacion.current === peticion) peticionActualizacion.current = null;
     }
@@ -185,10 +185,11 @@ function Directorio() {
 
   const estadoDe = (zona) => (actualizacion?.zona === zona ? actualizacion : null);
 
-  function actualizarTareas(campana) {
+  function actualizarTareas(campana, tareaAbiertaId) {
+    const consulta = tareaAbiertaId ? `?tareaAbiertaId=${tareaAbiertaId}` : '';
     actualizar(
       `tareas-${campana.id}`,
-      `/api/movil/campanas/${campana.id}/captura`,
+      `/api/movil/campanas/${campana.id}/captura${consulta}`,
       async (datos) => {
         await guardarPreparada(sesion.id, datos);
         setPreparada((actual) => (actual?.id === campana.id ? datos : actual));

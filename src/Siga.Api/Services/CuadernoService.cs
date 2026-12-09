@@ -133,7 +133,7 @@ public partial class CatalogoService
             eventos.OrderByDescending(x => x.FechaOcurrencia).Select(x => Vista(x, fotos.Where(f => f.EventoId == x.Id).Select(f => f.Vista).ToList())).ToList(), vistas, usuarios, costos);
     }
 
-    public async Task<CapturaCampoVista> PrepararCaptura(ClaimsPrincipal actor, int campanaId)
+    public async Task<CapturaCampoVista> PrepararCaptura(ClaimsPrincipal actor, int campanaId, int? tareaAbiertaId = null)
     {
         await using var db = await factory.CreateDbContextAsync();
         var (campana, potrero, rol, _) = await AccesoCampana(db, actor, campanaId, abierta: true);
@@ -146,8 +146,25 @@ public partial class CatalogoService
             .OrderBy(t => t.FechaPrevista).ThenBy(t => t.Id)
             .Select(t => new TareaCampoVista(t.Id, t.Tipo, t.Descripcion, t.Version))
             .ToListAsync();
+        TareaNoDisponibleVista? noDisponible = null;
+        if (tareaAbiertaId is int id && !tareas.Any(t => t.Id == id))
+        {
+            var anterior = await db.Tareas.AsNoTracking()
+                .Where(t => t.Id == id && t.CampanaId == campanaId)
+                .Select(t => new { t.Estado, t.AsignadoUsuarioId })
+                .SingleOrDefaultAsync();
+            var motivo = "La tarea dejó de estar disponible para tu cuenta.";
+            if (anterior is not null)
+            {
+                if (!gestiona && anterior.AsignadoUsuarioId != usuario)
+                    motivo = "La tarea ya no está asignada a tu cuenta.";
+                else if (anterior.Estado is "Finalizada" or "Cancelada")
+                    motivo = $"La tarea está {anterior.Estado.ToLowerInvariant()}.";
+            }
+            noDisponible = new(id, motivo);
+        }
         return new(campana.Id, campana.Nombre, potrero.Nombre, establecimiento.Nombre,
-            rol != RolEmpresa.Contratista, tareas);
+            rol != RolEmpresa.Contratista, tareas, noDisponible);
     }
 
     public async Task<int> GuardarEvento(ClaimsPrincipal actor, int campanaId, int? id, EventoInput input)

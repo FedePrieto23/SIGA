@@ -50,7 +50,7 @@ export default function Observacion({
   Boton,
   estilos,
 }) {
-  const [tarea, setTarea] = useState(null);
+  const [tareaAbierta, setTareaAbierta] = useState(null);
   const [trabajo, setTrabajo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [foto, setFoto] = useState(null);
@@ -67,6 +67,13 @@ export default function Observacion({
   const enviando = useRef(false);
   const reintento = useRef(null);
   const montado = useRef(false);
+  const tarea = campana?.tareas?.find((actual) => actual.id === tareaAbierta?.id);
+  const tareaRetirada = tareaAbierta && !tarea;
+  const accesoRevocado = [400, 403, 404, 409].includes(estadoTareas?.codigo);
+  const jornadaBloqueada = tareaRetirada || accesoRevocado;
+  const motivoRetiro = campana?.tareaNoDisponible?.id === tareaAbierta?.id
+    ? campana?.tareaNoDisponible?.motivo
+    : null;
 
   function sincronizar() {
     if (!montado.current) return;
@@ -166,7 +173,7 @@ export default function Observacion({
     setDescripcion('');
     setFoto(null);
     setUbicacion(null);
-    setTarea(null);
+    setTareaAbierta(null);
     setTrabajo('');
   }, [campana?.id]);
 
@@ -257,6 +264,7 @@ export default function Observacion({
   }
 
   function guardarJornada() {
+    if (estadoTareas?.pendiente || jornadaBloqueada) return;
     actuar(async () => {
       if (!campana || !tarea || trabajo.trim().length < 5)
         throw new Error('Describí el trabajo realizado en al menos cinco caracteres.');
@@ -281,7 +289,7 @@ export default function Observacion({
       await guardarPendiente(sesion.id, jornada);
       setPendientes((p) => [...p, jornada]);
       setTrabajo('');
-      setTarea(null);
+      setTareaAbierta(null);
       setEstadoEnvio('guardado');
       sincronizar();
     });
@@ -384,7 +392,7 @@ export default function Observacion({
             texto="Actualizar tareas"
             estado={estadoTareas}
             ocupado={ocupado}
-            onPress={() => alActualizar(campana)}
+            onPress={() => alActualizar(campana, tareaAbierta?.id)}
           />
           {!campana.tareas?.length && (
             <Text style={estilos.detalle}>
@@ -399,14 +407,15 @@ export default function Observacion({
               secundario
               ocupado={ocupado || pendientes.some((p) => p.tareaId === t.id)}
               onPress={() => {
-                setTarea(t);
+                if (tareaAbierta?.id === t.id) return;
+                setTareaAbierta(t);
                 setTrabajo('');
               }}
             />
           ))}
-          {tarea && (
+          {tareaAbierta && (
             <>
-              <Text style={estilos.detalle}>{tarea.descripcion}</Text>
+              <Text style={estilos.detalle}>{(tarea ?? tareaAbierta).descripcion}</Text>
               <Text style={estilos.etiqueta}>Trabajo realizado</Text>
               <TextInput
                 accessibilityLabel="Trabajo realizado"
@@ -416,7 +425,19 @@ export default function Observacion({
                 value={trabajo}
                 onChangeText={setTrabajo}
               />
-              <Boton texto="Guardar jornada" ocupado={ocupado} onPress={guardarJornada} />
+              {jornadaBloqueada && (
+                <Text accessibilityLiveRegion="polite" style={estilos.textoError}>
+                  {accesoRevocado
+                    ? estadoTareas.mensaje
+                    : (motivoRetiro ?? 'La tarea dejó de estar disponible para tu cuenta.')}{' '}
+                  Se conserva lo que escribiste en este formulario.
+                </Text>
+              )}
+              <Boton
+                texto="Guardar jornada"
+                ocupado={ocupado || estadoTareas?.pendiente || jornadaBloqueada}
+                onPress={guardarJornada}
+              />
             </>
           )}
         </View>

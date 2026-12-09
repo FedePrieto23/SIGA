@@ -688,6 +688,16 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 "La revisión exige sesión móvil y la jornada sin confirmar mantiene el conflicto",
             )
             revision = movil.request(ruta_revision, bearer=token_campo)[1]
+            captura_actualizada = movil.request(
+                f"{captura}?tareaAbiertaId={movil_tarea['id']}", bearer=token_campo
+            )[1]
+            tarea_actualizada = next(t for t in captura_actualizada["tareas"] if t["id"] == movil_tarea["id"])
+            check(
+                captura_actualizada["tareaNoDisponible"] is None
+                and tarea_actualizada["version"] == revision["version"]
+                and tarea_actualizada["version"] != pendiente["versionTarea"],
+                "Actualizar una jornada abierta devuelve la versión vigente de la tarea",
+            )
             reenvio = {"versionConfirmada": revision["version"], "jornada": pendiente}
             check(
                 revision["estado"] == "Disponible"
@@ -746,6 +756,15 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 movil.request(ruta_bloqueada, bearer=token_campo)[1]["estado"] == "Bloqueada"
                 and movil.request(ruta_revision, bearer=token_campo)[1]["estado"] == "Recibida",
                 "El cierre bloquea jornadas nuevas y conserva la confirmación de las ya guardadas",
+            )
+            captura_cerrada = movil.request(
+                f"{captura}?tareaAbiertaId={movil_tarea['id']}", bearer=token_campo
+            )[1]
+            check(
+                captura_cerrada["tareaNoDisponible"]
+                == {"id": movil_tarea["id"], "motivo": "La tarea está finalizada."}
+                and all(t["id"] != movil_tarea["id"] for t in captura_cerrada["tareas"]),
+                "Actualizar explica el cierre y retira la tarea del listado disponible",
             )
             otra_cuenta = movil.request(
                 "/api/movil/sesion", "POST", {"email": "sur@siga.demo", "password": credenciales["password"]}

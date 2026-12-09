@@ -19,7 +19,8 @@ public class CampoMovilController(CatalogoService catalogo) : ControllerBase
         });
 
     [HttpGet("campanas/{id:int}/captura")]
-    public async Task<IActionResult> Preparar(int id) => Ok(await catalogo.PrepararCaptura(User, id));
+    public async Task<IActionResult> Preparar(int id, [FromQuery] int? tareaAbiertaId) =>
+        Ok(await catalogo.PrepararCaptura(User, id, tareaAbiertaId));
 
     // Esta ruta usa solo Bearer. El cuaderno web conserva la sesión por cookie y su token CSRF.
     [HttpPost("campanas/{id:int}/observaciones"), RequestSizeLimit(25_000_000)]
