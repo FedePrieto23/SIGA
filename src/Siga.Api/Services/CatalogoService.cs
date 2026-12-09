@@ -66,7 +66,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
 
     private static EmpresaVista Vista(Empresa e, bool editar) => new(e.Id, e.Nombre, e.Activa, e.Version, editar);
     private static EstablecimientoVista Vista(Establecimiento e, bool editar) =>
-        new(e.Id, e.EmpresaId, e.Nombre, e.Ubicacion, e.Responsable, e.SuperficieHectareas, e.Activo, e.Version, editar);
+        new(e.Id, e.EmpresaId, e.Nombre, e.Ubicacion, e.Responsable, e.SuperficieHectareas, e.Activo, e.Version, editar, e.Latitud, e.Longitud);
     private static PotreroVista Vista(Potrero p) => new(p.Id, p.EstablecimientoId, p.Nombre, p.SuperficieHectareas,
         p.ReferenciaLimites, p.Latitud, p.Longitud, p.Activo, p.Version,p.LimitesGeoJson);
 
@@ -142,7 +142,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
             consulta = consulta.Where(e => db.AsignacionesEstablecimiento.Any(a => a.UsuarioId == permiso.UsuarioId && a.EstablecimientoId == e.Id));
         return await consulta.OrderBy(e => e.Nombre).Select(e => new EstablecimientoVista(e.Id, e.EmpresaId,
             e.Nombre, e.Ubicacion, e.Responsable, e.SuperficieHectareas, e.Activo, e.Version,
-            permiso.Rol == RolEmpresa.Administrador)).ToListAsync();
+            permiso.Rol == RolEmpresa.Administrador, e.Latitud, e.Longitud)).ToListAsync();
     }
 
     public async Task<EstablecimientoVista> Establecimiento(ClaimsPrincipal actor, int id)
@@ -175,6 +175,13 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         e.Nombre = nombre; e.NombreNormalizado = normalizado;
         e.Ubicacion = input.Ubicacion.Trim(); e.Responsable = input.Responsable.Trim();
         e.SuperficieHectareas = input.SuperficieHectareas; e.Version = Guid.NewGuid();
+        // Los clientes anteriores pueden editar sin enviar coordenadas; solo un par explícito reemplaza el punto.
+        if (input.CoordenadasIncluidas)
+        {
+            e.Latitud = input.Latitud;
+            e.Longitud = input.Longitud;
+        }
+
         if (!id.HasValue) db.Establecimientos.Add(e);
         await db.SaveChangesAsync();
         await RegistrarCambio(db, actor, empresaId, "Establecimiento", e.Id,

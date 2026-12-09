@@ -1,0 +1,146 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="location-picker">
+    <div class="row-actions">
+        <button type="button" class="button secondary" aria-expanded="@abierto" @onclick="AlternarMapa">
+            @(abierto ? "Ocultar mapa" : "Elegir en el mapa")
+        </button>
+        @if (Latitud.HasValue || Longitud.HasValue)
+        {
+            <button type="button" class="text-button" @onclick="Limpiar">Quitar punto</button>
+        }
+    </div>
+    @if (abierto)
+    {
+        <p class="field-help">Acercá el mapa y tocá el lugar del establecimiento. El punto completa las coordenadas del formulario.</p>
+        <div class="location-picker-map" role="region" aria-label="Mapa para elegir la ubicación del establecimiento" @ref="contenedor"></div>
+        <p class="field-help">La cuadrícula funciona sin un mapa externo. Si cargás OpenStreetMap, ese servicio recibe solicitudes de la zona visible.</p>
+        <button type="button" class="button secondary" disabled="@(selector is null || baseActiva)" @onclick="CargarMapaBase">Cargar mapa base de OpenStreetMap</button>
+    }
+    @if (aviso is not null)
+    {
+        <p class="field-help" role="status">@aviso</p>
+    }
+</div>
+
+@code {
+    [Parameter] public double? Latitud { get; set; }
+    [Parameter] public double? Longitud { get; set; }
+    [Parameter] public EventCallback<(double? Latitud, double? Longitud)> CambiarPunto { get; set; }
+
+    private ElementReference contenedor;
+    private IJSObjectReference? modulo;
+    private IJSObjectReference? selector;
+    private DotNetObjectReference<SelectorUbicacion>? referencia;
+    private (double?, double?) puntoMostrado;
+    private bool abierto;
+    private bool baseActiva;
+    private bool iniciando;
+    private bool desmontado;
+    private string? aviso;
+
+    private async Task AlternarMapa()
+    {
+        abierto = !abierto;
+        baseActiva = false;
+        aviso = null;
+        if (!abierto)
+            await LiberarMapa();
+    }
+
+    private Task Limpiar() => CambiarPunto.InvokeAsync((null, null));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!abierto || iniciando || desmontado)
+            return;
+
+        try
+        {
+            if (selector is null)
+            {
+                iniciando = true;
+                modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./selector-ubicacion.js");
+                if (!abierto || desmontado)
+                    return;
+
+                referencia ??= DotNetObjectReference.Create(this);
+                puntoMostrado = (Latitud, Longitud);
+                selector = await modulo.InvokeAsync<IJSObjectReference>("crearSelector", contenedor, referencia, Latitud, Longitud);
+                if (!abierto || desmontado)
+                    await LiberarMapa();
+                else
+                    StateHasChanged();
+            }
+            else if (puntoMostrado != (Latitud, Longitud))
+            {
+                puntoMostrado = (Latitud, Longitud);
+                await selector.InvokeVoidAsync("mostrar", Latitud, Longitud);
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException)
+        {
+            aviso = "El mapa no está disponible. Podés ingresar las coordenadas manualmente.";
+            abierto = false;
+            await LiberarMapa();
+            if (!desmontado)
+                StateHasChanged();
+        }
+        finally { iniciando = false; }
+    }
+
+    private async Task CargarMapaBase()
+    {
+        if (selector is null)
+            return;
+
+        try
+        {
+            await selector.InvokeVoidAsync("cargarBase");
+            baseActiva = true;
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { await BaseNoDisponible(); }
+    }
+
+    [JSInvokable]
+    public Task Seleccionar(double latitud, double longitud) =>
+        CambiarPunto.InvokeAsync((latitud, longitud));
+
+    [JSInvokable]
+    public Task BaseNoDisponible() => InvokeAsync(() =>
+    {
+        aviso = "No se pudieron cargar partes del mapa base. La cuadrícula y las coordenadas manuales siguen disponibles.";
+        StateHasChanged();
+    });
+
+    private async Task LiberarMapa()
+    {
+        if (selector is null)
+            return;
+
+        try
+        {
+            await selector.InvokeVoidAsync("quitar");
+            await selector.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
+        finally { selector = null; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        desmontado = true;
+        try
+        {
+            await LiberarMapa();
+            if (modulo is not null)
+                await modulo.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        finally { referencia?.Dispose(); }
+    }
+}

@@ -17,6 +17,11 @@
     <section class="panel form-panel"><h2>@(editandoId.HasValue ? "Editar establecimiento" : "Nuevo establecimiento")</h2><EditForm Model="input" OnValidSubmit="Guardar" FormName="establecimiento"><DataAnnotationsValidator /><ValidationSummary />
         <div class="form-grid"><label>Nombre<InputText @bind-Value="input.Nombre" /></label><label>Superficie (ha)<InputNumber @bind-Value="input.SuperficieHectareas" step="0.01" /></label>
             <label>Ubicación<InputText @bind-Value="input.Ubicacion" /></label><label>Responsable de contacto<InputText @bind-Value="input.Responsable" /></label></div>
+        <div class="form-grid">
+            <label>Latitud (opcional)<InputNumber @bind-Value="input.Latitud" step="any" /></label>
+            <label>Longitud (opcional)<InputNumber @bind-Value="input.Longitud" step="any" /></label>
+        </div>
+        <SelectorUbicacion @key="input" Latitud="input.Latitud" Longitud="input.Longitud" CambiarPunto="CambiarPunto" />
         @if (editandoId.HasValue) { <label>Motivo de la corrección<InputText @bind-Value="input.Motivo" /></label> }
         <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar establecimiento</button><button type="button" class="button secondary" @onclick="() => formulario = false">Cancelar</button></div>
     </EditForm></section>
@@ -24,7 +29,7 @@
 <section class="panel"><div class="panel-heading"><h2>Establecimientos</h2><span class="muted">@Establecimientos.Count(e => verInactivos || e.Activo) visibles</span></div>
     @if (!Establecimientos.Any(e => verInactivos || e.Activo)) { <div class="empty-state"><h3>No hay establecimientos para mostrar</h3><p>@(Empresa.PuedeEditar ? "Agregá el primer establecimiento de esta empresa." : "No tenés establecimientos asignados en esta vista.")</p></div> }
     else { <div class="table-wrap"><table><thead><tr><th>Establecimiento</th><th>Responsable</th><th>Superficie</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-        @foreach (var e in Establecimientos.Where(e => verInactivos || e.Activo)) { <tr><td><a class="record-link" href="@($"/establecimientos/{e.Id}")">@e.Nombre →</a><small>@e.Ubicacion</small></td><td>@e.Responsable</td><td class="number">@e.SuperficieHectareas.ToString("N2") ha</td><td><span class="badge @(e.Activo ? "" : "inactive")">@(e.Activo ? "Activo" : "Inactivo")</span></td><td>
+        @foreach (var e in Establecimientos.Where(e => verInactivos || e.Activo)) { <tr><td><a class="record-link" href="@($"/establecimientos/{e.Id}")">@e.Nombre →</a><small>@e.Ubicacion</small><small><a href="@($"/establecimientos/{e.Id}#potreros")">Ver potreros →</a></small></td><td>@e.Responsable</td><td class="number">@e.SuperficieHectareas.ToString("N2") ha</td><td><span class="badge @(e.Activo ? "" : "inactive")">@(e.Activo ? "Activo" : "Inactivo")</span></td><td>
             @if (Empresa.PuedeEditar) { <div class="row-actions">@if (e.Activo && Empresa.Activa) { <button class="text-button" @onclick="() => Editar(e)">Editar</button> }<CambioEstado @key="e.Version" Activo="e.Activo" Version="e.Version" OnConfirmar="s => EstadoEstablecimiento(e.Id, s)" /></div> }
             else { <span class="muted">Consulta</span> }
         </td></tr> }
@@ -52,7 +57,30 @@
     }
 
     private void NuevoEstablecimiento() { input = new(); editandoId = null; formulario = true; editarEmpresa = false; error = null; mensaje = null; }
-    private void Editar(EstablecimientoVista e) { input = new() { Nombre = e.Nombre, Ubicacion = e.Ubicacion, Responsable = e.Responsable, SuperficieHectareas = e.SuperficieHectareas, Version = e.Version }; editandoId = e.Id; formulario = true; editarEmpresa = false; error = null; }
+    private void Editar(EstablecimientoVista e)
+    {
+        input = new()
+        {
+            Nombre = e.Nombre,
+            Ubicacion = e.Ubicacion,
+            Responsable = e.Responsable,
+            SuperficieHectareas = e.SuperficieHectareas,
+            Version = e.Version,
+            Latitud = e.Latitud,
+            Longitud = e.Longitud
+        };
+
+        editandoId = e.Id;
+        formulario = true;
+        editarEmpresa = false;
+        error = null;
+    }
+
+    private void CambiarPunto((double? Latitud, double? Longitud) punto)
+    {
+        input.Latitud = punto.Latitud;
+        input.Longitud = punto.Longitud;
+    }
     private void EditarEmpresa() { empresaInput = new() { Nombre = Empresa.Nombre, Version = Empresa.Version }; editarEmpresa = true; formulario = false; }
 
     private async Task GuardarCambio(string ruta, string metodo, object datos, string aviso)

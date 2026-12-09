@@ -385,6 +385,12 @@ namespace Siga.Web.Migrations
                     b.Property<int>("EmpresaId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<double?>("Latitud")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("Longitud")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(100)

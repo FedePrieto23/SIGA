@@ -1,4 +1,5 @@
 """Comprobaciones HTTP sobre una base temporal; no cambia la demostración del usuario."""
+from getpass import getpass
 from pathlib import Path
 from html.parser import HTMLParser
 import http.cookiejar, json, os, subprocess, tempfile, time, urllib.request, urllib.error, urllib.parse
@@ -6,6 +7,7 @@ import sys
 from datetime import date, timedelta
 from uuid import uuid4
 sys.stdout.reconfigure(encoding="utf-8")
+clave_demo = os.environ.get("SIGA_TEST_DEMO_PASSWORD") or getpass("Contraseña de demostración de SIGA: ")
 root = Path(__file__).resolve().parents[1]
 project = root / "src" / "Siga.Web"
 base = "http://127.0.0.1:5187"
@@ -55,7 +57,7 @@ class Client:
     def login(self, email):
         status, html, _ = self.request("/Account/Login")
         parser = HiddenInputs(); parser.feed(html)
-        parser.values.update({"Input.Email":email, "Input.Password":"Siga.Demo2026!"})
+        parser.values.update({"Input.Email":email, "Input.Password":clave_demo})
         status, body, url = self.request("/Account/Login", "POST", parser.values, form=True)
         check(status == 200 and "/Account/Login" not in url and email in body, "Ingreso real con formulario: " + email)
         status, data, _ = self.request("/api/csrf")
@@ -128,6 +130,32 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             status, nuevo, _ = admin.request(f"/api/empresas/{empresa}/establecimientos", "POST", data, csrf)
             check(status == 201 and nuevo["id"] > 0, "Se crea un establecimiento por HTTP")
             est = nuevo["id"]
+            ruta_campos = f"/api/empresas/{empresa}/establecimientos"
+            ruta_punto = "/api/mapa/establecimientos"
+            estado_campo = lambda: next(e for e in admin.request(ruta_campos)[1] if e["id"] == est)
+            puntos_con_id = lambda cliente: [e for e in cliente.request(ruta_punto)[1] if e["id"] == est]
+            check(estado_campo()["latitud"] is None and not puntos_con_id(admin),
+                  "Un establecimiento sin coordenadas no agrega un punto")
+            check(anonymous.request(ruta_punto)[0] == 401, "Los puntos de establecimientos requieren autenticación")
+            for coords, detalle in [
+                ({"latitud": -34.4}, "Rechaza una ubicación de establecimiento incompleta"),
+                ({"latitud": 91, "longitud": -56}, "Rechaza latitudes fuera de rango"),
+                ({"latitud": -34.4, "longitud": 181}, "Rechaza longitudes fuera de rango"),
+            ]:
+                check(admin.request(ruta_campos, "POST", {**data, "nombre": "Coordenadas inválidas", **coords}, csrf)[0] == 400, detalle)
+            editar = lambda: {**data, "version": estado_campo()["version"], "motivo": "Prueba de ubicación del mapa"}
+            posicion = {"latitud": -34.44421, "longitud": -56.281}
+            check(admin.request(f"{ruta_campos}/{est}", "PUT", {**editar(), **posicion}, csrf)[0] == 204
+                  and all(estado_campo()[k] == v for k, v in posicion.items()), "Persiste el punto del establecimiento")
+            check(len(puntos_con_id(admin)) == 1 and not admin.request(f"/api/establecimientos/{est}/potreros")[1],
+                  "El mapa ubica un establecimiento aunque no tenga potreros")
+            check(admin.request(f"{ruta_campos}/{est}", "PUT", editar(), csrf)[0] == 204
+                  and all(estado_campo()[k] == v for k, v in posicion.items()),
+                  "Una edición anterior que no envía coordenadas no borra el punto")
+            check(admin.request(f"{ruta_campos}/{est}", "PUT", {**editar(), "latitud": None, "longitud": None}, csrf)[0] == 204
+                  and not puntos_con_id(admin), "Quitar el punto lo retira del mapa")
+            check(admin.request(f"{ruta_campos}/{est}", "PUT", {**editar(), **posicion}, csrf)[0] == 204,
+                  "Se puede reponer el punto después de quitarlo")
             potrero = {"nombre":"Potrero HTTP","superficieHectareas":12.5,"referenciaLimites":"Camino y alambrado"}
             status, creado, _ = admin.request(f"/api/establecimientos/{est}/potreros", "POST", potrero, csrf)
             check(status == 201, "Se crea un potrero por HTTP")
@@ -154,6 +182,8 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 "No se modifica un potrero ajeno por su identificador")
 
             tecnico = Client(); tecnicocsrf = tecnico.login("tecnico@siga.demo")
+            check(not puntos_con_id(tecnico) and not puntos_con_id(otro),
+                  "El mapa no muestra puntos a un técnico sin asignación ni a otra empresa")
             ficha_tecnico = tecnico.request(f"/empresas/{empresa}")[1]
             check("La Esperanza" in ficha_tecnico and "El Omb" not in ficha_tecnico
                   and "+ Nuevo establecimiento" not in ficha_tecnico, "La ficha filtra los campos y acciones del técnico")
@@ -171,7 +201,7 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             credenciales = {"email": "tecnico@siga.demo", "password": "incorrecta"}
             check(movil.request("/api/movil/sesion", "POST", credenciales)[0] == 401,
                   "El ingreso móvil rechaza una contraseña incorrecta")
-            credenciales["password"] = "Siga.Demo2026!"
+            credenciales["password"] = clave_demo
             status, sesion, _ = movil.request("/api/movil/sesion", "POST", credenciales)
             check(status == 200 and sesion["tokenType"] == "Bearer" and sesion["accessToken"],
                   "Identity entrega un token al iniciar sesión desde el móvil")
@@ -218,7 +248,7 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             historia = admin.request(f"/api/empresas/{empresa}/historia")[1]
             check(any(c['entidad']=="Campaña" and c['accion']=="Cierre" and c['antesJson'] for c in historia), "El cierre conserva su estado anterior en auditoría")
             # Recorrido operacional completo y administración de accesos, con datos descartables.
-            cuenta={"email":"operario.http@prueba.local","claveInicial":"Siga.Demo2026!","rol":2,"activa":True,"establecimientos":[campo['id']],"motivo":"Asignar operario a la prueba de campo"}
+            cuenta={"email":"operario.http@prueba.local","claveInicial":clave_demo,"rol":2,"activa":True,"establecimientos":[campo['id']],"motivo":"Asignar operario a la prueba de campo"}
             miembros=f"/api/empresas/{empresa}/usuarios"
             check(admin.request(miembros,"POST",cuenta,csrf)[0]==204,"Administración crea una cuenta y asigna sus establecimientos")
             operador=Client();operatorcsrf=operador.login(cuenta['email'])

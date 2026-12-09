@@ -25,7 +25,7 @@ Para probar el aislamiento de los datos de ejemplo, ingresá con `admin@siga.dem
 
 En esta etapa local los dos procesos usan la misma base SQLite de la web y sus claves de sesión. La web prepara las cuentas de demostración en desarrollo. Para una instalación publicada habrá que configurar la base y la autenticación del entorno.
 
-Para repetir las pruebas desde la carpeta de la solución, con Python y .NET 10:
+Para repetir las pruebas desde la carpeta de la solución, con Python y .NET 10. El script solicita la contraseña de demostración sin mostrarla. En una ejecución automatizada, pasala mediante la variable de entorno `SIGA_TEST_DEMO_PASSWORD`.
 
 ```powershell
 dotnet build SIGA.slnx -m:1 -p:UseSharedCompilation=false
@@ -33,6 +33,15 @@ dotnet run --no-build --project tests/Siga.Checks
 python tests/verify_http.py --api-separada
 python tests/verify_http.py
 ```
+
+## Ubicar un establecimiento y agregar sus potreros
+
+1. Entrá con el administrador de demo. En **Agro Norte → Explorar**, abrí **Nuevo establecimiento** (o editá uno existente).
+2. Completá la ubicación descriptiva. Para guardar un punto, ingresá la latitud y la longitud juntas o usá **Elegir en el mapa** y marcá el lugar. Podés cargar el mapa base si tenés Internet; si no, quedan la cuadrícula y los campos manuales. El punto es opcional.
+3. Guardá y abrí **Mapa** en la navegación principal. El punto del establecimiento es independiente de los potreros y de sus límites.
+4. Para dar de alta un potrero, abrí **La Esperanza** (o el establecimiento donde querés crearlo) y elegí **+ Nuevo potrero**. La acción solo está disponible con permiso de edición y mientras la empresa y el establecimiento estén activos.
+
+Para el cierre y la defensa, consultá la [matriz de entrega](docs/entrega.md).
 
 ## Seguir una operación de Potreros en Visual Studio
 
@@ -71,7 +80,7 @@ $baseDemo = "$PWD/.local/siga-demo-movil/siga.db"
 dotnet run --project src/Siga.Web --launch-profile "SIGA con API" -- --Siga:DatabasePath "$baseDemo" --Siga:DemoData true
 ```
 
-Cuando Blazor termine de arrancar y preparar las cuentas de demo, entrá en `http://127.0.0.1:5186` como `admin@siga.demo` con contraseña `Siga.Demo2026!`. Abrí **Agro Norte → La Esperanza → Nuevo potrero** y guardá un nombre que puedas reconocer.
+Cuando Blazor termine de arrancar y preparar las cuentas de demo, entrá en `http://127.0.0.1:5186` como `admin@siga.demo` con la contraseña de demostración que muestra la pantalla de ingreso. Abrí **Agro Norte → La Esperanza → Nuevo potrero** y guardá un nombre que puedas reconocer.
 
 **Terminal 3 · Expo**
 

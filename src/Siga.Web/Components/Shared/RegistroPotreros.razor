@@ -12,6 +12,7 @@
         <div class="establishment-stamp"><span class="stamp-label">SUPERFICIE DECLARADA</span><strong>@establecimiento.SuperficieHectareas.ToString("N2")<small>ha</small></strong><span class="badge @(establecimiento.Activo ? "" : "inactive")">@(establecimiento.Activo ? "Establecimiento activo" : "Establecimiento inactivo")</span></div>
     </section>
     <div class="field-register-line"><span><b>@potreros.Count(p => p.Activo).ToString("00")</b> potreros activos</span><span>RESPONSABLE <b>@establecimiento.Responsable</b></span><span>LOS LUGARES PERMANECEN. LAS CAMPAÑAS CAMBIAN.</span></div>
+    <h2 id="potreros">Potreros del establecimiento</h2>
     <div class="toolbar">
         <label class="plot-search">Buscar potrero<input type="search" @bind="busqueda" @bind:event="oninput" placeholder="Nombre o referencia de límites" /></label>
         <div class="view-controls"><div class="view-switch" role="group" aria-label="Presentación de los potreros">

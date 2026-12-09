@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const message=text=>{$('message').textContent=text;};
-let registros=[],dibujando=false,puntos=[],trazo=null,ocupado=false;
+let registros=[],establecimientos=[],dibujando=false,puntos=[],trazo=null,ocupado=false;
 const mapa=L.map('map').setView([-33,-56],7);
 L.control.scale({imperial:false}).addTo(mapa);
 const capas=L.featureGroup().addTo(mapa);
@@ -12,12 +12,32 @@ function nodo(tag,text){const el=document.createElement(tag);el.textContent=text
 function popup(titulo,detalle,url){const box=document.createElement('div');box.append(nodo('b',titulo),nodo('p',detalle));if(url){const a=nodo('a','Abrir registro ↗');a.href=url;box.append(a);}return box;}
 async function api(url,options={}){const r=await fetch(url,{credentials:'same-origin',...options});if(r.status===401)throw Error('Ingresá a SIGA para ver tus registros.');if(!r.ok){let data;try{data=await r.json();}catch{}throw Error(data?.mensaje||'No se pudo completar la operación.');}return r.status===204?null:r.json();}
 function elegido(){return registros.find(r=>String(r.potrero.id)===$('plot').value);}
-function mostrar(){capas.clearLayers();$('list').replaceChildren();const seleccion=$('plot').value;for(const r of registros.filter(r=>!seleccion||String(r.potrero.id)===seleccion)){const p=r.potrero;const item=document.createElement('article');item.append(nodo('h3',p.nombre),nodo('p',r.empresa+' · '+r.establecimiento));if(p.limitesGeoJson){try{L.geoJSON(JSON.parse(p.limitesGeoJson),{style:{color:'#48553b',fillOpacity:.18}}).bindPopup(popup(p.nombre,'Límite registrado · '+p.superficieHectareas+' ha declaradas','/establecimientos/'+p.establecimientoId)).addTo(capas);}catch{item.append(nodo('p','No se pudo leer el límite guardado.'));}}
+function mostrarEstablecimientos(seleccion) {
+    const elegido = seleccion ? registros.find(r => String(r.potrero.id) === seleccion) : null;
+    for (const e of establecimientos) {
+        if (elegido && elegido.potrero.establecimientoId !== e.id)
+            continue;
+
+        const punto = [e.latitud, e.longitud];
+        L.circleMarker(punto, {
+            radius: 10, color: '#245a70', fillColor: '#5b9db2', fillOpacity: 1, weight: 3
+        }).bindPopup(popup(e.nombre, 'Establecimiento · ' + e.empresa, '/establecimientos/' + e.id)).addTo(capas);
+
+        const item = document.createElement('article');
+        item.append(nodo('h3', e.nombre), nodo('p', 'Establecimiento · ' + e.empresa));
+        const boton = nodo('button', 'Ubicar establecimiento ↗');
+        boton.type = 'button';
+        boton.onclick = () => mapa.setView(punto, 15);
+        item.append(boton);
+        $('list').append(item);
+    }
+}
+function mostrar(){capas.clearLayers();$('list').replaceChildren();const seleccion=$('plot').value;mostrarEstablecimientos(seleccion);for(const r of registros.filter(r=>!seleccion||String(r.potrero.id)===seleccion)){const p=r.potrero;const item=document.createElement('article');item.append(nodo('h3',p.nombre),nodo('p',r.empresa+' · '+r.establecimiento));if(p.limitesGeoJson){try{L.geoJSON(JSON.parse(p.limitesGeoJson),{style:{color:'#48553b',fillOpacity:.18}}).bindPopup(popup(p.nombre,'Límite registrado · '+p.superficieHectareas+' ha declaradas','/establecimientos/'+p.establecimientoId)).addTo(capas);}catch{item.append(nodo('p','No se pudo leer el límite guardado.'));}}
 if(p.latitud!==null&&p.longitud!==null){L.circleMarker([p.latitud,p.longitud],{radius:8,color:'#48553b',fillOpacity:1}).bindPopup(popup(p.nombre,'Punto de referencia del potrero','/establecimientos/'+p.establecimientoId)).addTo(capas);const btn=nodo('button','Ubicar referencia ↗');btn.onclick=()=>mapa.setView([p.latitud,p.longitud],15);item.append(btn);}else item.append(nodo('p','Sin punto de referencia.'));
 for(const e of r.eventos){L.circleMarker([e.latitud,e.longitud],{radius:7,color:'#ad4229',fillOpacity:1}).bindPopup(popup(e.tipo,e.descripcion,'/campanas/'+e.campanaId+'/cuaderno')).addTo(capas);const btn=nodo('button','Evento #'+e.id+' · '+e.tipo);btn.onclick=()=>mapa.setView([e.latitud,e.longitud],16);item.append(nodo('p','Campaña: '+e.campana),btn);}$('list').append(item);}
-const r=elegido();$('editor').hidden=!r?.puedeEditar;$('geometry').value=r?.potrero.limitesGeoJson||'';$('reason').value='';if(!$('list').children.length)$('list').append(nodo('p','No hay potreros autorizados para mostrar.'));}
+const r=elegido();$('editor').hidden=!r?.puedeEditar;$('geometry').value=r?.potrero.limitesGeoJson||'';$('reason').value='';if(!$('list').children.length)$('list').append(nodo('p','No hay establecimientos con coordenadas ni potreros autorizados para mostrar.'));}
 function encuadrar(){const b=capas.getBounds();if(b.isValid())mapa.fitBounds(b.pad(.12),{maxZoom:16});else message('No hay ubicaciones en esta selección. La lista conserva todos los potreros.');}
-async function cargar(){const seleccion=$('plot').value;registros=await api('/api/mapa');$('plot').replaceChildren(new Option('Todo mi territorio',''));for(const r of registros)$('plot').add(new Option(r.empresa+' / '+r.establecimiento+' / '+r.potrero.nombre,r.potrero.id));$('plot').value=seleccion;mostrar();message('Solo se muestran tus empresas y establecimientos autorizados.');}
+async function cargar(){const seleccion=$('plot').value;[registros, establecimientos] = await Promise.all([api('/api/mapa'), api('/api/mapa/establecimientos')]);$('plot').replaceChildren(new Option('Todo mi territorio',''));for(const r of registros)$('plot').add(new Option(r.empresa+' / '+r.establecimiento+' / '+r.potrero.nombre,r.potrero.id));$('plot').value=seleccion;mostrar();message('Solo se muestran tus empresas y establecimientos autorizados.');}
 function cancelarDibujo(){dibujando=false;puntos=[];if(trazo)mapa.removeLayer(trazo);trazo=null;$('finish').disabled=true;}
 $('plot').onchange=()=>{cancelarDibujo();mostrar();encuadrar();};$('fit').onclick=encuadrar;
 $('base').onclick=()=>{L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).on('tileerror',()=>message('No se pudo cargar parte del mapa base. Tus marcadores y la lista siguen disponibles.')).addTo(mapa);$('base').disabled=true;};

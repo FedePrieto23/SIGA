@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Siga.Web.Models;
 
 namespace Siga.Web.Services;
+public record PuntoEstablecimientoMapa(int Id, string Nombre, string Empresa, double Latitud, double Longitud);
 public record LimitesInput(Guid Version,string GeoJson,string Motivo);
 public partial class CatalogoService
 {
@@ -34,6 +35,22 @@ public partial class CatalogoService
         var antes=JsonSerializer.Serialize(Vista(p));p.LimitesGeoJson=input.GeoJson;p.Version=Guid.NewGuid();
         await RegistrarCambio(db,actor,empresa,"Potrero",potreroId,"Límites actualizados",antes,Vista(p),motivo);await tx.CommitAsync();
     }
+    public async Task<List<PuntoEstablecimientoMapa>> PuntosEstablecimientos(ClaimsPrincipal actor)
+    {
+        var puntos = new List<PuntoEstablecimientoMapa>();
+
+        foreach (var empresa in (await Empresas(actor)).Where(e => e.Activa))
+        {
+            foreach (var establecimiento in await Establecimientos(actor, empresa.Id))
+            {
+                if (establecimiento.Activo && establecimiento.Latitud is double latitud && establecimiento.Longitud is double longitud)
+                    puntos.Add(new(establecimiento.Id, establecimiento.Nombre, empresa.Nombre, latitud, longitud));
+            }
+        }
+
+        return puntos;
+    }
+
     public async Task<List<object>> Mapa(ClaimsPrincipal actor)
     {
         List<object> lista=[];
