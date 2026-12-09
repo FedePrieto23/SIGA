@@ -3,10 +3,10 @@
     "Siga.Api": {
       "commandName": "Project",
       "launchBrowser": false,
-      "applicationUrl": "http://127.0.0.1:5188",
+      "applicationUrl": "http://127.0.0.1:5188;http://192.168.1.10:5188",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "Siga__DatabasePath": "../Siga.Web/Data/siga.db"
+        "Siga__DatabasePath": "../../.local/siga-demo-movil/siga.db"
       }
     }
   }
