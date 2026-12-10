@@ -1,8 +1,15 @@
-async function leer(ruta) {
-  const respuesta = await fetch(ruta, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+import { buscarPendientes, fechaUruguay } from "./chat-busqueda.js";
+const prefijo = 'siga.chat.historial.';
+
+async function leer(ruta, opciones = {}) {
+  const respuesta = await fetch(ruta, {
+    ...opciones,
+    headers: { Accept: 'application/json', ...opciones.headers },
+    cache: 'no-store',
+  });
   if (!respuesta.ok) {
     const cuerpo = await respuesta.json().catch(() => null);
-    throw new Error(cuerpo?.mensaje ?? 'No se pudo consultar SIGA.');
+    throw Object.assign(new Error(cuerpo?.mensaje ?? 'No se pudo consultar SIGA.'), { status: respuesta.status });
   }
   return respuesta.json();
 }
@@ -11,9 +18,67 @@ export function potrerosChat() {
   return leer('/api/chat/potreros');
 }
 
-export function consultarChat(pregunta, potrero, campana) {
-  const consulta = new URLSearchParams({ pregunta });
-  if (potrero) consulta.set('potreroId', potrero);
-  else if (campana) consulta.set('campanaId', campana);
-  return leer('/api/chat/consulta?' + consulta.toString());
+export async function consultarChat(pregunta, potrero, campana, limitarPotrero, cuenta) {
+  let pendientes = [];
+  try {
+    const { listar, leer: leerCampo } = await import('../campo/campo-store.js');
+    const catalogo = await leerCampo('meta', 'catalogo:' + cuenta);
+    const lista = (await listar()).filter((o) => o.usuarioId === cuenta && o.tipo === 'evento' && o.estado !== 'enviado');
+    pendientes = buscarPendientes(lista.map((o) => ({
+      id: o.id, descripcion: o.body.descripcion, campana: o.campana,
+      campanaId: o.campanaId, potrero: o.potrero,
+      potreroId: catalogo?.data?.campos?.find((c) => c.cuaderno.campana.id === o.campanaId)?.cuaderno.potrero.id,
+      registrada: fechaUruguay(o.body.fechaOcurrencia),
+    })), pregunta, potrero, campana, limitarPotrero);
+  } catch {
+    // Un navegador sin IndexedDB sigue pudiendo consultar los registros del servidor.
+  }
+  try {
+    const { token } = await leer('/api/csrf');
+    const respuesta = await leer('/api/chat/consulta', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+      body: JSON.stringify({
+        pregunta, potreroId: potrero, campanaId: campana, limitarPotrero, pendientes: pendientes.map((p) => p.id),
+      }),
+    });
+    return { respuesta, pendientes };
+  } catch (e) {
+    if (pendientes.length && (!e.status || e.status >= 500))
+      return { respuesta: { texto: 'No pude consultar SIGA. No puedo confirmar el envío.', fuentes: [] }, pendientes };
+    throw e;
+  }
 }
+
+export function cargarHistorial(cuenta) {
+  if (!cuenta) return null;
+  return JSON.parse(sessionStorage.getItem(prefijo + cuenta) ?? 'null');
+}
+
+export function guardarHistorial(cuenta, estado) {
+  if (cuenta) sessionStorage.setItem(prefijo + cuenta, JSON.stringify(estado));
+}
+
+function limpiarHistorial() {
+  for (const clave of Object.keys(sessionStorage)) {
+    if (clave.startsWith(prefijo)) sessionStorage.removeItem(clave);
+  }
+}
+
+// Se conserva el almacenamiento de campo; solo se descarta el historial del chat.
+document.addEventListener('submit', (evento) => {
+  if (evento.target instanceof HTMLFormElement &&
+      new URL(evento.target.action).pathname.toLowerCase() === '/account/logout') limpiarHistorial();
+}, true);
+
+function alNavegar() {
+  if (location.pathname.toLowerCase() === '/account/login') limpiarHistorial();
+  if (/^#observacion-\d+$/.test(location.hash)) {
+    requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' }));
+  }
+}
+
+window.addEventListener('pageshow', alNavegar);
+window.addEventListener('hashchange', alNavegar);
+if (window.Blazor?.addEventListener) window.Blazor.addEventListener('enhancedload', alNavegar);
+alNavegar();

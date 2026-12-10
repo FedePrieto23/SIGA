@@ -26,5 +26,5 @@
         </g>
     </svg><small>Demostración local<br />Los datos de ejemplo están identificados.</small></footer>
 </div>
-<AuthorizeView><Authorized><ChatSiga /></Authorized></AuthorizeView>
+<AuthorizeView><Authorized><ChatSiga CuentaId="@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? string.Empty)" /></Authorized></AuthorizeView>
 <div id="blazor-error-ui" role="alert">Se interrumpió la conexión. <a href="">Volver a cargar</a></div>

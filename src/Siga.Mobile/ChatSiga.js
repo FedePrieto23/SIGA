@@ -4,6 +4,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { pedir } from './api';
+import { leerPendientes } from './campoLocal';
+import { buscarPendientes, fechaUruguay } from './chatBusqueda';
 
 export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos }) {
   const [abierto, setAbierto] = useState(false);
@@ -32,16 +34,30 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
     enviando.current = true;
     setOcupado(true);
     setError('');
+    let pendientes = [];
     try {
-      let ruta = '/api/chat/consulta?pregunta=' + encodeURIComponent(texto.trim());
       const id = seleccion?.id ?? potreroId;
-      if (id) ruta += '&potreroId=' + id;
-      else if (campanaId) ruta += '&campanaId=' + campanaId;
-      const respuesta = await pedir(ruta, { token: sesion.token });
-      setMensajes((anteriores) => [...anteriores, { pregunta: texto, respuesta }]);
+      const lista = await leerPendientes(sesion.id);
+      pendientes = buscarPendientes(lista.filter((p) => !p.tareaId).map((p) => ({
+        id: p.datos.operacionId, descripcion: p.datos.descripcion, campana: p.campana,
+        campanaId: p.campanaId, potrero: p.potrero, potreroId: p.potreroId,
+        registrada: fechaUruguay(p.datos.fechaOcurrencia),
+      })), texto, id, campanaId, !!seleccion);
+      const respuesta = await pedir('/api/chat/consulta', {
+        token: sesion.token,
+        datos: {
+          pregunta: texto.trim(), potreroId: id ?? null, campanaId: id ? null : campanaId ?? null,
+          limitarPotrero: !!seleccion, pendientes: pendientes.map((p) => p.id),
+        },
+      });
+      setMensajes((anteriores) => [...anteriores, { pregunta: texto, respuesta, pendientes }].slice(-30));
       setPregunta('');
     } catch (e) {
-      setError(e.message);
+      if (pendientes.length && (e.cause === 0 || e.cause >= 500)) {
+        const respuesta = { texto: 'No pude consultar SIGA. No puedo confirmar el envío.', fuentes: [] };
+        setMensajes((anteriores) => [...anteriores, { pregunta: texto, respuesta, pendientes }].slice(-30));
+        setPregunta('');
+      } else setError(e.message);
     } finally {
       enviando.current = false;
       setOcupado(false);
@@ -76,7 +92,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
             </View>
             <ScrollView ref={scroll} style={chat.mensajes} contentContainerStyle={chat.contenido}
               keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
-              <Text style={chat.respuesta}>Consultá tus tareas pendientes o las observaciones de un potrero.</Text>
+              <Text style={chat.respuesta}>Buscá una observación por descripción o las recibidas en los últimos 15 minutos.</Text>
               {mensajes.map((mensaje, i) => (
                 <View key={i} style={chat.grupo}>
                   <Text style={chat.pregunta}>{mensaje.pregunta}</Text>
@@ -86,9 +102,32 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                       <View style={chat.fuente} key={j}>
                         <Text style={estilos.nombre}>{fuente.titulo}</Text>
                         <Text style={estilos.detalle}>{fuente.detalle}</Text>
+                        {!!fuente.registrada && (
+                          <>
+                            <Text style={estilos.detalle}>Registrada: {fuente.registrada} (Uruguay)</Text>
+                            <Text style={estilos.detalle}>Recibida por SIGA: {fuente.recibida} (Uruguay)</Text>
+                          </>
+                        )}
                         <Text style={estilos.detalle}>Fuente: cuaderno de campaña</Text>
                       </View>
                     ))}
+                    {!!mensaje.pendientes?.length && (
+                      <View style={chat.fuente}>
+                        <Text style={estilos.nombre}>Cola de este dispositivo al consultar</Text>
+                        {mensaje.pendientes.map((p) => (
+                          <View key={p.id} style={chat.fuente}>
+                            <Text style={estilos.nombre}>Pendiente · {p.descripcion}</Text>
+                            <Text style={estilos.detalle}>{p.potrero ? p.potrero + ' · ' : ''}{p.campana}</Text>
+                            <Text style={estilos.detalle}>Registrada: {p.registrada} (Uruguay)</Text>
+                            <Text style={estilos.detalle}>
+                              {mensaje.respuesta.recibidas?.includes(p.id)
+                                ? 'SIGA recibió este identificador. La cola local aún espera confirmación.'
+                                : 'Recepción por SIGA sin confirmar.'}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
                   </View>
                 </View>
               ))}

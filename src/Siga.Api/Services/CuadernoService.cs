@@ -171,7 +171,7 @@ public partial class CatalogoService
             noDisponible = new(id, motivo);
         }
         return new(campana.Id, campana.Nombre, potrero.Nombre, establecimiento.Nombre,
-            rol != RolEmpresa.Contratista, tareas, noDisponible);
+            rol != RolEmpresa.Contratista, tareas, noDisponible, potrero.Id);
     }
 
     public async Task<int> GuardarEvento(ClaimsPrincipal actor, int campanaId, int? id, EventoInput input)

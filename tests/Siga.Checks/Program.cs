@@ -288,6 +288,24 @@ try
     var archivoFalso = new EventoInput { Tipo = "Foto", Descripcion = "Archivo que debe rechazarse", FechaOcurrencia = DateTimeOffset.Now, Fotos = [new() { Base64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("<svg>contenido no aceptado</svg>")) }] };
     await Rechaza(async () => { await servicio.GuardarEvento(admin, cicloTrabajo, null, archivoFalso); }, 400, "No se almacenan SVG como fotos de campo");
     Bien((await servicio.Cuaderno(admin, cicloTrabajo)).Eventos.Count == 1, "Una foto inválida no deja una observación a medio guardar");
+    var recienteChat = await servicio.ConsultarChat(operario, new("¿Qué observaciones te llegaron en estos minutos?"));
+    Bien(recienteChat.Fuentes.Any(f => f.Ruta.EndsWith($"#observacion-{eventoId}")),
+        "El chat reciente incluye una observación ocurrida días antes pero recibida ahora");
+    await using (var db = factory.CreateDbContext())
+    {
+        var almacenado = await db.Eventos.FindAsync(eventoId);
+        almacenado!.FechaRecepcionUtc = DateTime.UtcNow.AddMinutes(-20);
+        await db.SaveChangesAsync();
+    }
+    var anteriorChat = await servicio.ConsultarChat(operario, new("¿Qué observaciones te llegaron recién?"));
+    Bien(anteriorChat.Fuentes.All(f => !f.Ruta.EndsWith($"#observacion-{eventoId}")),
+        "Una recepción de hace veinte minutos queda fuera de la ventana de quince minutos");
+    await using (var db = factory.CreateDbContext())
+    {
+        var almacenado = await db.Eventos.FindAsync(eventoId);
+        almacenado!.FechaRecepcionUtc = eventoGuardado.FechaRecepcionUtc;
+        await db.SaveChangesAsync();
+    }
     var plan = new TareaInput { Tipo = "Tratamiento", Descripcion = "Aplicar tratamiento indicado en hojas", Responsable = "Operario de prueba", AsignadoUsuarioId = "operario", EventoId = eventoId, FechaPrevista = hoy.AddDays(-3) };
     var tareaId = await servicio.GuardarTarea(tecnico, cicloTrabajo, null, plan);
     Bien(await servicio.GuardarTarea(tecnico, cicloTrabajo, null, plan) == tareaId, "Reenviar una tarea planificada no la duplica");

@@ -211,3 +211,6 @@ time {
     margin-top: 20px;
   }
 }
+
+.operation-entry[id^="observacion-"] { scroll-margin-top: 1.25rem; }
+.operation-entry[id^="observacion-"]:target { outline: 2px solid #a33b24; outline-offset: 5px; }

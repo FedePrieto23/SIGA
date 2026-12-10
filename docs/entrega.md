@@ -44,11 +44,19 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
 
 ## Chat y despliegue gratuito
 
-- En Chromium, el panel lateral de Razor consultó tareas y observaciones reales desde el cuaderno sin navegar a otra página. En Expo web, el operario vio solo su tarea asignada, eligió un potrero y consultó los registros autorizados. La API rechazó campañas ajenas, usuarios anónimos y modificaciones por POST. La visión de fotos permanece no disponible.
+- En Chromium, el panel lateral de Razor consultó tareas y observaciones reales desde el cuaderno sin navegar a otra página. En Expo web, el operario vio solo su tarea asignada, eligió un potrero y consultó los registros autorizados. La API rechazó campañas ajenas y usuarios anónimos. El chat realiza consultas de solo lectura. La visión de fotos permanece no disponible.
 - Se aplicó la migración inicial PostgreSQL en un motor 17.12 local y se ejecutó la suite HTTP con API separada (146 comprobaciones). Las cinco migraciones SQLite se conservan y se repitió la suite local (145 HTTP, 146 HTTP con API separada y 87 de negocio). Compilación sin errores ni advertencias y exportación de Expo para web, Android e iOS.
 - Se ensayó la entrada `scripts/start-render.sh` sobre publicaciones Release con PostgreSQL, dos cuentas y dos orígenes de loopback, simulando la terminación HTTPS de un proxy. Dos envíos simultáneos con el mismo identificador produjeron una sola observación con foto y GPS. Se detuvieron ambos procesos y se levantaron desde otra carpeta sin archivos de datos. Persistieron el potrero, los bytes de la foto, la cookie, el bearer y la deduplicación. Se restauró un `pg_dump` en otra base local y coincidieron la huella de la foto, la migración y las claves de sesión.
 - Se repitió la regresión de Expo web con fecha nocturna, foto y GPS simulado, offline y pérdida de respuesta. Razor mostró un solo registro. La lógica del lanzador también pasó la simulación de IPv4, puertos y aislamiento de variables PostgreSQL.
 - El [plan Render Free y Supabase Free](render-supabase.md) queda preparado. Pendientes de aprobación y prueba real: cuentas y recursos Free, construcción de la imagen Docker en Render, TLS con Supabase, despertar tras suspensión, dos redes físicas y Expo Go en iPhone/Android.
+
+## Búsqueda de observaciones y confirmación de envíos
+
+- Se verificaron consultas de una descripción con tildes y errores simples, coincidencias múltiples con fechas y horas de Uruguay, búsqueda global de los últimos 15 minutos por recepción y ausencia de evidencia de un envío. Las pruebas comprobaron que un UUID de otra cuenta no confirma un envío y que no se consultan campañas ajenas.
+- En Chromium se comprobó la lectura del borrador propio de IndexedDB, sin mostrar el de otra cuenta. Se abrió la observación exacta de otro cuaderno en la misma pestaña y se conservó el chat abierto con el historial. Al salir se limpió el historial y se conservaron otras claves de almacenamiento. Las preguntas viajan por POST con cuerpo JSON; se verificó que ni preguntas ni respuestas de prueba aparecen en los logs de Web y API. El ensayo del proveedor externo queda pendiente.
+- Se diferenció un pendiente local de un registro recibido por el servidor. En Expo web se simuló una respuesta HTTP 200 sin identificador: el borrador siguió en la cola. Una consulta con el UUID propio comprobó la recepción exacta y el reintento confirmado dejó una sola observación con una foto y GPS en Razor. Se verificó el aviso de tarea solo para el operario asignado.
+- Compilación sin errores ni advertencias. Pasaron 89 comprobaciones de negocio, 153 HTTP con SQLite y API separada, 152 en modo local y 153 HTTP con PostgreSQL. Se exportó Expo para web, Android e iOS. Quedan pendientes el ensayo físico de iPhone/Android y los avisos con la app cerrada.
+- La configuración de Render Free y Supabase Free se conserva sin cambios de plan ni publicación. Falta la aprobación para crear los recursos gratuitos, el arranque real tras suspensión y el ensayo desde dos redes.
 
 ## Ensayo en Windows
 
@@ -69,7 +77,7 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
 6. Con la cola anterior en **Para revisar** por el error de fecha, usá **Reintentar observación** al recuperar acceso a la misma URL y cuenta. Debe conservar la foto y el identificador del pendiente.
 7. Con conexión, abrí otra jornada y escribí sin guardar. En Blazor cambiá las instrucciones y tocá **Actualizar tareas** en Expo. Deben aparecer las instrucciones nuevas y mantenerse tu texto. Repetí con otra tarea que se cancele o reasigne mientras escribís. La app debe explicar la causa y deshabilitar **Guardar jornada** sin limpiar el formulario.
 
-8. Tocá **Chat SIGA** abajo a la derecha. Preguntá qué tareas te quedan y qué observaciones hay en el potrero de la campaña. Debe mostrar datos actuales y su fuente, con visión de fotos no disponible.
+8. Tocá **Chat SIGA** abajo a la derecha. Preguntá por una descripción concreta (por ejemplo, «te llegó la observación prueba ofline»). Verificá que muestre solo las coincidencias, con ambas fechas y el potrero. Si está en la cola, debe aparecer aparte como pendiente. En Blazor, preguntá por observaciones recibidas «en estos minutos», abrí una fuente y comprobá que el chat siga abierto en la misma pestaña.
 
 ## Entrega
 

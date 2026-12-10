@@ -8,6 +8,9 @@ public static class ApiProgram
     public static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+        builder.Logging.AddFilter("Yarp.ReverseProxy", LogLevel.Warning);
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Mvc.ModelBinding", LogLevel.Warning);
         var configuredPath = builder.Configuration["Siga:DatabasePath"] ?? "Data/siga.db";
         var databasePath = Path.GetFullPath(configuredPath, builder.Environment.ContentRootPath);
         var render = builder.Configuration.GetValue<bool>("Siga:Render");

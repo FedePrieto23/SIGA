@@ -12,7 +12,7 @@ const etiquetasEnvio = {
   enviando: 'Enviando',
   guardado: 'Guardado en este dispositivo',
   sinConexion: 'No se puede conectar a SIGA · guardado sin conexión',
-  sincronizado: 'Pendiente sincronizado · confirmado por SIGA',
+  sincronizado: 'Enviado · pendiente sincronizado y confirmado por SIGA',
   enviado: 'Enviado · confirmado por SIGA',
   revision: 'Para revisar',
   vacio: 'Sin pendientes',
@@ -112,7 +112,9 @@ export default function Observacion({
         const version = pendiente.versionConfirmada;
         const datos = version ? { jornada: pendiente.datos, versionConfirmada: version } : pendiente.datos;
         try {
-          await pedir(version ? ruta + '/reenvio' : ruta, { token: sesion.token, datos });
+          const respuesta = await pedir(version ? ruta + '/reenvio' : ruta, { token: sesion.token, datos });
+          if (!Number.isInteger(respuesta?.id) || respuesta.id <= 0)
+            throw new Error('SIGA todavía no confirmó el registro.', { cause: 0 });
         } catch (e) {
           nuevos.current.delete(pendiente.datos.operacionId);
           if (![400, 403, 404, 409].includes(e.cause)) throw e;
@@ -240,6 +242,8 @@ export default function Observacion({
       const nuevo = {
         campanaId: campana.id,
         campana: campana.campana,
+        potreroId: campana.potreroId,
+        potrero: campana.potrero,
         datos: {
           operacionId: Crypto.randomUUID(),
           tipo: 'Observación',
@@ -482,7 +486,7 @@ export default function Observacion({
         <View style={estilos.tarjeta} key={p.datos.operacionId}>
           <Text style={estilos.nombre}>{p.datos.descripcion ?? p.datos.trabajoRealizado}</Text>
           <Text style={estilos.detalle}>
-            {p.campana} · {p.revision ? 'Para revisar' : 'Guardado en este dispositivo'}
+            {p.campana} · {p.revision ? 'Para revisar' : 'Pendiente · guardado en este dispositivo'}
           </Text>
           {p.revision && <Text style={estilos.error}>{p.revision}</Text>}
           {p.tareaId && p.revision && (

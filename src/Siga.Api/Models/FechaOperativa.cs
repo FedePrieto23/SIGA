@@ -4,8 +4,12 @@ public static class FechaOperativa
 {
     private static readonly TimeZoneInfo Zona = TimeZoneInfo.FindSystemTimeZoneById("America/Montevideo");
 
-    public static DateOnly Dia(DateTimeOffset instante) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instante, Zona).DateTime);
+    public static DateTimeOffset EnUruguay(DateTimeOffset instante) => TimeZoneInfo.ConvertTime(instante, Zona);
+
+    public static DateTimeOffset RecepcionEnUruguay(DateTime utc) =>
+        EnUruguay(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)));
+
+    public static DateOnly Dia(DateTimeOffset instante) => DateOnly.FromDateTime(EnUruguay(instante).DateTime);
 
     public static DateOnly Hoy => Dia(DateTimeOffset.UtcNow);
 

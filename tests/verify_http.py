@@ -707,7 +707,8 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 and anonymous.request("/api/movil/tareas/asignadas")[0] == 401,
                 "Los avisos de tareas salen una vez y solo para el operario asignado",
             )
-            consulta_tareas = "/api/chat/consulta?" + urllib.parse.urlencode({"pregunta": "¿Qué tareas me quedan?"})
+            ruta_chat = "/api/chat/consulta"
+            consulta_tareas = {"pregunta": "¿Qué tareas me quedan?"}
             sin_asignar = tecnico.request(
                 tareaRuta, "POST",
                 dict(tarea, operacionId=str(uuid4()), asignadoUsuarioId=None,
@@ -715,34 +716,70 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 tecnicocsrf,
             )
             check(sin_asignar[0] == 200, "Se prepara otra tarea para comprobar el alcance del chat")
-            chat_admin = admin.request(consulta_tareas)
-            chat_operario = movil.request(consulta_tareas, bearer=token_campo)
+            chat_admin = admin.request(ruta_chat, "POST", consulta_tareas, csrf)
+            chat_operario = movil.request(ruta_chat, "POST", consulta_tareas, bearer=token_campo)
             check(
-                anonymous.request(consulta_tareas)[0] == 401
+                anonymous.request(ruta_chat, "POST", consulta_tareas)[0] == 401
+                and admin.request(ruta_chat, "POST", consulta_tareas)[0] == 400
                 and chat_admin[0] == chat_operario[0] == 200
                 and any("Tarea exclusiva" in f["titulo"] for f in chat_admin[1]["fuentes"])
                 and all("Tarea exclusiva" not in f["titulo"] for f in chat_operario[1]["fuentes"])
                 and any("Trabajo asignado para móvil" in f["detalle"] for f in chat_operario[1]["fuentes"]),
-                "El chat de tareas consulta datos reales por rol y cuenta",
+                "El chat de tareas requiere CSRF web o Bearer y consulta datos reales por rol",
             )
-            consulta_obs = "/api/chat/consulta?" + urllib.parse.urlencode({
-                "pregunta": "¿Qué observaciones hay en este potrero?", "campanaId": operativo["id"]
-            })
-            chat_obs = movil.request(consulta_obs, bearer=token_campo)
+            consulta_obs = {"pregunta": "¿Qué observaciones hay en este potrero?", "campanaId": operativo["id"]}
+            chat_obs = movil.request(ruta_chat, "POST", consulta_obs, bearer=token_campo)
             check(
-                chat_obs[0] == 200 and any("Observación móvil" in f["detalle"] for f in chat_obs[1]["fuentes"])
-                and all(f["ruta"].endswith("/cuaderno") for f in chat_obs[1]["fuentes"])
-                and otro.request(consulta_obs)[0] == 404,
-                "El chat de observaciones cita el cuaderno y rechaza una campaña ajena",
+                chat_obs[0] == 200 and any("Observación móvil" in f["titulo"] for f in chat_obs[1]["fuentes"])
+                and all("#observacion-" in f["ruta"] for f in chat_obs[1]["fuentes"])
+                and otro.request(ruta_chat, "POST", consulta_obs, otrocsrf)[0] == 404,
+                "El chat cita la observación exacta y rechaza una campaña ajena",
             )
             check(
                 movil.request("/api/chat/potreros", bearer=token_campo)[0] == 200
-                and movil.request(consulta_tareas, "POST", {}, bearer=token_campo)[0] == 405
+                and movil.request(ruta_chat, bearer=token_campo)[0] == 405
                 and "Análisis de fotos no disponible" in movil.request(
-                    "/api/chat/consulta?pregunta=analizar%20foto", bearer=token_campo
+                    ruta_chat, "POST", {"pregunta": "analizar foto"}, bearer=token_campo
                 )[1]["texto"],
-                "El chat solo consulta y declara que no analiza fotos",
+                "Se deshabilita GET de preguntas y el chat declara que no analiza fotos",
             )
+            prueba1 = dict(noche, operacionId=str(uuid4()), descripcion="Prueba Offline 1")
+            prueba2 = dict(noche, operacionId=str(uuid4()), descripcion="Prueba Ófline 2")
+            primera = movil.request(entrada_movil, "POST", prueba1, bearer=token_campo)
+            segunda = movil.request(entrada_movil, "POST", prueba2, bearer=token_campo)
+            check(primera[0] == segunda[0] == 200, "Se preparan dos observaciones similares")
+            query = {"pregunta": "te llegó la observación PRUEBA OFLINE"}
+            ambigua = movil.request(ruta_chat, "POST", query, bearer=token_campo)[1]
+            check(
+                len(ambigua["fuentes"]) == 2 and "¿Cuál" in ambigua["texto"]
+                and all(f["registrada"].endswith("21:43:00") and f["recibida"] for f in ambigua["fuentes"])
+                and {f["ruta"].split("#")[-1] for f in ambigua["fuentes"]}
+                    == {f"observacion-{primera[1]['id']}", f"observacion-{segunda[1]['id']}"},
+                "El chat distingue coincidencias por descripción, fecha, hora y enlace exacto",
+            )
+            unica = movil.request(ruta_chat, "POST", {
+                "pregunta": "te llegó la observación prueba ofline 1", "pendientes": [prueba1["operacionId"], str(uuid4())]
+            }, bearer=token_campo)[1]
+            check(
+                len(unica["fuentes"]) == 1 and unica["recibidas"] == [prueba1["operacionId"]]
+                and "no identifica por sí sola" in unica["texto"],
+                "Solo el identificador propio confirma el envío y la descripción filtra un registro",
+            )
+            tecnica = tecnico.request(ruta_chat, "POST", dict(query, pendientes=[prueba1["operacionId"]]), tecnicocsrf)[1]
+            check(len(tecnica["fuentes"]) == 2 and not tecnica["recibidas"],
+                  "El técnico ve observaciones autorizadas pero no confirma un UUID ajeno")
+            reciente = admin.request(ruta_chat, "POST", {"pregunta": "¿qué observaciones te llegaron en estos minutos?"}, csrf)[1]
+            check(
+                "15 minutos" in reciente["texto"] and any("Prueba Offline 1" in f["titulo"] for f in reciente["fuentes"]),
+                "La consulta reciente usa recepción del servidor y no exige elegir potrero",
+            )
+            secreto = "te llegó la observación PRIVADOCONSULTA" + str(uuid4()).replace("-", "")
+            inexistente = movil.request(ruta_chat, "POST", {"pregunta": secreto}, bearer=token_campo)[1]
+            check(not inexistente["fuentes"] and "No puedo confirmar" in inexistente["texto"],
+                  "Si no hay evidencia no confirma el envío")
+            log_actual = logpath.read_text(encoding="utf-8")
+            check("PRIVADOCONSULTA" not in log_actual and inexistente["texto"] not in log_actual
+                  and "Prueba Offline 1" not in log_actual, "Las preguntas y respuestas no aparecen en logs del servidor o proxy")
             sin_asignar_id = sin_asignar[1]["id"]
             sin_asignar_v = next(x for x in admin.request(cuadernoRuta)[1]["tareas"] if x["id"] == sin_asignar_id)
             check(tecnico.request(

@@ -27,7 +27,7 @@
             <small>Análisis de fotos no disponible.</small>
         </div>
         <div class="siga-chat-mensajes" role="log" aria-live="polite">
-            <p class="siga-chat-respuesta">Podés consultar tus tareas pendientes o las observaciones de un potrero.</p>
+            <p class="siga-chat-respuesta">Buscá una observación por descripción o consultá las recibidas en los últimos 15 minutos.</p>
             @foreach (var mensaje in mensajes)
             {
                 <div class="siga-chat-pregunta">@mensaje.Pregunta</div>
@@ -38,7 +38,29 @@
                         <div class="siga-chat-fuente">
                             <strong>@fuente.Titulo</strong>
                             <span>@fuente.Detalle</span>
-                            <a href="@fuente.Ruta" target="_blank" rel="noopener">Ver cuaderno ↗</a>
+                            @if (fuente.Registrada is not null)
+                            {
+                                <span>Registrada: @fuente.Registrada (Uruguay)</span>
+                                <span>Recibida por SIGA: @fuente.Recibida (Uruguay)</span>
+                            }
+                            <a href="@fuente.Ruta">@(fuente.Registrada is null ? "Ver cuaderno" : "Ver observación") ↗</a>
+                        </div>
+                    }
+                    @if (mensaje.Pendientes is { Count: > 0 })
+                    {
+                        <div class="siga-chat-fuente">
+                            <strong>Cola de este navegador al consultar</strong>
+                            @foreach (var p in mensaje.Pendientes)
+                            {
+                                <div class="siga-chat-fuente">
+                                    <strong>Pendiente · @p.Descripcion</strong>
+                                    <span>@p.Potrero · @p.Campana</span>
+                                    <span>Registrada: @p.Registrada (Uruguay)</span>
+                                    <span>@(mensaje.Respuesta.Recibidas?.Contains(p.Id) == true
+                                        ? "SIGA recibió este identificador. La cola local aún espera confirmación."
+                                        : "Recepción por SIGA sin confirmar.")</span>
+                                </div>
+                            }
                         </div>
                     }
                 </div>
@@ -64,21 +86,62 @@
 }
 
 @code {
+    [Parameter] public string CuentaId { get; set; } = "";
     private bool abierto, ocupado;
     private string pregunta = "", seleccion = "";
     private string? error;
     private List<PotreroChat> potreros = [];
     private List<Mensaje> mensajes = [];
-    private sealed record Mensaje(string Pregunta, RespuestaChat Respuesta);
+    private sealed record PendienteChat(Guid Id, string Descripcion, string Campana, string? Potrero, string Registrada);
+    private sealed record ConsultaLocal(RespuestaChat Respuesta, List<PendienteChat> Pendientes);
+    private sealed record Mensaje(string Pregunta, RespuestaChat Respuesta, List<PendienteChat>? Pendientes = null);
+    private sealed record EstadoChat(bool Abierto, string Seleccion, List<Mensaje> Mensajes);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || string.IsNullOrEmpty(CuentaId)) return;
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            var estado = await modulo.InvokeAsync<EstadoChat?>("cargarHistorial", CuentaId);
+            if (estado is null) return;
+            abierto = estado.Abierto;
+            seleccion = estado.Seleccion;
+            mensajes = estado.Mensajes;
+            StateHasChanged();
+            if (abierto)
+            {
+                potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
+                StateHasChanged();
+            }
+        }
+        catch (JSException)
+        {
+            // El chat puede seguir funcionando en memoria si el navegador bloquea el almacenamiento.
+        }
+    }
+
+    private async Task GuardarHistorial(IJSObjectReference modulo)
+    {
+        try
+        {
+            await modulo.InvokeVoidAsync("guardarHistorial", CuentaId,
+                new EstadoChat(abierto, seleccion, mensajes.TakeLast(30).ToList()));
+        }
+        catch (JSException)
+        {
+            // No se registra el contenido de las consultas ni los errores del almacenamiento.
+        }
+    }
 
     private async Task Alternar()
     {
         abierto = !abierto;
-        if (!abierto) return;
         try
         {
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
-            potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
+            await GuardarHistorial(modulo);
+            if (abierto) potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
             error = null;
         }
         catch (JSException)
@@ -106,8 +169,10 @@
             }
 
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
-            var respuesta = await modulo.InvokeAsync<RespuestaChat>("consultarChat", texto, potrero, campana);
-            mensajes.Add(new(texto, respuesta));
+            var consulta = await modulo.InvokeAsync<ConsultaLocal>("consultarChat", texto, potrero, campana, !string.IsNullOrEmpty(seleccion), CuentaId);
+            mensajes.Add(new(texto, consulta.Respuesta, consulta.Pendientes));
+            if (mensajes.Count > 30) mensajes.RemoveAt(0);
+            await GuardarHistorial(modulo);
             pregunta = "";
         }
         catch (JSException)
