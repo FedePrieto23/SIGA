@@ -35,3 +35,12 @@ export function guardarPendiente(cuenta, pendiente) {
 export function confirmarPendiente(cuenta, operacionId) {
   return AsyncStorage.removeItem(prefijo(cuenta) + 'pendiente.' + operacionId);
 }
+
+export async function leerAvisosLeidos(cuenta) {
+  const raw = await AsyncStorage.getItem(prefijo(cuenta) + 'avisos-leidos');
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function guardarAvisosLeidos(cuenta, ids) {
+  return AsyncStorage.setItem(prefijo(cuenta) + 'avisos-leidos', JSON.stringify(ids));
+}

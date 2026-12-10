@@ -8,6 +8,25 @@ namespace Siga.Web.Services;
 
 public partial class CatalogoService
 {
+    public async Task<List<AvisoTareaVista>> AvisosTareas(ClaimsPrincipal actor)
+    {
+        var usuario = UsuarioId(actor);
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Tareas.AsNoTracking()
+            .Where(t => t.AsignadoUsuarioId == usuario &&
+                (t.Estado == "Pendiente" || t.Estado == "En curso") &&
+                t.Campana.FechaCierre == null && t.Campana.Potrero.Activo &&
+                t.Campana.Potrero.Establecimiento.Activo && t.Campana.Potrero.Establecimiento.Empresa.Activa &&
+                db.PertenenciasEmpresa.Any(m => m.UsuarioId == usuario && m.Activa &&
+                    m.Rol == RolEmpresa.Operario && m.EmpresaId == t.Campana.Potrero.Establecimiento.EmpresaId) &&
+                db.AsignacionesEstablecimiento.Any(a => a.UsuarioId == usuario &&
+                    a.EstablecimientoId == t.Campana.Potrero.EstablecimientoId))
+            .OrderBy(t => t.FechaPrevista).ThenBy(t => t.Id)
+            .Select(t => new AvisoTareaVista(t.Id, t.Tipo, t.Campana.Nombre,
+                t.Campana.Potrero.Nombre, t.Campana.Potrero.Establecimiento.Nombre))
+            .ToListAsync();
+    }
+
     private static object Datos(TareaAgricola t) => new
     {
         t.Id,
@@ -199,7 +218,7 @@ public partial class CatalogoService
         if (t.EventoId.HasValue)
         {
             var e = await db.Eventos.SingleAsync(e => e.Id == t.EventoId);
-            if (input.Fecha < DateOnly.FromDateTime(e.FechaOcurrencia.Date))
+            if (input.Fecha < FechaOperativa.Dia(e.FechaOcurrencia))
                 throw new ReglaException("La intervención no puede preceder al evento que la originó.");
         }
         var j = id.HasValue ? await db.Jornadas.Include(j => j.Recursos).SingleOrDefaultAsync(j => j.Id == id && j.TareaAgricolaId == tareaId)
@@ -279,7 +298,7 @@ public partial class CatalogoService
             throw new ReglaException("La evaluación posterior requiere una tarea finalizada.");
         var fechas = await db.Jornadas.Where(j => j.TareaAgricolaId == tareaId && j.Activa).Select(j => j.Fecha).ToListAsync();
 
-        if (fechas.Count == 0 || input.Fecha < fechas.Max() || input.Fecha > DateOnly.FromDateTime(DateTime.Today))
+        if (fechas.Count == 0 || input.Fecha < fechas.Max() || input.Fecha > FechaOperativa.Hoy)
             throw new ReglaException("La evaluación debe ser posterior o igual a la última jornada, hasta hoy.");
         var v = id.HasValue ? await db.Evaluaciones.SingleOrDefaultAsync(v => v.Id == id && v.TareaAgricolaId == tareaId)
             ?? throw new ReglaException("No se encontró la evaluación.", 404) : new Evaluacion { TareaAgricolaId = tareaId, Evaluador = actor.Identity!.Name! };

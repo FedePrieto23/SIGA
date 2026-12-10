@@ -87,7 +87,7 @@ public class TareaAgricola
     }
     public string Tipo { get; set; } = "";
     public string Descripcion { get; set; } = "";
-    public DateOnly FechaPrevista { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly FechaPrevista { get; set; } = FechaOperativa.Hoy;
     public string? AsignadoUsuarioId
     {
         get; set;
@@ -252,7 +252,7 @@ public class TareaInput
     }
     [Required(ErrorMessage = "Completá este dato."), StringLength(80, MinimumLength = 2, ErrorMessage = "Revisá la longitud del texto.")] public string Tipo { get; set; } = "";
     [Required(ErrorMessage = "Completá este dato."), StringLength(2000, MinimumLength = 5, ErrorMessage = "Revisá la longitud del texto.")] public string Descripcion { get; set; } = "";
-    public DateOnly FechaPrevista { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly FechaPrevista { get; set; } = FechaOperativa.Hoy;
     public string? AsignadoUsuarioId
     {
         get; set;
@@ -287,7 +287,7 @@ public class JornadaInput
     {
         get; set;
     }
-    public DateOnly Fecha { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly Fecha { get; set; } = FechaOperativa.Hoy;
     [Required(ErrorMessage = "Completá este dato."), StringLength(150, ErrorMessage = "Revisá la longitud del texto.")] public string Ejecutor { get; set; } = "";
     [Required(ErrorMessage = "Completá este dato."), StringLength(2000, MinimumLength = 5, ErrorMessage = "Revisá la longitud del texto.")] public string TrabajoRealizado { get; set; } = "";
     [Range(typeof(decimal), "0", "1000000000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Ingresá una cantidad válida dentro del rango permitido.")]
@@ -305,7 +305,7 @@ public class EvaluacionInput
     {
         get; set;
     }
-    public DateOnly Fecha { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly Fecha { get; set; } = FechaOperativa.Hoy;
     [Required(ErrorMessage = "Completá este dato.")] public string Resultado { get; set; } = "Favorable";
     [Required(ErrorMessage = "Completá este dato."), StringLength(2000, MinimumLength = 5, ErrorMessage = "Revisá la longitud del texto.")] public string Observaciones { get; set; } = "";
     [StringLength(300, ErrorMessage = "Revisá la longitud del texto.")] public string Motivo { get; set; } = "";
@@ -316,6 +316,7 @@ public record CapturaCampoVista(int Id, string Campana, string Potrero, string E
 public record TareaNoDisponibleVista(int Id, string Motivo);
 public record RevisionJornadaVista(string Estado, string Mensaje, Guid? Version = null,
     string? Tipo = null, string? Descripcion = null, string? EstadoTarea = null);
+public record AvisoTareaVista(int Id, string Tipo, string Campana, string Potrero, string Establecimiento);
 public record TareaCampoVista(int Id, string Tipo, string Descripcion, Guid Version);
 public record FotoVista(int Id, string AutorCaptura, DateTimeOffset? FechaCaptura, double? Latitud,
     double? Longitud, string OrigenDatos, string CargadaPor, DateTime FechaRecepcionUtc, string HuellaSha256);

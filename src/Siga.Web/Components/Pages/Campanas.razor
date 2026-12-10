@@ -96,7 +96,7 @@
     private bool formulario, ocupado, gestionaCampanas;
     private string busqueda = "", filtro = "Todas";
     private string? error, mensaje;
-    private string Hoy => DateTime.Today.ToString("yyyy-MM-dd");
+    private string Hoy => FechaOperativa.Hoy.ToString("yyyy-MM-dd");
     private bool PuedeModificar => gestionaCampanas && establecimiento?.Activo == true && potrero?.Activo == true && empresa?.Activa == true;
     // Filtra la lista ya autorizada por el servidor. No reemplaza los permisos del servicio.
     private List<CampanaVista> Visibles => campanas.Where(c =>

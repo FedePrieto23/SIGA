@@ -82,9 +82,9 @@ public partial class CatalogoService
             throw new ReglaException($"Completá {nombre}.");
     }
 
-    private static void FechaEnCampana(DateOnly fecha, Campana c)
+    private static void FechaEnCampana(DateOnly fecha, Campana c, DateTimeOffset? ahora = null)
     {
-        if (fecha == default || fecha < c.FechaInicio || fecha > DateOnly.FromDateTime(DateTime.Today))
+        if (!FechaOperativa.EnCampana(fecha, c.FechaInicio, ahora ?? DateTimeOffset.UtcNow))
             throw new ReglaException("La fecha debe estar entre la apertura de campaña y hoy.");
     }
 
@@ -187,9 +187,10 @@ public partial class CatalogoService
         if (!id.HasValue && await Reintento(db, actor, input.OperacionId, "Evento", operacion) is int anterior)
             return anterior;
         await AccesoCampana(db, actor, campanaId, abierta: true);
-        if (input.FechaOcurrencia == default || input.FechaOcurrencia > DateTimeOffset.UtcNow.AddMinutes(5))
+        var ahora = DateTimeOffset.UtcNow;
+        if (!FechaOperativa.OcurrenciaValida(input.FechaOcurrencia, ahora))
             throw new ReglaException("La fecha de ocurrencia debe ser válida y no futura.");
-        FechaEnCampana(DateOnly.FromDateTime(input.FechaOcurrencia.Date), c);
+        FechaEnCampana(FechaOperativa.Dia(input.FechaOcurrencia), c, ahora);
         var e = id.HasValue ? await db.Eventos.SingleOrDefaultAsync(e => e.Id == id && e.CampanaId == campanaId)
             ?? throw new ReglaException("No se encontró el evento.", 404) : new Evento { CampanaId = campanaId, AutorId = UsuarioId(actor), Autor = actor.Identity!.Name! };
 

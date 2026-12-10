@@ -4,7 +4,7 @@ La prueba de Windows confirmó que el archivo SQLite conserva el potrero al rein
 
 ## Preparar una copia de prueba
 
-Ejecutá desde la raíz de un checkout de la rama de avance en un host Linux con .NET 10 y OpenSSL. Reservá una carpeta privada en un disco persistente. El ejemplo usa `.local/demo-compartida`. Conservá esa carpeta entre arranques y dejá sus permisos restringidos a la cuenta que ejecuta los procesos. En un host con contenedores, usá un volumen local persistente para esos mismos archivos.
+Ejecutá desde la raíz de un checkout de la rama de avance en un host Linux con .NET 10 actualizado (ensayo con runtime 10.0.16) y OpenSSL. Reservá una carpeta privada en un disco persistente. El ejemplo usa `.local/demo-compartida`. Conservá esa carpeta entre arranques y dejá sus permisos restringidos a la cuenta que ejecuta los procesos. En un host con contenedores, usá un volumen local persistente para esos mismos archivos.
 
 ```bash
 export SIGA_DEMO="$PWD/.local/demo-compartida"
@@ -22,14 +22,21 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 14 \
   -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost'
 ```
 
-En una terminal, creá los usuarios y datos ficticios por primera vez. Esperá a que arranque y detené con Ctrl+C. La carga inicial queda accesible solo en el propio host.
+En una terminal, prepará una **base ficticia nueva y privada**. Para conservar las bases de otras demos, usá una carpeta de datos nueva en el volumen. La inicialización privada rechaza una base que ya tiene usuarios o empresas. Lee las claves por variables de entorno y nunca las muestra en la web.
 
 ```bash
 cd "$SIGA_DEMO/web"
-ASPNETCORE_ENVIRONMENT=Development Siga__DemoData=true \
+read -rsp 'Clave privada del administrador: ' Siga__DemoAdminPassword; echo
+read -rsp 'Clave privada del técnico: ' Siga__DemoTecnicoPassword; echo
+read -rsp 'Clave privada de la otra empresa: ' Siga__DemoSurPassword; echo
+export Siga__DemoAdminPassword Siga__DemoTecnicoPassword Siga__DemoSurPassword
+ASPNETCORE_ENVIRONMENT=Development Siga__DemoData=true Siga__DemoPrivada=true \
   Siga__DatabasePath="$SIGA_DEMO/datos/siga.db" \
   dotnet Siga.Web.dll --urls http://127.0.0.1:5240
+unset Siga__DemoAdminPassword Siga__DemoTecnicoPassword Siga__DemoSurPassword
 ```
+
+Usá tres claves distintas de al menos 16 caracteres, con mayúsculas, minúsculas, números y símbolos. Esperá el arranque y detené esa terminal con Ctrl+C. La inicialización aplica las migraciones de EF y crea los datos ficticios. Hacela solo una vez, en loopback. Antes de arrancar una versión nueva con una base existente, verificá un respaldo y conservá el mismo volumen.
 
 ## Arrancar Web y API
 
@@ -71,4 +78,10 @@ Abrí `https://localhost:5242` con un navegador que confíe en el certificado de
    dotnet Siga.Web.dll --verificarRespaldo "$respaldo"
    ```
 
-Antes de habilitar acceso público, definan el host, el nombre y certificado confiable para los clientes, el acceso de red, las cuentas iniciales y la retención de respaldos. Ensayen restauración en una instancia aislada y comprueben que los archivos y claves queden en el volumen persistente. [Plan de hosting](hosting.md)
+Antes de habilitar acceso externo, hace falta aprobar un host Linux con acceso administrativo, disco local persistente, dominio HTTPS confiable y un presupuesto mensual si es pago. Confirmar la ruta privada o la entrada HTTPS y crear cuentas separadas con claves privadas. Mantener el endpoint interno de la API en loopback. La base de prueba local con contraseñas conocidas queda fuera del despliegue. Ensayen restauración en una instancia aislada y comprueben que los archivos y claves queden en el volumen persistente. [Plan de hosting](hosting.md)
+
+### Aprobación de host para la demo
+
+Una opción concreta a cotizar es Amazon Lightsail en São Paulo (`sa-east-1`), Linux con 2 GB de RAM, 60 GB de SSD e IPv4. El catálogo muestra USD 12/mes como precio base del paquete. Verificá el importe final en la región, impuestos, dominio y copias antes de contratar. [Precios](https://aws.amazon.com/es/lightsail/pricing/) · [Regiones](https://docs.aws.amazon.com/lightsail/latest/userguide/understanding-regions-and-availability-zones-in-amazon-lightsail.html)
+
+Para autorizar el siguiente paso, elegí un host existente o aprobá ese presupuesto y la región. Hace falta acceso SSH con una cuenta administrativa y un nombre DNS para la URL HTTPS. No envíes claves privadas por un canal público. Una vez disponible, instalar el runtime .NET 10 actualizado, copiar las dos publicaciones Release, reservar un directorio privado persistente para datos y claves, crear la demo privada una sola vez y programar Web/API como servicios de arranque automático. Habilitar únicamente la entrada HTTPS del proxy o Web, aplicar las migraciones en el volumen con la API antes de Web y hacer la prueba de reinicio y restauración. Federico y Matías completan la aceptación desde sus redes reales. El prototipo de IA no requiere una cuenta de proveedor ni consumo de tokens.

@@ -1,0 +1,51 @@
+@page "/asistente"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+
+<PageTitle>Asistente de observaciones · SIGA</PageTitle>
+<section class="panel form-panel">
+    <h1>Asistente de observaciones</h1>
+    <p>Demostración con una imagen ilustrada ficticia y una respuesta predefinida. No hay conexión con inteligencia artificial.</p>
+    <button class="button" disabled="@ocupado" @onclick="Consultar">Consultar ejemplo de hoja</button>
+    @if (error is not null)
+    {
+        <p class="message error" role="alert">@error</p>
+    }
+    @if (resultado is not null)
+    {
+        <h2>@resultado.Ejemplo</h2>
+        <img src="@resultado.Imagen" alt="Ilustración ficticia de una hoja" width="320" />
+        <p><strong>Qué se ve:</strong> @resultado.Descripcion</p>
+        <p><strong>Qué no se puede concluir:</strong> @resultado.Limites</p>
+        <p><strong>Qué revisar en campo:</strong> @resultado.Revision</p>
+    }
+</section>
+
+@code {
+    private bool ocupado;
+    private string? error;
+    private EjemploVista? resultado;
+
+    private async Task Consultar()
+    {
+        ocupado = true;
+        error = null;
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/asistente-demo.js");
+            resultado = await modulo.InvokeAsync<EjemploVista>("consultarEjemplo");
+        }
+        catch (JSException)
+        {
+            error = "No se pudo consultar el ejemplo en SIGA.";
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+
+    private sealed record EjemploVista(string Imagen, string Ejemplo, string Descripcion, string Limites, string Revision);
+}

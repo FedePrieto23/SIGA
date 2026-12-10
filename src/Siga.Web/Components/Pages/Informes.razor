@@ -43,7 +43,7 @@
 
     private bool EnPeriodo(DateOnly f) => (!desde.HasValue || f >= desde) && (!hasta.HasValue || f <= hasta);
 
-    private List<EventoVista> Eventos => Seleccion.SelectMany(c => c.Eventos).Where(e => e.Activo && EnPeriodo(DateOnly.FromDateTime(e.FechaOcurrencia.Date)) && e.Tipo.Contains(tipo.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+    private List<EventoVista> Eventos => Seleccion.SelectMany(c => c.Eventos).Where(e => e.Activo && EnPeriodo(FechaOperativa.Dia(e.FechaOcurrencia)) && e.Tipo.Contains(tipo.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
     private List<TareaVista> Tareas => Seleccion.SelectMany(c => c.Tareas).Where(t => string.IsNullOrWhiteSpace(tipo)
         ? EnPeriodo(t.FechaPrevista) || t.Jornadas.Any(j => j.Activa && EnPeriodo(j.Fecha)) || (t.EventoId.HasValue && Eventos.Any(e => e.Id == t.EventoId))
         : t.EventoId.HasValue && Eventos.Any(e => e.Id == t.EventoId)).ToList();

@@ -45,11 +45,11 @@ public class CampanaInput : EmpresaInput, IValidatableObject
 {
     [Required(ErrorMessage = "Indicá el cultivo.")]
     [StringLength(100)] public string Cultivo { get; set; } = "";
-    public DateOnly FechaInicio { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly FechaInicio { get; set; } = FechaOperativa.Hoy;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
-        if (FechaInicio == default || FechaInicio > DateOnly.FromDateTime(DateTime.Today))
+        if (FechaInicio == default || FechaInicio > FechaOperativa.Hoy)
             yield return new("La apertura debe tener una fecha válida, hasta hoy.", [nameof(FechaInicio)]);
     }
 }
@@ -60,7 +60,7 @@ public class CierreCampanaInput : IValidatableObject
     {
         get; set;
     }
-    public DateOnly FechaCierre { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly FechaCierre { get; set; } = FechaOperativa.Hoy;
     [Required] public string Resultado { get; set; } = "Cosecha";
     [Range(typeof(decimal), "0", "1000000000000", ParseLimitsInInvariantCulture = true,
         ErrorMessage = "La producción debe estar entre 0 y un billón de kg.")]
@@ -73,7 +73,7 @@ public class CierreCampanaInput : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
-        if (FechaCierre == default || FechaCierre > DateOnly.FromDateTime(DateTime.Today))
+        if (FechaCierre == default || FechaCierre > FechaOperativa.Hoy)
             yield return new("El cierre debe tener una fecha válida, hasta hoy.", [nameof(FechaCierre)]);
         if (Resultado is not ("Cosecha" or "Pérdida" or "Otro"))
             yield return new("Elegí un resultado de cierre válido.", [nameof(Resultado)]);

@@ -4,11 +4,21 @@ SIGA reúne el trabajo agrícola en tres proyectos. `Siga.Web` es la aplicación
 
 ## Requisitos
 
-- SDK de .NET 10 según `global.json` y Visual Studio para trabajar con `SIGA.slnx` en Windows.
+- SDK de .NET 10 (probado con 10.0.405, runtime 10.0.16) según `global.json` y Visual Studio para trabajar con `SIGA.slnx` en Windows.
 - Node.js compatible con Expo SDK 58. Se probó con Node 24. Expo Go compatible en el iPhone para el ensayo físico.
 - Puertos 5186, 5188 y 8081 disponibles. Para iPhone, PC y teléfono en la misma Wi-Fi. Python 3 para las pruebas HTTP.
 
-## Arrancar la demo
+## Arrancar la demo en Windows
+
+Desde la carpeta de `SIGA.slnx`, actualizá la rama y cerrá las sesiones anteriores de Visual y PowerShell. Ejecutá:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Iniciar-SIGA.ps1
+```
+
+Elegí la red que comparte el celular si hay varias. El script usa `.local/siga-demo-movil/siga.db`, la ruta de los ensayos previos. Si el archivo ya existe, lo reutiliza. Muestra los puertos ocupados, espera API y Web y luego abre Expo con el QR. Para finalizar, usá Ctrl+C en cada terminal. Visual Studio puede quedar abierto para mostrar el código.
+
+### Respaldo manual con tres terminales
 
 Actualizá `avance/api-independiente` y abrí terminales PowerShell desde la carpeta de `SIGA.slnx`. Para probar en iPhone, ejecutá `ipconfig` y reemplazá `192.168.1.20` por la IPv4 de tu PC. Usá casos ficticios en la base de demo.
 
@@ -30,9 +40,9 @@ Actualizá `avance/api-independiente` y abrí terminales PowerShell desde la car
 
    ```powershell
    cd src/Siga.Mobile
-   npm ci
+   npm.cmd ci
    $env:EXPO_PUBLIC_SIGA_API_URL = "http://192.168.1.20:5188"
-   npm start -- --lan
+   npm.cmd start -- --lan --port 8081
    ```
 
 ### Expo web en la misma PC
@@ -41,18 +51,18 @@ Antes de arrancar la API, configurá `$env:Siga__ExpoWebOrigin = "http://localho
 
 ```powershell
 cd src/Siga.Mobile
-npm ci
+npm.cmd ci
 $env:EXPO_PUBLIC_SIGA_API_URL = "http://127.0.0.1:5188"
 $env:CI = "1"
-npm run web -- --localhost --port 8081
+npm.cmd run web -- --localhost --port 8081
 ```
 
 ## Prueba de demo
 
 - En Blazor, abrí **Agro Norte → La Esperanza → Potrero 1 → Recorrer sus campañas** y creá una campaña abierta si hace falta. Para probar jornadas, creá una cuenta **Operario** asignada a La Esperanza en **Administrar personas y accesos**. En el cuaderno de la campaña, usá **Planificar tarea** y seleccioná esa cuenta.
-- En Expo, ingresá con la cuenta asignada, entrá al potrero, prepará la campaña y tocá **Actualizar tareas** si la asignación es reciente. Con la API inaccesible, guardá una observación con foto y ubicación y una jornada. Los pendientes se conservan por cuenta y URL de API.
+- En Expo, ingresá con la cuenta asignada, entrá al potrero, prepará la campaña y tocá **Actualizar tareas** si la asignación es reciente. Con la API inaccesible, guardá una observación con foto y ubicación y una jornada. Los pendientes se conservan por cuenta y URL de API. Para recuperar uno anterior, usá la misma cuenta y URL, y tocá **Reintentar observación** si quedó retenido por el error de fecha.
 - Restablecé el acceso a la misma URL. Esperá el reintento o tocá **Sincronizar ahora**. En Blazor debe quedar un registro por envío confirmado. Si la tarea cambió, usá **Consultar estado de la tarea → Confirmar reenvío**. Una tarea cancelada conserva el pendiente **Para revisar**.
-- La [matriz de entrega](docs/entrega.md) tiene los pasos de Windows, el ensayo físico y lo pendiente de confirmación sobre IA y alta de tareas offline. El [documento del obligatorio](docs/obligatorio.md) reúne requisitos y criterios de aceptación. El [ensayo HTTPS compartido](docs/demo-compartida.md) se puede preparar aparte. El [plan de hosting](docs/hosting.md) describe una publicación futura.
+- La [matriz de entrega](docs/entrega.md) tiene los pasos de Windows, el ensayo físico y lo pendiente de confirmación sobre IA y alta de tareas offline. El [documento del obligatorio](docs/obligatorio.md) reúne requisitos y criterios de aceptación. El [ensayo HTTPS compartido](docs/demo-compartida.md) se puede preparar aparte. El [plan de hosting](docs/hosting.md) describe una publicación futura. El [asistente de observaciones](docs/asistente.md) explica el prototipo ficticio y su estimación de costo.
 
 ## Pruebas locales
 

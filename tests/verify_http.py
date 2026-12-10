@@ -5,7 +5,8 @@ from pathlib import Path
 from html.parser import HTMLParser
 import http.cookiejar, json, os, subprocess, tempfile, time, urllib.request, urllib.error, urllib.parse
 import sys
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime
+from zoneinfo import ZoneInfo
 from uuid import uuid4
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -398,7 +399,7 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 "El técnico no recibe la auditoría completa de la empresa",
             )
             ciclos = f"/api/potreros/{pot['id']}/campanas"
-            hoy = date.today()
+            hoy = datetime.now(ZoneInfo("America/Montevideo")).date()
             ciclo = {
                 "nombre": "Soja HTTP",
                 "cultivo": "Soja",
@@ -624,6 +625,29 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 and observaciones[0]["latitud"] == evento["latitud"],
                 "El reintento móvil conserva una sola observación con su foto y GPS",
             )
+            noche = dict(
+                evento_movil,
+                operacionId=str(uuid4()),
+                descripcion="Observación en la noche uruguaya",
+                fechaOcurrencia=(hoy - timedelta(days=1)).isoformat() + "T21:43:00-03:00",
+            )
+            noche["fechaOcurrencia"] = datetime.fromisoformat(noche["fechaOcurrencia"]).astimezone(
+                ZoneInfo("UTC")
+            ).isoformat()
+            guardada_noche = movil.request(entrada_movil, "POST", noche, bearer=token_campo)
+            check(
+                guardada_noche[0] == 200
+                and movil.request(entrada_movil, "POST", noche, bearer=token_campo)[:2] == guardada_noche[:2]
+                and sum(e["descripcion"] == noche["descripcion"] for e in admin.request(cuadernoRuta)[1]["eventos"])
+                == 1,
+                "El día UTC siguiente conserva una sola observación de la noche de Uruguay",
+            )
+            futura = dict(noche, operacionId=str(uuid4()), fechaOcurrencia=
+                (datetime.now(ZoneInfo("UTC")) + timedelta(hours=2)).isoformat())
+            check(
+                movil.request(entrada_movil, "POST", futura, bearer=token_campo)[0] == 400,
+                "Se rechaza un instante de ocurrencia realmente futuro",
+            )
             tarea = {
                 "operacionId": str(uuid4()),
                 "tipo": "Tratamiento HTTP",
@@ -663,6 +687,25 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 "POST",
                 dict(tarea, operacionId=str(uuid4()), descripcion="Trabajo asignado para móvil"),
                 tecnicocsrf,
+            )
+            avisos = movil.request("/api/movil/tareas/asignadas", bearer=token_campo)[1]
+            token_admin = movil.request(
+                "/api/movil/sesion", "POST", {"email": "admin@siga.demo", "password": clave_demo}
+            )[1]["accessToken"]
+            check(
+                sum(a["id"] == movil_tarea["id"] for a in avisos) == 1
+                and movil.request("/api/movil/tareas/asignadas", bearer=token_admin)[1] == []
+                and anonymous.request("/api/movil/tareas/asignadas")[0] == 401,
+                "Los avisos de tareas salen una vez y solo para el operario asignado",
+            )
+            asistente_web = admin.request("/api/asistente/demo")
+            asistente_movil = movil.request("/api/asistente/demo", bearer=token_campo)
+            check(
+                anonymous.request("/api/asistente/demo")[0] == 401
+                and asistente_web[:2] == asistente_movil[:2]
+                and asistente_web[0] == 200
+                and asistente_web[1]["imagen"].startswith("data:image/png;base64,"),
+                "El ejemplo ficticio del asistente usa la misma API autenticada en Web y móvil",
             )
             lista_movil = movil.request(captura, bearer=token_campo)[1]["tareas"]
             tarea_para_movil = next(t for t in lista_movil if t["id"] == movil_tarea["id"])
@@ -765,6 +808,12 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 == {"id": movil_tarea["id"], "motivo": "La tarea está finalizada."}
                 and all(t["id"] != movil_tarea["id"] for t in captura_cerrada["tareas"]),
                 "Actualizar explica el cierre y retira la tarea del listado disponible",
+            )
+            check(
+                all(a["id"] != movil_tarea["id"] for a in movil.request(
+                    "/api/movil/tareas/asignadas", bearer=token_campo
+                )[1]),
+                "Una tarea finalizada deja de aparecer como aviso disponible",
             )
             otra_cuenta = movil.request(
                 "/api/movil/sesion", "POST", {"email": "sur@siga.demo", "password": credenciales["password"]}

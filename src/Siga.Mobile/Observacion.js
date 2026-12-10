@@ -11,8 +11,9 @@ import { confirmarPendiente, guardarPendiente, leerPendientes } from './campoLoc
 const etiquetasEnvio = {
   enviando: 'Enviando',
   guardado: 'Guardado en este dispositivo',
-  sinConexion: 'No se puede conectar a SIGA',
-  sincronizado: 'Sincronizado',
+  sinConexion: 'No se puede conectar a SIGA · guardado sin conexión',
+  sincronizado: 'Pendiente sincronizado · confirmado por SIGA',
+  enviado: 'Enviado · confirmado por SIGA',
   revision: 'Para revisar',
   vacio: 'Sin pendientes',
 };
@@ -67,6 +68,7 @@ export default function Observacion({
   const enviando = useRef(false);
   const reintento = useRef(null);
   const montado = useRef(false);
+  const nuevos = useRef(new Set());
   const tarea = campana?.tareas?.find((actual) => actual.id === tareaAbierta?.id);
   const tareaRetirada = tareaAbierta && !tarea;
   const accesoRevocado = [400, 403, 404, 409].includes(estadoTareas?.codigo);
@@ -90,7 +92,7 @@ export default function Observacion({
       const enviables = lista.filter((pendiente) => !pendiente.revision);
       if (!enviables.length) {
         setEstadoEnvio((actual) =>
-          lista.length ? 'revision' : actual === 'sincronizado' ? actual : 'vacio',
+          lista.length ? 'revision' : ['sincronizado', 'enviado'].includes(actual) ? actual : 'vacio',
         );
         return;
       }
@@ -101,6 +103,7 @@ export default function Observacion({
       setError('');
       let enviados = 0;
       let jornadas = 0;
+      let recuperados = 0;
       for (const pendiente of enviables) {
         if (!montado.current) return;
         const ruta = pendiente.tareaId
@@ -111,6 +114,7 @@ export default function Observacion({
         try {
           await pedir(version ? ruta + '/reenvio' : ruta, { token: sesion.token, datos });
         } catch (e) {
+          nuevos.current.delete(pendiente.datos.operacionId);
           if (![400, 403, 404, 409].includes(e.cause)) throw e;
           const retenido = { ...pendiente, versionConfirmada: null, revision: e.message };
           await guardarPendiente(sesion.id, retenido);
@@ -121,18 +125,20 @@ export default function Observacion({
         }
         await confirmarPendiente(sesion.id, pendiente.datos.operacionId);
         enviados++;
+        if (!nuevos.current.delete(pendiente.datos.operacionId)) recuperados++;
         if (pendiente.tareaId) jornadas++;
         setPendientes((actuales) =>
           actuales.filter((p) => p.datos.operacionId !== pendiente.datos.operacionId),
         );
       }
-      setEstadoEnvio(enviados ? 'sincronizado' : 'revision');
+      setEstadoEnvio(enviados ? (recuperados ? 'sincronizado' : 'enviado') : 'revision');
       if (jornadas) setAviso('Actualizá las tareas antes de registrar otra jornada.');
     })()
       .catch((e) => {
         if (!montado.current) return;
         if (e.cause === 401) alVencer();
         else if (e.cause === 0 || e.cause === 408 || e.cause === 429 || e.cause >= 500) {
+          nuevos.current.clear();
           setEstadoEnvio('sinConexion');
           setAviso('Los pendientes siguen en el dispositivo. Podés reintentar al volver a conectar.');
           reintento.current = setTimeout(sincronizar, 12000);
@@ -254,6 +260,7 @@ export default function Observacion({
         },
       };
       await guardarPendiente(sesion.id, nuevo);
+      nuevos.current.add(nuevo.datos.operacionId);
       setPendientes((actuales) => [...actuales, nuevo]);
       setDescripcion('');
       setFoto(null);
@@ -272,7 +279,11 @@ export default function Observacion({
       if (actuales.some((p) => p.tareaId === tarea.id))
         throw new Error('Esta tarea ya tiene una jornada pendiente. Sincronizala antes de registrar otra.');
       const ahora = new Date();
-      const fecha = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+      const partes = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Montevideo', year: 'numeric', month: '2-digit', day: '2-digit',
+      }).formatToParts(ahora);
+      const parte = (tipo) => partes.find((p) => p.type === tipo).value;
+      const fecha = `${parte('year')}-${parte('month')}-${parte('day')}`;
       const jornada = {
         campanaId: campana.id,
         campana: campana.campana,
@@ -287,9 +298,22 @@ export default function Observacion({
         },
       };
       await guardarPendiente(sesion.id, jornada);
+      nuevos.current.add(jornada.datos.operacionId);
       setPendientes((p) => [...p, jornada]);
       setTrabajo('');
       setTareaAbierta(null);
+      setEstadoEnvio('guardado');
+      sincronizar();
+    });
+  }
+
+  function reintentarObservacion(pendiente) {
+    actuar(async () => {
+      const reenvio = { ...pendiente, revision: null };
+      await guardarPendiente(sesion.id, reenvio);
+      setPendientes((actuales) =>
+        actuales.map((p) => (p.datos.operacionId === reenvio.datos.operacionId ? reenvio : p)),
+      );
       setEstadoEnvio('guardado');
       sincronizar();
     });
@@ -501,6 +525,14 @@ export default function Observacion({
           {!p.tareaId && (
             <>
               <FotoPendiente base64={p.datos.fotos?.[0]?.base64} estilos={estilos} />
+              {p.revision === 'La fecha debe estar entre la apertura de campaña y hoy.' && (
+                <Boton
+                  texto="Reintentar observación"
+                  secundario
+                  ocupado={ocupado || sincronizando}
+                  onPress={() => reintentarObservacion(p)}
+                />
+              )}
               {Number.isFinite(p.datos.latitud) && Number.isFinite(p.datos.longitud) && (
                 <Text style={estilos.detalle}>
                   {p.datos.latitud.toFixed(5)}, {p.datos.longitud.toFixed(5)}

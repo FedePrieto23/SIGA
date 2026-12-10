@@ -59,7 +59,7 @@ public partial class CatalogoService
             VersionActual(c.Version, input.Version);
             if (c.FechaCierre.HasValue)
                 throw new ReglaException("La campaña está cerrada; su información se conserva para consulta.");
-            var fechas = (await db.Eventos.Where(e => e.CampanaId == c.Id).Select(e => e.FechaOcurrencia).ToListAsync()).Select(f => DateOnly.FromDateTime(f.Date));
+            var fechas = (await db.Eventos.Where(e => e.CampanaId == c.Id).Select(e => e.FechaOcurrencia).ToListAsync()).Select(f => FechaOperativa.Dia(f));
             var jornadas = await db.Jornadas.Where(j => j.TareaAgricola.CampanaId == c.Id).Select(j => j.Fecha).ToListAsync();
             if (fechas.Concat(jornadas).Any(f => f < input.FechaInicio))
                 throw new ReglaException("La apertura no puede dejar registros históricos fuera de la campaña.");
@@ -102,7 +102,7 @@ public partial class CatalogoService
             throw new ReglaException("El cierre no puede ser anterior a la apertura.");
         if (await db.Tareas.AnyAsync(t => t.CampanaId == id && t.Estado != "Finalizada" && t.Estado != "Cancelada"))
             throw new ReglaException("Finalizá o cancelá con motivo las tareas pendientes antes de cerrar la campaña.");
-        var fechasEventos = (await db.Eventos.Where(e => e.CampanaId == id).Select(e => e.FechaOcurrencia).ToListAsync()).Select(f => DateOnly.FromDateTime(f.Date));
+        var fechasEventos = (await db.Eventos.Where(e => e.CampanaId == id).Select(e => e.FechaOcurrencia).ToListAsync()).Select(f => FechaOperativa.Dia(f));
         var fechasJornadas = await db.Jornadas.Where(j => j.TareaAgricola.CampanaId == id).Select(j => j.Fecha).ToListAsync();
 
         if (fechasEventos.Concat(fechasJornadas).Any(f => f > input.FechaCierre))

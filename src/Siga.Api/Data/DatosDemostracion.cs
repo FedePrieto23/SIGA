@@ -11,22 +11,36 @@ public static class DatosDemostracion
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await db.Database.MigrateAsync();
-        if (!demo || await db.Empresas.AnyAsync()) return;
+        if (!demo) return;
+        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var privada = config.GetValue<bool>("Siga:DemoPrivada");
+        if (await db.Empresas.AnyAsync() || (privada && await db.Users.AnyAsync()))
+        {
+            if (privada)
+                throw new InvalidOperationException("La demo privada se prepara solamente en una base nueva.");
+            return;
+        }
+        string[] claves = privada
+            ? [config["Siga:DemoAdminPassword"] ?? "", config["Siga:DemoTecnicoPassword"] ?? "", config["Siga:DemoSurPassword"] ?? ""]
+            : ["Siga.Demo2026!", "Siga.Demo2026!", "Siga.Demo2026!"];
+        if (privada && (claves.Any(c => c.Length < 16 || c == "Siga.Demo2026!") || claves.Distinct().Count() != 3))
+            throw new InvalidOperationException("Configurá tres claves privadas distintas de al menos 16 caracteres.");
+        await using var tx = await db.Database.BeginTransactionAsync();
 
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        async Task<ApplicationUser> CrearUsuario(string email, bool plataforma = false)
+        async Task<ApplicationUser> CrearUsuario(string email, string clave, bool plataforma = false)
         {
             var existente = await users.FindByEmailAsync(email);
             if (existente is not null) return existente;
             var u = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, AdministradorPlataforma = plataforma };
-            var resultado = await users.CreateAsync(u, "Siga.Demo2026!");
+            var resultado = await users.CreateAsync(u, clave);
             if (!resultado.Succeeded) throw new InvalidOperationException(string.Join("; ", resultado.Errors.Select(e => e.Description)));
             return u;
         }
 
-        var admin = await CrearUsuario("admin@siga.demo", true);
-        var tecnico = await CrearUsuario("tecnico@siga.demo");
-        var otro = await CrearUsuario("sur@siga.demo");
+        var admin = await CrearUsuario("admin@siga.demo", claves[0], true);
+        var tecnico = await CrearUsuario("tecnico@siga.demo", claves[1]);
+        var otro = await CrearUsuario("sur@siga.demo", claves[2]);
         var norte = new Empresa { Nombre = "Agro Norte · ejemplo" };
         var sur = new Empresa { Nombre = "Agro Sur · ejemplo" };
         db.Empresas.AddRange(norte, sur);
@@ -53,5 +67,6 @@ public static class DatosDemostracion
             Accion = "Datos de ejemplo", UsuarioId = admin.Id, Usuario = admin.Email!,
             DespuesJson = "{\"DatosDemostracion\":true}", Motivo = "Preparación de la demostración local" });
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 }

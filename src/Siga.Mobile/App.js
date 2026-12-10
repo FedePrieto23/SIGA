@@ -5,6 +5,8 @@ import { pedir } from './api';
 import { guardarSesion, leerSesion } from './sesion';
 import { guardarPreparada, leerPreparada } from './campoLocal';
 import Observacion from './Observacion';
+import AvisosTareas from './AvisosTareas';
+import AsistenteDemo from './AsistenteDemo';
 
 function Boton({ texto, onPress, ocupado, secundario }) {
   return (
@@ -245,6 +247,10 @@ function Directorio() {
           </Text>
         )}
         {(ocupado || iniciando) && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
+        {sesion && <AvisosTareas key={`avisos-${sesion.id}`} sesion={sesion} Boton={Boton} estilos={estilos} />}
+        {sesion && !empresa && !enCampo && (
+          <AsistenteDemo key={`asistente-${sesion.id}`} sesion={sesion} Boton={Boton} estilos={estilos} />
+        )}
         {sesion && (
           <Observacion
             key={sesion.id}

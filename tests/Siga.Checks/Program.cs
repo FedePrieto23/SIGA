@@ -179,7 +179,22 @@ try
     await Rechaza(async () => await servicio.CambiarEstado(admin, "Potrero", potrero, new((await servicio.Potreros(admin, establecimiento)).Single().Version, "x")), 400, "Las correcciones requieren un motivo suficiente");
 
     // Ciclo de campaña: fechas, aislamiento, cierre, concurrencia e historia persistida.
-    var hoy = DateOnly.FromDateTime(DateTime.Today);
+    var noche = DateTimeOffset.Parse("2026-12-10T00:43:00Z");
+    var aperturaNoche = new DateOnly(2026, 12, 9);
+    Bien(FechaOperativa.Dia(noche) == aperturaNoche &&
+        FechaOperativa.EnCampana(FechaOperativa.Dia(noche), aperturaNoche, noche),
+        "Medianoche UTC: a las 21:43 de Uruguay la fecha sigue siendo la de apertura");
+    var antesMedianoche = DateTimeOffset.Parse("2026-12-10T02:59:59Z");
+    var medianoche = antesMedianoche.AddSeconds(1);
+    Bien(FechaOperativa.Dia(antesMedianoche) == aperturaNoche &&
+        FechaOperativa.Dia(medianoche) == aperturaNoche.AddDays(1) &&
+        !FechaOperativa.EnCampana(FechaOperativa.Dia(medianoche), aperturaNoche, antesMedianoche) &&
+        FechaOperativa.EnCampana(FechaOperativa.Dia(medianoche), aperturaNoche, medianoche),
+        "Medianoche uruguaya: cambia el dia operativo y no se admite antes de tiempo");
+    Bien(!FechaOperativa.EnCampana(FechaOperativa.Dia(noche), aperturaNoche.AddDays(1), noche) &&
+        !FechaOperativa.OcurrenciaValida(noche.AddHours(1), noche),
+        "La fecha anterior a la apertura y un instante realmente futuro se rechazan");
+    var hoy = FechaOperativa.Hoy;
     CampanaInput Ciclo(string nombre) => new()
     {
         Nombre = nombre,
