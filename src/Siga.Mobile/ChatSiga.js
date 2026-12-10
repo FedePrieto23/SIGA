@@ -95,11 +95,16 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
 
   return (
     <>
-      {!abierto && !teclado && (
+      {!abierto && (!teclado || Platform.OS === 'web') && (
         <View style={chat.barra}>
-          <Pressable accessibilityRole="button" style={chat.boton} onPress={abrir}>
-            <Text style={chat.botonTexto}>◌  Chat SIGA</Text>
-          </Pressable>
+          {teclado ? (
+            // En web, el desenfoque no debe mover el botón que el usuario está pulsando.
+            <View style={chat.espacioBoton} />
+          ) : (
+            <Pressable accessibilityRole="button" style={chat.boton} onPress={abrir}>
+              <Text style={chat.botonTexto}>◌  Chat SIGA</Text>
+            </Pressable>
+          )}
         </View>
       )}
       <Modal visible={abierto} animationType="slide" onRequestClose={cerrar}>
@@ -185,6 +190,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
 
 const chat = StyleSheet.create({
   barra: { alignItems: 'flex-end', paddingHorizontal: 18, paddingVertical: 8, borderTopWidth: 1, borderColor: '#d3d3bf' },
+  espacioBoton: { height: 48 },
   boton: { minHeight: 48, justifyContent: 'center', borderRadius: 40, backgroundColor: '#244437', paddingHorizontal: 16, elevation: 3 },
   botonTexto: { color: '#fff', fontWeight: 'bold' },
   pantalla: { flex: 1, backgroundColor: '#f5f3e8' },

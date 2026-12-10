@@ -82,6 +82,16 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
   no tuvo precisión suficiente; sigue activa la búsqueda por reglas, sin
   llamadas a servicios externos.
 
+## Regresión del primer clic en Guardar jornada
+
+- En Chromium, con un operario ficticio y la API detenida, el clic se perdía
+  al reaparecer la barra del chat durante el desenfoque del texto.
+- Expo web conserva ahora el espacio de la barra mientras se escribe.
+  La prueba `tests/verify_jornada_browser.py` exige un solo pendiente con
+  el identificador original después de recargar, y una sola jornada en
+  el cuaderno tras reiniciar la API. No se conecta a la base de trabajo.
+- Pendiente manual: teclado de iPhone físico, con el mismo recorrido.
+
 ## Ensayo en Windows
 
 1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-la-demo-en-windows) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.
@@ -94,7 +104,7 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
 ## Ensayo pendiente en iPhone físico
 
 1. En la misma Wi-Fi, levantá [API, Blazor y Expo](../README.md#arrancar-la-demo-en-windows). Usá la IPv4 de la PC como URL de API y mantené la misma cuenta durante el ensayo. Confirmá en Safari que la URL de SIGA responde. Una respuesta HTTP como 401 al visitar `/api/empresas` confirma que se llegó al servidor.
-2. En Blazor, abrí una campaña y asignale una tarea al operario de prueba. En Expo Go, ingresá como ese operario, prepará la campaña y tocá **Actualizar tareas**. Con la campaña guardada, cortá Wi-Fi y datos móviles. Tomá una foto con GPS, guardá la observación y la jornada y comprobá que queden en **Pendientes de campo**.
+2. En Blazor, abrí una campaña y asignale una tarea al operario de prueba. En Expo Go, ingresá como ese operario, prepará la campaña y tocá **Actualizar tareas**. Con la campaña guardada, cortá Wi-Fi y datos móviles. Tomá una foto con GPS, guardá la observación y la jornada y comprobá que queden en **Pendientes de campo**. Para la jornada, dejá el teclado abierto y el foco en **Trabajo realizado**: tocá **Guardar jornada** una sola vez y verificá que se cierre el formulario y aparezca un único pendiente.
 3. Reabrí la app y verificá que los dos borradores se conservan. Si Expo Go necesita Metro para abrir, volvé a conectar el teléfono y mantené solo la API detenida durante la reapertura. Revisá si aparece la miniatura o su aviso de vista previa.
 4. Restablecé la API en la misma URL. Probá primero el reintento automático con la app abierta y, en otro envío, tocá **Sincronizar ahora**. La cola debe quedar vacía y el cuaderno de Blazor debe mostrar una observación con foto y coordenadas y una jornada por envío. Repetí cambiando o cancelando la tarea antes de sincronizar. La tarea vigente permite revisar y confirmar el reenvío. Para una cancelada, el borrador queda **Para revisar**.
 5. Comprobá que el aviso **Nueva tarea** aparezca al asignarla al operario desde Blazor con Expo abierto. Marcá como leído, recargá y verificá que no se repita.

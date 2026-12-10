@@ -74,3 +74,23 @@ python tests/verify_http.py
 ```
 
 Las pruebas HTTP usan bases temporales y piden la contraseña de demo. Para automatizarlas, configurá `SIGA_TEST_DEMO_PASSWORD`.
+
+Para la regresión de **Guardar jornada** con el campo de texto enfocado, cerrá las ejecuciones
+anteriores: la prueba usa los puertos locales 5237, 5238 y 5239 y crea su propia base temporal.
+Después de compilar en Debug, desde PowerShell:
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+$env:EXPO_PUBLIC_SIGA_API_URL = "http://127.0.0.1:5238"
+Push-Location src/Siga.Mobile
+npx expo export --platform web
+Pop-Location
+python tests/verify_jornada_browser.py
+Remove-Item Env:EXPO_PUBLIC_SIGA_API_URL
+```
+
+La prueba apaga únicamente la API que inició ella misma, guarda con un clic mientras
+el campo está enfocado, lee el pendiente de almacenamiento local, recarga y reinicia
+la API para comprobar una sola jornada en el cuaderno. El teclado del iPhone físico
+se verifica por separado.
