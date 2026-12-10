@@ -1,0 +1,92 @@
+.siga-chat-boton {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 1201;
+    background: #244437;
+    color: #fff;
+    border: 0;
+    border-radius: 2rem;
+    padding: .9rem 1.25rem;
+    box-shadow: 0 4px 20px #152c2640;
+    cursor: pointer;
+    font: inherit;
+}
+.siga-chat-panel {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 5rem;
+    width: min(430px, calc(100vw - 2.5rem));
+    height: min(680px, calc(100dvh - 6rem));
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    background: #f5f3e8;
+    border: 1px solid #9d9d85;
+    border-radius: 1rem;
+    box-shadow: 0 8px 30px #152c2630;
+    overflow: hidden;
+    color: #244437;
+}
+.siga-chat-cabecera, .siga-chat-contexto, .siga-chat-sugerencias, .siga-chat-form {
+    padding: .75rem 1rem;
+    border-bottom: 1px solid #d3d3bf;
+}
+.siga-chat-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.siga-chat-cabecera small, .siga-chat-contexto small, .siga-chat-contexto label {
+    display: block;
+    font-size: .85rem;
+}
+.siga-chat-contexto select {
+    width: 100%;
+    margin: .25rem 0;
+}
+.siga-chat-mensajes {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+}
+.siga-chat-pregunta, .siga-chat-respuesta {
+    border-radius: .65rem;
+    padding: .75rem;
+    margin: 0;
+    max-width: 95%;
+}
+.siga-chat-pregunta {
+    align-self: flex-end;
+    background: #244437;
+    color: white;
+}
+.siga-chat-respuesta { background: #fff; }
+.siga-chat-respuesta p { margin: 0; }
+.siga-chat-fuente {
+    border-top: 1px solid #c9caba;
+    margin-top: .65rem;
+    padding-top: .65rem;
+    font-size: .85rem;
+}
+.siga-chat-fuente span, .siga-chat-fuente a { display: block; }
+.siga-chat-sugerencias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.siga-chat-sugerencias button {
+    background: transparent;
+    border: 1px solid #9d9d85;
+    padding: .4rem .65rem;
+    border-radius: 1rem;
+    cursor: pointer;
+}
+.siga-chat-form { display: flex; gap: .5rem; }
+.siga-chat-form input { flex: 1; min-width: 0; }
+.siga-chat-error { color: #a33b24; padding: 0 .75rem; }

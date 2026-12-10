@@ -15,7 +15,7 @@
     </header>
     <nav class="workspace-nav" aria-label="Navegación principal">
         <NavLink href="/" Match="NavLinkMatch.All"><span class="nav-index">01</span> El territorio <span aria-hidden="true">↗</span></NavLink>
-        <AuthorizeView><Authorized><a class="extra-nav" href="/campo/" data-enhance-nav="false">02 En el campo</a><a class="extra-nav" href="/mapa/" data-enhance-nav="false">03 Mapa</a><NavLink href="/asistente">Asistente (demo)</NavLink></Authorized></AuthorizeView>
+        <AuthorizeView><Authorized><a class="extra-nav" href="/campo/" data-enhance-nav="false">02 En el campo</a><a class="extra-nav" href="/mapa/" data-enhance-nav="false">03 Mapa</a></Authorized></AuthorizeView>
         <span class="nav-note">Un cuaderno de campo. Toda su historia.</span>
     </nav>
     <div class="main-content"><main>@Body</main></div>
@@ -26,4 +26,5 @@
         </g>
     </svg><small>Demostración local<br />Los datos de ejemplo están identificados.</small></footer>
 </div>
+<AuthorizeView><Authorized><ChatSiga /></Authorized></AuthorizeView>
 <div id="blazor-error-ui" role="alert">Se interrumpió la conexión. <a href="">Volver a cargar</a></div>

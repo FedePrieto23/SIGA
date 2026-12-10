@@ -10,7 +10,8 @@ function Citar([string]$valor) {
 
 function Iniciar-Terminal([string]$titulo, [string]$comando) {
     $script = '$Host.UI.RawUI.WindowTitle = ' + (Citar $titulo) + '; ' +
-        'Set-Location -LiteralPath ' + (Citar $raiz) + '; ' + $comando
+        'Set-Location -LiteralPath ' + (Citar $raiz) + '; ' +
+        '$env:ConnectionStrings__SigaPostgres = $null; $env:Siga__Render = $null; $env:Siga__DemoPrivada = $null; ' + $comando
     $codificado = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
     Start-Process powershell.exe -ArgumentList @('-NoProfile', '-NoExit', '-EncodedCommand', $codificado)
 }

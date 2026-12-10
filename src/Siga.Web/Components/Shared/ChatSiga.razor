@@ -1,0 +1,122 @@
+@rendermode InteractiveServer
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<button type="button" class="siga-chat-boton" aria-expanded="@abierto.ToString().ToLowerInvariant()" @onclick="Alternar">
+    <span aria-hidden="true">◌</span> @(abierto ? "Cerrar chat" : "Chat SIGA")
+</button>
+@if (abierto)
+{
+    <aside class="siga-chat-panel" aria-label="Chat de SIGA">
+        <header class="siga-chat-cabecera">
+            <div>
+                <strong>Chat SIGA</strong>
+                <small>Consultas de tus registros</small>
+            </div>
+            <button type="button" class="text-button" aria-label="Cerrar panel de chat" @onclick="Alternar">✕</button>
+        </header>
+        <div class="siga-chat-contexto">
+            <label for="chat-potrero">Potrero para las observaciones</label>
+            <select id="chat-potrero" @bind="seleccion">
+                <option value="">Usar el potrero de la página</option>
+                @foreach (var potrero in potreros)
+                {
+                    <option value="@potrero.Id">@potrero.Nombre · @potrero.Establecimiento · @potrero.Empresa</option>
+                }
+            </select>
+            <small>Análisis de fotos no disponible.</small>
+        </div>
+        <div class="siga-chat-mensajes" role="log" aria-live="polite">
+            <p class="siga-chat-respuesta">Podés consultar tus tareas pendientes o las observaciones de un potrero.</p>
+            @foreach (var mensaje in mensajes)
+            {
+                <div class="siga-chat-pregunta">@mensaje.Pregunta</div>
+                <div class="siga-chat-respuesta">
+                    <p>@mensaje.Respuesta.Texto</p>
+                    @foreach (var fuente in mensaje.Respuesta.Fuentes)
+                    {
+                        <div class="siga-chat-fuente">
+                            <strong>@fuente.Titulo</strong>
+                            <span>@fuente.Detalle</span>
+                            <a href="@fuente.Ruta" target="_blank" rel="noopener">Ver cuaderno ↗</a>
+                        </div>
+                    }
+                </div>
+            }
+            @if (ocupado)
+            {
+                <p class="siga-chat-respuesta">Consultando SIGA…</p>
+            }
+        </div>
+        <div class="siga-chat-sugerencias">
+            <button type="button" disabled="@ocupado" @onclick='() => Consultar("¿Qué tareas me quedan?")'>Mis tareas</button>
+            <button type="button" disabled="@ocupado" @onclick='() => Consultar("¿Qué observaciones hay en este potrero?")'>Observaciones</button>
+        </div>
+        <form class="siga-chat-form" @onsubmit="Enviar" @onsubmit:preventDefault>
+            <input aria-label="Escribí tu pregunta" placeholder="Escribí tu pregunta…" maxlength="300" @bind="pregunta" @bind:event="oninput" />
+            <button type="submit" class="button" disabled="@(ocupado || string.IsNullOrWhiteSpace(pregunta))">Enviar</button>
+        </form>
+        @if (error is not null)
+        {
+            <p class="siga-chat-error" role="alert">@error</p>
+        }
+    </aside>
+}
+
+@code {
+    private bool abierto, ocupado;
+    private string pregunta = "", seleccion = "";
+    private string? error;
+    private List<PotreroChat> potreros = [];
+    private List<Mensaje> mensajes = [];
+    private sealed record Mensaje(string Pregunta, RespuestaChat Respuesta);
+
+    private async Task Alternar()
+    {
+        abierto = !abierto;
+        if (!abierto) return;
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
+            error = null;
+        }
+        catch (JSException)
+        {
+            error = "No se pudo cargar el directorio. Revisá la conexión.";
+        }
+    }
+
+    private Task Enviar() => Consultar(pregunta);
+
+    private async Task Consultar(string texto)
+    {
+        if (ocupado || string.IsNullOrWhiteSpace(texto)) return;
+        ocupado = true;
+        error = null;
+        try
+        {
+            var partes = new Uri(Nav.Uri).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            int? potrero = int.TryParse(seleccion, out var elegido) ? elegido : null;
+            int? campana = null;
+            if (potrero is null && partes.Length >= 2 && int.TryParse(partes[1], out var id))
+            {
+                if (partes[0] == "potreros") potrero = id;
+                else if (partes[0] == "campanas") campana = id;
+            }
+
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            var respuesta = await modulo.InvokeAsync<RespuestaChat>("consultarChat", texto, potrero, campana);
+            mensajes.Add(new(texto, respuesta));
+            pregunta = "";
+        }
+        catch (JSException)
+        {
+            error = "No se pudo consultar SIGA. Revisá la conexión y tus accesos.";
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+}

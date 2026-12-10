@@ -9,7 +9,7 @@ export async function pedir(ruta, { token, datos } = {}) {
   if (datos) headers['Content-Type'] = 'application/json';
 
   const controlador = new AbortController();
-  const limite = setTimeout(() => controlador.abort(), 15000);
+  const limite = setTimeout(() => controlador.abort(), base.startsWith("https://") ? 90000 : 15000);
   let respuesta;
   try {
     respuesta = await fetch(`${base}${ruta}`, {

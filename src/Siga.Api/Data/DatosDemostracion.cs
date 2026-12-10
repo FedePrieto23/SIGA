@@ -6,7 +6,7 @@ namespace Siga.Web.Data;
 
 public static class DatosDemostracion
 {
-    public static async Task Inicializar(IServiceProvider services, bool demo)
+    public static async Task Inicializar(IServiceProvider services, bool demo, bool permitirPrivadaExistente = false)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -16,8 +16,18 @@ public static class DatosDemostracion
         var privada = config.GetValue<bool>("Siga:DemoPrivada");
         if (await db.Empresas.AnyAsync() || (privada && await db.Users.AnyAsync()))
         {
-            if (privada)
+            if (privada && !permitirPrivadaExistente)
                 throw new InvalidOperationException("La demo privada se prepara solamente en una base nueva.");
+            if (privada)
+            {
+                var gestor = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+                foreach (var correo in new[] { "admin@siga.demo", "tecnico@siga.demo", "sur@siga.demo" })
+                {
+                    var usuario = await gestor.FindByEmailAsync(correo);
+                    if (usuario is not null && await gestor.CheckPasswordAsync(usuario, "Siga.Demo2026!"))
+                        throw new InvalidOperationException("La base contiene una clave de demostración conocida. Usá una base privada.");
+                }
+            }
             return;
         }
         string[] claves = privada

@@ -55,7 +55,14 @@ public partial class CatalogoService
     {
         if (id == Guid.Empty)
             throw new ReglaException("Falta el identificador estable de la operación.");
-        var o = await db.OperacionesCampo.FindAsync(UsuarioId(actor), id);
+        var usuario = UsuarioId(actor);
+        if (db.Database.IsNpgsql())
+        {
+            // Dos envíos simultáneos del mismo pendiente deben confirmar la misma operación.
+            var clave = usuario + ":" + id;
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({clave}, 0))");
+        }
+        var o = await db.OperacionesCampo.FindAsync(usuario, id);
 
         if (o is null)
             return null;

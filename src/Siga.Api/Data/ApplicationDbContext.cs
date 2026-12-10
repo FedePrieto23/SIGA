@@ -4,7 +4,7 @@ using Siga.Web.Models;
 
 namespace Siga.Web.Data;
 
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+public class ApplicationDbContext(DbContextOptions options)
     : IdentityDbContext<ApplicationUser>(options)
 {
     public DbSet<Empresa> Empresas => Set<Empresa>();

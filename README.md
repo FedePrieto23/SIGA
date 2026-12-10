@@ -1,6 +1,6 @@
 # SIGA
 
-SIGA reúne el trabajo agrícola en tres proyectos. `Siga.Web` es la aplicación Blazor, `Siga.Api` sirve los datos y las operaciones con EF Core, y `Siga.Mobile` es la app React Native con Expo. Web y API comparten la base SQLite de la demo. Expo accede a ella mediante la API.
+SIGA reúne el trabajo agrícola en tres proyectos. `Siga.Web` es la aplicación Blazor, `Siga.Api` sirve los datos y las operaciones con EF Core, y `Siga.Mobile` es la app React Native con Expo. Web y API comparten SQLite en la demo local. La configuración de despliegue selecciona PostgreSQL para la demo compartida. Expo accede a ella mediante la API.
 
 ## Requisitos
 
@@ -16,7 +16,7 @@ Desde la carpeta de `SIGA.slnx`, actualizá la rama y cerrá las sesiones anteri
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Iniciar-SIGA.ps1
 ```
 
-Elegí la red que comparte el celular si hay varias. El script usa `.local/siga-demo-movil/siga.db`, la ruta de los ensayos previos. Si el archivo ya existe, lo reutiliza. Muestra los puertos ocupados, espera API y Web y luego abre Expo con el QR. Para finalizar, usá Ctrl+C en cada terminal. Visual Studio puede quedar abierto para mostrar el código.
+Elegí la red que comparte el celular si hay varias. El script usa `.local/siga-demo-movil/siga.db`, la ruta de los ensayos previos. Si el archivo ya existe, lo reutiliza. Los procesos abiertos por el lanzador usan SQLite aunque la consola tenga variables de PostgreSQL. Muestra los puertos ocupados, espera API y Web y luego abre Expo con el QR. Para finalizar, usá Ctrl+C en cada terminal. Visual Studio puede quedar abierto para mostrar el código.
 
 ### Respaldo manual con tres terminales
 
@@ -62,7 +62,7 @@ npm.cmd run web -- --localhost --port 8081
 - En Blazor, abrí **Agro Norte → La Esperanza → Potrero 1 → Recorrer sus campañas** y creá una campaña abierta si hace falta. Para probar jornadas, creá una cuenta **Operario** asignada a La Esperanza en **Administrar personas y accesos**. En el cuaderno de la campaña, usá **Planificar tarea** y seleccioná esa cuenta.
 - En Expo, ingresá con la cuenta asignada, entrá al potrero, prepará la campaña y tocá **Actualizar tareas** si la asignación es reciente. Con la API inaccesible, guardá una observación con foto y ubicación y una jornada. Los pendientes se conservan por cuenta y URL de API. Para recuperar uno anterior, usá la misma cuenta y URL, y tocá **Reintentar observación** si quedó retenido por el error de fecha.
 - Restablecé el acceso a la misma URL. Esperá el reintento o tocá **Sincronizar ahora**. En Blazor debe quedar un registro por envío confirmado. Si la tarea cambió, usá **Consultar estado de la tarea → Confirmar reenvío**. Una tarea cancelada conserva el pendiente **Para revisar**.
-- La [matriz de entrega](docs/entrega.md) tiene los pasos de Windows, el ensayo físico y lo pendiente de confirmación sobre IA y alta de tareas offline. El [documento del obligatorio](docs/obligatorio.md) reúne requisitos y criterios de aceptación. El [ensayo HTTPS compartido](docs/demo-compartida.md) se puede preparar aparte. El [plan de hosting](docs/hosting.md) describe una publicación futura. El [asistente de observaciones](docs/asistente.md) explica el prototipo ficticio y su estimación de costo.
+- La [matriz de entrega](docs/entrega.md) tiene los pasos de Windows, el ensayo físico y lo pendiente de confirmación sobre IA y alta de tareas offline. El [documento del obligatorio](docs/obligatorio.md) reúne requisitos y criterios de aceptación. El [ensayo HTTPS compartido](docs/demo-compartida.md) se puede preparar aparte. El [despliegue Render + Supabase](docs/render-supabase.md) describe la opción gratuita pendiente de autorización. El [chat de SIGA](docs/asistente.md) consulta registros reales con los permisos de la cuenta y deja la visión de fotos desactivada.
 
 ## Pruebas locales
 

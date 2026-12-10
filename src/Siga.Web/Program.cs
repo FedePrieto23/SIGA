@@ -1,4 +1,5 @@
 using Siga.Web.Services;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Siga.Api;
@@ -16,10 +17,26 @@ builder.Services.AddScoped<IdentityRedirectManager>();
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
 var configuredPath = builder.Configuration["Siga:DatabasePath"] ?? "Data/siga.db";
 var databasePath = Path.GetFullPath(configuredPath, builder.Environment.ContentRootPath);
-Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+var postgres = builder.Configuration.GetConnectionString("SigaPostgres");
+if (string.IsNullOrWhiteSpace(postgres))
+    Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+if (!string.IsNullOrWhiteSpace(postgres) && builder.Configuration["respaldo"] is not null)
+    throw new InvalidOperationException("Usa pg_dump para respaldar PostgreSQL.");
 if (builder.Configuration["respaldo"] is string archivoRespaldo) { RespaldoLocal.Crear(databasePath, Path.GetFullPath(archivoRespaldo)); Console.WriteLine("Respaldo creado y verificado. Fotos conservadas: " + RespaldoLocal.Verificar(Path.GetFullPath(archivoRespaldo))); return; }
 if (builder.Configuration["verificarRespaldo"] is string archivoRevision) { Console.WriteLine("Respaldo íntegro. Fotos originales verificadas: " + RespaldoLocal.Verificar(Path.GetFullPath(archivoRevision))); return; }
-builder.Services.AddSigaBackend(databasePath);
+var render = builder.Configuration.GetValue<bool>("Siga:Render");
+if (render && string.IsNullOrWhiteSpace(postgres))
+    throw new InvalidOperationException("Render necesita la conexión PostgreSQL.");
+builder.Services.AddSigaBackend(databasePath, postgres, render);
+if (render)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
 var apiUrl = builder.Configuration["Siga:ApiUrl"];
 builder.Services.AddScoped<DirectorioClient>();
 builder.Services.AddHttpClient("Siga.Api", http =>
@@ -37,19 +54,21 @@ if (!string.IsNullOrWhiteSpace(apiUrl))
 }
 
 var app = builder.Build();
+if (render) app.UseForwardedHeaders();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
-    app.UseHttpsRedirection();
+    if (!render) app.UseHttpsRedirection();
 }
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseSigaErrors();
 app.UseAntiforgery();
 app.MapStaticAssets();
+app.MapGet("/healthz", () => Results.Ok(new { estado = "listo" }));
 if (string.IsNullOrWhiteSpace(apiUrl))
     app.MapSigaApi();
 else
@@ -61,8 +80,10 @@ app.MapPost("/Account/Logout", async (HttpContext context, IAntiforgery antiforg
     return Results.LocalRedirect("/Account/Login");
 }).RequireAuthorization();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+var demoOnline = render && builder.Configuration.GetValue<bool>("Siga:DemoPrivada");
 await DatosDemostracion.Inicializar(app.Services,
-    app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Siga:DemoData"));
+    demoOnline || (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Siga:DemoData")),
+    permitirPrivadaExistente: demoOnline);
 app.Run();
 public partial class Program
 {

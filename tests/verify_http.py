@@ -92,6 +92,15 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             "Siga__DatabasePath": str(Path(temp) / "checks.db"),
         }
     )
+    for nombre in list(env):
+        if nombre.casefold() in ("connectionstrings__sigapostgres", "siga__render", "siga__demoprivada"):
+            env.pop(nombre)
+    if "--postgres" in sys.argv:
+        conexion = os.environ.get("SIGA_TEST_POSTGRES", "")
+        campos = dict(p.split("=", 1) for p in conexion.split(";") if "=" in p)
+        if campos.get("Host") != "127.0.0.1" or not campos.get("Database", "").startswith("siga_prueba_"):
+            raise RuntimeError("Usá una base PostgreSQL local y nueva con prefijo siga_prueba_.")
+        env["ConnectionStrings__SigaPostgres"] = conexion
     configuration = next((arg for arg in sys.argv[1:] if not arg.startswith("--")), "Debug")
     separar_api = "--api-separada" in sys.argv
     api_base = "http://127.0.0.1:5189"
@@ -698,15 +707,49 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 and anonymous.request("/api/movil/tareas/asignadas")[0] == 401,
                 "Los avisos de tareas salen una vez y solo para el operario asignado",
             )
-            asistente_web = admin.request("/api/asistente/demo")
-            asistente_movil = movil.request("/api/asistente/demo", bearer=token_campo)
-            check(
-                anonymous.request("/api/asistente/demo")[0] == 401
-                and asistente_web[:2] == asistente_movil[:2]
-                and asistente_web[0] == 200
-                and asistente_web[1]["imagen"].startswith("data:image/png;base64,"),
-                "El ejemplo ficticio del asistente usa la misma API autenticada en Web y móvil",
+            consulta_tareas = "/api/chat/consulta?" + urllib.parse.urlencode({"pregunta": "¿Qué tareas me quedan?"})
+            sin_asignar = tecnico.request(
+                tareaRuta, "POST",
+                dict(tarea, operacionId=str(uuid4()), asignadoUsuarioId=None,
+                     tipo="Tarea exclusiva de administración", descripcion="Trabajo todavía sin asignación"),
+                tecnicocsrf,
             )
+            check(sin_asignar[0] == 200, "Se prepara otra tarea para comprobar el alcance del chat")
+            chat_admin = admin.request(consulta_tareas)
+            chat_operario = movil.request(consulta_tareas, bearer=token_campo)
+            check(
+                anonymous.request(consulta_tareas)[0] == 401
+                and chat_admin[0] == chat_operario[0] == 200
+                and any("Tarea exclusiva" in f["titulo"] for f in chat_admin[1]["fuentes"])
+                and all("Tarea exclusiva" not in f["titulo"] for f in chat_operario[1]["fuentes"])
+                and any("Trabajo asignado para móvil" in f["detalle"] for f in chat_operario[1]["fuentes"]),
+                "El chat de tareas consulta datos reales por rol y cuenta",
+            )
+            consulta_obs = "/api/chat/consulta?" + urllib.parse.urlencode({
+                "pregunta": "¿Qué observaciones hay en este potrero?", "campanaId": operativo["id"]
+            })
+            chat_obs = movil.request(consulta_obs, bearer=token_campo)
+            check(
+                chat_obs[0] == 200 and any("Observación móvil" in f["detalle"] for f in chat_obs[1]["fuentes"])
+                and all(f["ruta"].endswith("/cuaderno") for f in chat_obs[1]["fuentes"])
+                and otro.request(consulta_obs)[0] == 404,
+                "El chat de observaciones cita el cuaderno y rechaza una campaña ajena",
+            )
+            check(
+                movil.request("/api/chat/potreros", bearer=token_campo)[0] == 200
+                and movil.request(consulta_tareas, "POST", {}, bearer=token_campo)[0] == 405
+                and "Análisis de fotos no disponible" in movil.request(
+                    "/api/chat/consulta?pregunta=analizar%20foto", bearer=token_campo
+                )[1]["texto"],
+                "El chat solo consulta y declara que no analiza fotos",
+            )
+            sin_asignar_id = sin_asignar[1]["id"]
+            sin_asignar_v = next(x for x in admin.request(cuadernoRuta)[1]["tareas"] if x["id"] == sin_asignar_id)
+            check(tecnico.request(
+                f"/api/tareas/{sin_asignar_id}/estado", "POST",
+                {"version": sin_asignar_v["version"], "estado": "Cancelada", "motivo": "Terminar prueba de chat"},
+                tecnicocsrf,
+            )[0] == 204, "Se cierra la tarea de prueba de permisos del chat")
             lista_movil = movil.request(captura, bearer=token_campo)[1]["tareas"]
             tarea_para_movil = next(t for t in lista_movil if t["id"] == movil_tarea["id"])
             ruta_jornada = f"/api/movil/tareas/{movil_tarea['id']}/jornadas"

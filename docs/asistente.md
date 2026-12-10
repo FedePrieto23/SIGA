@@ -1,21 +1,11 @@
-# Asistente de observaciones
+# Chat de SIGA
 
-El prototipo **Asistente (demo)** de Blazor y Expo usa la misma consulta autenticada de SIGA, `GET /api/asistente/demo`. Muestra una hoja ilustrada ficticia y tres textos fijos: qué se ve, qué no se puede concluir y qué revisar en campo. No analiza fotos reales, no llama a un modelo y no modifica los registros.
+El botón **Chat SIGA** abre un panel lateral en Blazor y una pantalla de chat en Expo. Ambos consultan la misma API autenticada y las mismas reglas de acceso que el directorio y el cuaderno. Se admiten preguntas de hasta 300 caracteres y se muestran hasta 20 fuentes por respuesta.
 
-Para activar visión real, el siguiente bloque debe implementar:
+- **¿Qué tareas me quedan?** Administración y agronomía consultan tareas vigentes que pueden gestionar. Operarios y contratistas consultan sus tareas asignadas. Las fuentes indican fecha, campo, potrero, campaña e instrucciones.
+- **¿Qué observaciones hay en este potrero?** Se elige un potrero autorizado o se toma el de la pantalla de campaña. Se consultan observaciones activas, con fecha operativa de Uruguay, descripción, cantidad de fotos y origen en el cuaderno.
+- El chat interpreta estas consultas en forma determinista, con datos actuales de SIGA. Si no reconoce la pregunta, ofrece las consultas disponibles. Es de lectura y no ejecuta modificaciones.
 
-- Selección de una foto guardada por su identificador. El servicio reutiliza `CatalogoService.Foto` para comprobar los permisos antes de leerla. La API reduce una copia a un máximo de 512 × 512 px y conserva el original con su huella.
-- Solicitud desde ambas interfaces a un único endpoint autenticado. Clave y modelo configurados solo en el servidor, sin incluirlos en Git ni en Expo. Desactivar llamadas si no hay una configuración aprobada.
-- Respuesta breve en tres apartados, sin señalar diagnósticos o tratamientos como hechos. La persona decide qué registrar. No se conceden herramientas para modificar tareas, observaciones ni costos.
-- Antes de enviar, reservar un cupo de uso en el servidor por usuario y día de Uruguay (por ejemplo, 10 consultas diarias), de forma atómica. Limitar longitud de entrada, una imagen por consulta y hasta 300 tokens de salida total. Registrar consumo y bloquear solicitudes al agotar el límite, sin guardar las imágenes en el historial del proveedor si permite desactivarlo.
+## Visión de fotos y costo
 
-## Estimación orientativa (USD)
-
-GPT-5.6 Luna admite visión y es una opción económica a evaluar. Para una imagen de 512 × 512 px hay 256 parches de 32 px. Con multiplicador 1,2 son hasta 308 tokens de imagen, más un presupuesto de 300 tokens de texto de entrada y 300 de salida. A USD 0,20 por millón de tokens de entrada y USD 1,20 de salida:
-
-- Una consulta: (608 × 0,20 + 300 × 1,20) / 1.000.000 = aproximadamente USD 0,000482.
-- 1.000 consultas: aproximadamente USD 0,48; 2 usuarios con 10 consultas diarias durante 30 días: aproximadamente USD 0,29.
-
-Los precios y la disponibilidad deben comprobarse al activar el modelo. El presupuesto supone una única imagen reducida, sin historial ni herramientas adicionales, e incluye los tokens de razonamiento dentro del límite de salida. La demo actual cuesta cero en llamadas al proveedor.
-
-Referencias: [modelo](https://developers.openai.com/api/docs/models/gpt-5.6-luna), [precios](https://developers.openai.com/api/docs/pricing), [cálculo de imágenes](https://developers.openai.com/api/docs/guides/images-vision).
+**Análisis de fotos no disponible.** Se retiró la hoja ficticia. La opción actual de chat de datos funciona sin servicios de IA externos y su consumo de tokens es cero. No se ha verificado una integración de visión gratuita que pueda utilizarse en el despliegue sin crear otra cuenta o clave. Una futura integración debe validar acceso a una foto guardada, usar una copia reducida y describir lo observable con límites claros, sin diagnosticar ni enviar evidencia real hasta disponer de autorización y condiciones de uso adecuadas.

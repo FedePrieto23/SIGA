@@ -1,6 +1,6 @@
 # SIGA — Plan de hosting
 
-Para la primera publicación, usaría **SQLite en un único servidor con disco persistente**, con Blazor y la API como procesos separados. Serviría ambos mediante un proxy inverso en el mismo dominio HTTPS. Expo apuntaría a esa URL pública. La [demo HTTPS](demo-compartida.md) ensaya esta topología usando el proxy de SIGA y una base de prueba.
+La publicación elegida es [Render Free y Supabase Free](render-supabase.md). El diseño anterior de **SQLite en un único servidor con disco persistente** queda como alternativa de ensayo local, con Blazor y la API como procesos separados. Serviría ambos mediante un proxy inverso en el mismo dominio HTTPS. Expo apuntaría a esa URL pública. La [demo HTTPS](demo-compartida.md) ensaya esta topología usando el proxy de SIGA y una base de prueba.
 
 ## Diseño
 
@@ -16,4 +16,4 @@ Para la primera publicación, usaría **SQLite en un único servidor con disco p
 | SQLite con disco persistente local | Primera entrega o piloto de un solo servidor. Conserva migraciones, consultas y respaldo de fotos actuales. | Mantener API y Blazor en el mismo host, vigilar espacio y contención de escritura, automatizar copias fuera del host y ensayar recuperación. |
 | Base administrada, por ejemplo PostgreSQL | Cuando hagan falta varias instancias, disponibilidad gestionada o más concurrencia de escritura. | Cambiar el proveedor de EF en ambos procesos, crear migraciones para ese motor, trasladar y cotejar datos y fotos. Probar concurrencia, tipos, fechas, permisos, respaldo y reversión de la migración. Dimensionar el volumen de fotos antes de decidir si llevarlas a almacenamiento de objetos. |
 
-La migración de proveedor, la publicación y la contratación quedan para una tanda autorizada. [Migraciones de EF Core con varios proveedores](https://learn.microsoft.com/ef/core/managing-schemas/migrations/providers)
+La configuración de ambos proveedores y las migraciones PostgreSQL están preparadas. El despliegue externo queda pendiente de aprobación. [Migraciones de EF Core con varios proveedores](https://learn.microsoft.com/ef/core/managing-schemas/migrations/providers)

@@ -6,7 +6,7 @@ import { guardarSesion, leerSesion } from './sesion';
 import { guardarPreparada, leerPreparada } from './campoLocal';
 import Observacion from './Observacion';
 import AvisosTareas from './AvisosTareas';
-import AsistenteDemo from './AsistenteDemo';
+import ChatSiga from './ChatSiga';
 
 function Boton({ texto, onPress, ocupado, secundario }) {
   return (
@@ -210,7 +210,7 @@ function Directorio() {
 
   return (
     <SafeAreaView style={estilos.pantalla}>
-      <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[estilos.contenido, sesion && { paddingBottom: 90 }]} keyboardShouldPersistTaps="handled">
         <View style={estilos.cabecera}>
           <Text style={estilos.marca}>
             SIGA<Text style={estilos.punto}>.</Text>
@@ -248,9 +248,6 @@ function Directorio() {
         )}
         {(ocupado || iniciando) && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
         {sesion && <AvisosTareas key={`avisos-${sesion.id}`} sesion={sesion} Boton={Boton} estilos={estilos} />}
-        {sesion && !empresa && !enCampo && (
-          <AsistenteDemo key={`asistente-${sesion.id}`} sesion={sesion} Boton={Boton} estilos={estilos} />
-        )}
         {sesion && (
           <Observacion
             key={sesion.id}
@@ -406,6 +403,10 @@ function Directorio() {
           </View>
         )}
       </ScrollView>
+      {sesion && (
+        <ChatSiga key={`chat-${sesion.id}`} sesion={sesion} potreroId={!enCampo ? potrero?.id : null}
+          campanaId={enCampo ? preparada?.id : null} Boton={Boton} estilos={estilos} />
+      )}
     </SafeAreaView>
   );
 }

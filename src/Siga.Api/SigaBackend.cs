@@ -11,7 +11,7 @@ namespace Siga.Api;
 
 public static class SigaBackend
 {
-    public static void AddSigaBackend(this IServiceCollection services, string databasePath)
+    public static void AddSigaBackend(this IServiceCollection services, string databasePath, string? postgres = null, bool render = false)
     {
         services.AddAuthentication(options =>
         {
@@ -26,6 +26,7 @@ public static class SigaBackend
             options.AccessDeniedPath = "/Account/AccessDenied";
             options.Cookie.Name = "SIGA.Session";
             options.Cookie.HttpOnly = true;
+            if (render) options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.SlidingExpiration = true;
         });
@@ -39,13 +40,24 @@ public static class SigaBackend
         });
         services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 
-        var keyProtection = services.AddDataProtection().SetApplicationName("SIGA").PersistKeysToFileSystem(
-            new DirectoryInfo(Path.Combine(Path.GetDirectoryName(databasePath)!, "keys")));
+        var keyProtection = services.AddDataProtection().SetApplicationName("SIGA");
+        if (string.IsNullOrWhiteSpace(postgres))
+        {
+            keyProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(Path.GetDirectoryName(databasePath)!, "keys")));
 
-        if (OperatingSystem.IsWindows())
-            keyProtection.ProtectKeysWithDpapi();
-        services.AddDbContextFactory<ApplicationDbContext>(options =>
-            options.UseSqlite($"Data Source={databasePath};Foreign Keys=True"));
+            if (OperatingSystem.IsWindows())
+                keyProtection.ProtectKeysWithDpapi();
+            services.AddDbContextFactory<ApplicationDbContext>(options =>
+                options.UseSqlite($"Data Source={databasePath};Foreign Keys=True"));
+        }
+        else
+        {
+            services.AddDbContextFactory<PostgresDbContext>(options => PostgresDbContext.Configurar(options, postgres));
+            services.AddSingleton<IDbContextFactory<ApplicationDbContext>, PostgresFactory>();
+            services.AddScoped<ApplicationDbContext>(sp => sp.GetRequiredService<PostgresDbContext>());
+            keyProtection.PersistKeysToDbContext<PostgresDbContext>();
+        }
+
         services.AddIdentityCore<ApplicationUser>(options =>
         {
             options.SignIn.RequireConfirmedAccount = true;

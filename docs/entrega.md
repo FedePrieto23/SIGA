@@ -39,8 +39,16 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
 - En Chromium con Expo web y una campaña abierta se simuló el error anterior, se recargó la app con la foto y ubicación guardadas, se reintentó sin conexión y se perdió la respuesta tras el envío aceptado. Al recargar con acceso a la API quedó una sola observación en Razor y la cola vacía. Se comprobó el mismo identificador, instante, JPEG y GPS.
 - Los estados de la app distinguen recepción confirmada, guardado local sin conexión y confirmación de un pendiente. Se verificó en Expo web una tarea nueva asignada desde Blazor, su aviso visible, la lectura y la ausencia de duplicados tras recargar. La consulta periódica se realiza con la app abierta. Las pruebas HTTP verifican permisos de operario, administrador y acceso anónimo. Push con la app cerrada queda pendiente de implementación y ensayo físico.
 - El ensayo HTTPS privado en Linux, con dos cuentas y orígenes de loopback, aplicó cinco migraciones y rechazó la contraseña conocida de la demo pública. Se verificaron el mismo dato y JPEG, el reinicio de ambos procesos y la integridad del respaldo. Falta el host aprobado y el ensayo por dos redes reales.
-- El asistente en Web y Expo web consulta la misma API autenticada y muestra una ilustración ficticia con respuesta predefinida. [Diseño y presupuesto para visión real](asistente.md). Las llamadas reales están desactivadas.
+- El prototipo de imagen ficticia se retiró y fue reemplazado por el [chat de datos](asistente.md).
 - Se actualizaron las dependencias ASP.NET Core/EF de la API a 10.0.16 y se verificó compilación con SDK 10.0.405, sin advertencias. Pasaron 87 comprobaciones de negocio, 142 HTTP con API separada, 141 en modo local y la exportación de Expo para web, Android e iOS.
+
+## Chat y despliegue gratuito
+
+- En Chromium, el panel lateral de Razor consultó tareas y observaciones reales desde el cuaderno sin navegar a otra página. En Expo web, el operario vio solo su tarea asignada, eligió un potrero y consultó los registros autorizados. La API rechazó campañas ajenas, usuarios anónimos y modificaciones por POST. La visión de fotos permanece no disponible.
+- Se aplicó la migración inicial PostgreSQL en un motor 17.12 local y se ejecutó la suite HTTP con API separada (146 comprobaciones). Las cinco migraciones SQLite se conservan y se repitió la suite local (145 HTTP, 146 HTTP con API separada y 87 de negocio). Compilación sin errores ni advertencias y exportación de Expo para web, Android e iOS.
+- Se ensayó la entrada `scripts/start-render.sh` sobre publicaciones Release con PostgreSQL, dos cuentas y dos orígenes de loopback, simulando la terminación HTTPS de un proxy. Dos envíos simultáneos con el mismo identificador produjeron una sola observación con foto y GPS. Se detuvieron ambos procesos y se levantaron desde otra carpeta sin archivos de datos. Persistieron el potrero, los bytes de la foto, la cookie, el bearer y la deduplicación. Se restauró un `pg_dump` en otra base local y coincidieron la huella de la foto, la migración y las claves de sesión.
+- Se repitió la regresión de Expo web con fecha nocturna, foto y GPS simulado, offline y pérdida de respuesta. Razor mostró un solo registro. La lógica del lanzador también pasó la simulación de IPv4, puertos y aislamiento de variables PostgreSQL.
+- El [plan Render Free y Supabase Free](render-supabase.md) queda preparado. Pendientes de aprobación y prueba real: cuentas y recursos Free, construcción de la imagen Docker en Render, TLS con Supabase, despertar tras suspensión, dos redes físicas y Expo Go en iPhone/Android.
 
 ## Ensayo en Windows
 
@@ -60,6 +68,8 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
 5. Comprobá que el aviso **Nueva tarea** aparezca al asignarla al operario desde Blazor con Expo abierto. Marcá como leído, recargá y verificá que no se repita.
 6. Con la cola anterior en **Para revisar** por el error de fecha, usá **Reintentar observación** al recuperar acceso a la misma URL y cuenta. Debe conservar la foto y el identificador del pendiente.
 7. Con conexión, abrí otra jornada y escribí sin guardar. En Blazor cambiá las instrucciones y tocá **Actualizar tareas** en Expo. Deben aparecer las instrucciones nuevas y mantenerse tu texto. Repetí con otra tarea que se cancele o reasigne mientras escribís. La app debe explicar la causa y deshabilitar **Guardar jornada** sin limpiar el formulario.
+
+8. Tocá **Chat SIGA** abajo a la derecha. Preguntá qué tareas te quedan y qué observaciones hay en el potrero de la campaña. Debe mostrar datos actuales y su fuente, con visión de fotos no disponible.
 
 ## Entrega
 

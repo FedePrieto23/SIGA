@@ -1,4 +1,5 @@
 using Siga.Web.Data;
+using Microsoft.AspNetCore.HttpOverrides;
 
 namespace Siga.Api;
 
@@ -9,8 +10,13 @@ public static class ApiProgram
         var builder = WebApplication.CreateBuilder(args);
         var configuredPath = builder.Configuration["Siga:DatabasePath"] ?? "Data/siga.db";
         var databasePath = Path.GetFullPath(configuredPath, builder.Environment.ContentRootPath);
-        Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-        builder.Services.AddSigaBackend(databasePath);
+        var render = builder.Configuration.GetValue<bool>("Siga:Render");
+        var postgres = builder.Configuration.GetConnectionString("SigaPostgres");
+        if (string.IsNullOrWhiteSpace(postgres))
+            Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+        if (render && string.IsNullOrWhiteSpace(postgres))
+            throw new InvalidOperationException("Render necesita la conexión PostgreSQL.");
+        builder.Services.AddSigaBackend(databasePath, postgres, render);
 
         var origenExpo = builder.Environment.IsDevelopment() ? builder.Configuration["Siga:ExpoWebOrigin"] : null;
 
@@ -18,9 +24,15 @@ public static class ApiProgram
             builder.Services.AddCors(opciones => opciones.AddDefaultPolicy(politica => politica
                 .WithOrigins(origenExpo).WithMethods("GET", "POST").WithHeaders("Content-Type", "Authorization")));
 
-        var app = builder.Build();
+        if (render)
+            builder.Services.Configure<ForwardedHeadersOptions>(options =>
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedProto);
 
-        if (!app.Environment.IsDevelopment())
+        var app = builder.Build();
+        // En Render la API recibe peticiones exclusivamente del proxy Web en loopback.
+        if (render) app.UseForwardedHeaders();
+
+        if (!app.Environment.IsDevelopment() && !render)
             app.UseHttpsRedirection();
         if (!string.IsNullOrWhiteSpace(origenExpo))
             app.UseCors();
@@ -29,6 +41,7 @@ public static class ApiProgram
         app.UseSigaErrors();
         app.UseAntiforgery();
         app.MapSigaApi();
+        app.MapGet("/healthz", () => Results.Ok(new { estado = "listo" }));
         // La web crea los usuarios de ejemplo. Solo un proceso debe cargar esos datos.
         await DatosDemostracion.Inicializar(app.Services, demo: false);
         await app.RunAsync();
