@@ -58,6 +58,30 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
 - Compilación sin errores ni advertencias. Pasaron 89 comprobaciones de negocio, 153 HTTP con SQLite y API separada, 152 en modo local y 153 HTTP con PostgreSQL. Se exportó Expo para web, Android e iOS. Quedan pendientes el ensayo físico de iPhone/Android y los avisos con la app cerrada.
 - La configuración de Render Free y Supabase Free se conserva sin cambios de plan ni publicación. Falta la aprobación para crear los recursos gratuitos, el arranque real tras suspensión y el ensayo desde dos redes.
 
+## Tanda 2: interfaz móvil y consultas naturales
+
+- Inicio muestra la campaña preparada con acción principal, tareas de esa
+  campaña, pendientes de la cola de este dispositivo y envíos confirmados
+  durante esta sesión. Trabajo de campo agrupa foto, vista previa y GPS;
+  Actualizar y Volver son acciones secundarias. La barra del chat no
+  superpone el formulario y se oculta al escribir fuera del chat.
+- En Expo web (Chromium, 390 × 844), se verificó el formulario con foto
+  ficticia y GPS simulado, el guardado offline, la sincronización al
+  reconectar y una única observación con foto accesible desde Blazor. Al
+  reducir el alto a 460 píxeles se comprobó que la entrada y Enviar del
+  chat siguen visibles. El teclado y la cámara físicos quedan pendientes.
+- La prueba HTTP con demo temporal verificó que «¿Me llegó alguna tarea
+  nueva?» devuelve las tareas autorizadas del operario, y que de dos
+  observaciones recibidas hace 3 y 10 minutos solo la primera aparece al
+  consultar hace 5 minutos; «recién» devuelve ambas. Se repitieron
+  las pruebas de permisos, POST, logs y confirmación de UUID propio.
+- 89 comprobaciones de negocio, 156 HTTP en SQLite local y 157 con API
+  separada; exportaciones Expo web, iOS y Android. Se conservó la
+  preparación PostgreSQL de la tanda anterior sin modificar su esquema.
+- El [modelo local evaluado](asistente.md#evaluación-de-modelo-de-lenguaje-solo-prueba-local)
+  no tuvo precisión suficiente; sigue activa la búsqueda por reglas, sin
+  llamadas a servicios externos.
+
 ## Ensayo en Windows
 
 1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-la-demo-en-windows) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.
@@ -77,7 +101,7 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
 6. Con la cola anterior en **Para revisar** por el error de fecha, usá **Reintentar observación** al recuperar acceso a la misma URL y cuenta. Debe conservar la foto y el identificador del pendiente.
 7. Con conexión, abrí otra jornada y escribí sin guardar. En Blazor cambiá las instrucciones y tocá **Actualizar tareas** en Expo. Deben aparecer las instrucciones nuevas y mantenerse tu texto. Repetí con otra tarea que se cancele o reasigne mientras escribís. La app debe explicar la causa y deshabilitar **Guardar jornada** sin limpiar el formulario.
 
-8. Tocá **Chat SIGA** abajo a la derecha. Preguntá por una descripción concreta (por ejemplo, «te llegó la observación prueba ofline»). Verificá que muestre solo las coincidencias, con ambas fechas y el potrero. Si está en la cola, debe aparecer aparte como pendiente. En Blazor, preguntá por observaciones recibidas «en estos minutos», abrí una fuente y comprobá que el chat siga abierto en la misma pestaña.
+8. En Inicio, comprobá la tarjeta de campaña y el resumen. Entrá a Trabajo de campo y escribí con el teclado abierto: el botón del chat no debe tapar controles. Abrí el chat y verificá que el teclado no tape la entrada ni Enviar. Preguntá «¿Me llegó alguna tarea nueva?» con el operario y «¿Qué observaciones te llegaron hace 5 minutos?». Tocá **Chat SIGA** abajo a la derecha. Preguntá por una descripción concreta (por ejemplo, «te llegó la observación prueba ofline»). Verificá que muestre solo las coincidencias, con ambas fechas y el potrero. Si está en la cola, debe aparecer aparte como pendiente. En Blazor, preguntá por observaciones recibidas «en estos minutos», abrí una fuente y comprobá que el chat siga abierto en la misma pestaña.
 
 ## Entrega
 

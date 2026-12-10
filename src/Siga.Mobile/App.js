@@ -8,15 +8,15 @@ import Observacion from './Observacion';
 import AvisosTareas from './AvisosTareas';
 import ChatSiga from './ChatSiga';
 
-function Boton({ texto, onPress, ocupado, secundario }) {
+function Boton({ texto, onPress, ocupado, secundario, ligero }) {
   return (
     <Pressable
       accessibilityRole="button"
       disabled={ocupado}
       onPress={onPress}
-      style={[estilos.boton, secundario && estilos.secundario, ocupado && estilos.desactivado]}
+      style={[estilos.boton, secundario && estilos.secundario, ligero && estilos.ligero, ocupado && estilos.desactivado]}
     >
-      <Text style={secundario ? estilos.textoSecundario : estilos.textoBoton}>{texto}</Text>
+      <Text style={secundario || ligero ? estilos.textoSecundario : estilos.textoBoton}>{texto}</Text>
     </Pressable>
   );
 }
@@ -24,7 +24,7 @@ function Boton({ texto, onPress, ocupado, secundario }) {
 function Actualizar({ texto, estado, ocupado, onPress }) {
   return (
     <View>
-      <Boton texto={texto} secundario ocupado={ocupado || estado?.pendiente} onPress={onPress} />
+      <Boton texto={texto} ligero ocupado={ocupado || estado?.pendiente} onPress={onPress} />
       <View style={estilos.actualizacion}>
         {estado?.pendiente && <ActivityIndicator size="small" color="#244437" />}
         <Text
@@ -39,12 +39,31 @@ function Actualizar({ texto, estado, ocupado, onPress }) {
   );
 }
 
+function ResumenCampo({ preparada, resumen }) {
+  return (
+    <View style={estilos.resumen}>
+      {[
+        ['Tareas', preparada ? (preparada.tareas?.length ?? 0) : '—', 'Campaña'],
+        ['Pendientes', resumen.pendientes ?? '—', 'Dispositivo'],
+        ['Enviados', resumen.enviados, 'Esta sesión'],
+      ].map(([nombre, valor, detalle]) => (
+        <View key={nombre} style={estilos.indicador}>
+          <Text style={estilos.indicadorNumero}>{valor}</Text>
+          <Text style={estilos.indicadorNombre}>{nombre}</Text>
+          <Text style={estilos.indicadorDetalle}>{detalle}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Directorio() {
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
   const [sesion, setSesion] = useState(null);
   const [iniciando, setIniciando] = useState(true);
   const [preparada, setPreparada] = useState(null);
+  const [resumen, setResumen] = useState({ pendientes: null, enviados: 0 });
   const [enCampo, setEnCampo] = useState(false);
   const [potrero, setPotrero] = useState(null);
   const [campanas, setCampanas] = useState([]);
@@ -94,6 +113,7 @@ function Directorio() {
     setPotrero(null);
     setCampanas([]);
     setPreparada(null);
+    setResumen({ pendientes: null, enviados: 0 });
     setEnCampo(false);
     setEmpresas([]);
     setEmpresa(null);
@@ -210,11 +230,12 @@ function Directorio() {
 
   return (
     <SafeAreaView style={estilos.pantalla}>
-      <ScrollView contentContainerStyle={[estilos.contenido, sesion && { paddingBottom: 90 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
         <View style={estilos.cabecera}>
-          <Text style={estilos.marca}>
-            SIGA<Text style={estilos.punto}>.</Text>
-          </Text>
+          <View style={estilos.identidad}>
+            <Text style={estilos.marca}>SIGA<Text style={estilos.punto}>.</Text></Text>
+            <Text style={estilos.lema}>CUADERNO DE CAMPO</Text>
+          </View>
           {token && <Boton texto="Salir" secundario ocupado={ocupado} onPress={() => salir()} />}
         </View>
         {(empresa || enCampo) && (
@@ -228,7 +249,7 @@ function Directorio() {
                     ? '‹ Establecimientos'
                     : '‹ Tus empresas'
             }
-            secundario
+            ligero
             ocupado={ocupado}
             onPress={volver}
           />
@@ -241,12 +262,14 @@ function Directorio() {
               empresa?.nombre ??
               (token ? 'Tus empresas' : 'Ingresar a SIGA'))}
         </Text>
+        {token && !enCampo && !empresa && <Text style={estilos.detalle}>Inicio · Tu actividad en el campo</Text>}
         {!!error && (
           <Text accessibilityRole="alert" style={estilos.error}>
             {error}
           </Text>
         )}
         {(ocupado || iniciando) && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
+        {token && !enCampo && !empresa && <ResumenCampo preparada={preparada} resumen={resumen} />}
         {sesion && <AvisosTareas key={`avisos-${sesion.id}`} sesion={sesion} Boton={Boton} estilos={estilos} />}
         {sesion && (
           <Observacion
@@ -256,6 +279,7 @@ function Directorio() {
             visible={enCampo}
             alVencer={() => salir(true)}
             alActualizar={actualizarTareas}
+            alResumen={setResumen}
             Actualizar={Actualizar}
             estadoTareas={estadoDe(`tareas-${preparada?.id}`)}
             Boton={Boton}
@@ -263,12 +287,19 @@ function Directorio() {
           />
         )}
         {token && !enCampo && (
-          <Boton
-            texto={preparada ? 'Continuar en campo' : 'Pendientes de campo'}
-            secundario
-            ocupado={ocupado}
-            onPress={() => setEnCampo(true)}
-          />
+          <View style={estilos.campanaCard}>
+            <Text style={estilos.antetitulo}>{preparada ? 'CAMPAÑA PREPARADA' : 'TRABAJO DE CAMPO'}</Text>
+            <Text style={estilos.subtitulo}>{preparada?.campana ?? 'Prepará tu próxima salida'}</Text>
+            <Text style={estilos.detalle}>
+              {preparada ? `${preparada.establecimiento} · ${preparada.potrero}` : 'Elegí una empresa y un potrero para preparar una campaña.'}
+            </Text>
+            <Boton
+              texto={preparada ? 'Continuar en campo' : 'Pendientes de campo'}
+              secundario={!preparada}
+              ocupado={ocupado}
+              onPress={() => setEnCampo(true)}
+            />
+          </View>
         )}
         {iniciando || enCampo ? null : !token ? (
           <View style={estilos.formulario}>
@@ -420,15 +451,28 @@ export default function App() {
 }
 
 const estilos = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: '#efeddf' },
-  contenido: { padding: 24, gap: 16, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  cabecera: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  marca: { color: '#233f31', fontSize: 38, fontWeight: '900' },
-  punto: { color: '#a33e27' },
-  titulo: { color: '#233f31', fontSize: 32, fontWeight: '700' },
+  pantalla: { flex: 1, backgroundColor: '#f3f1e6' },
+  contenido: { padding: 18, gap: 14, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  cabecera: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#244437', borderRadius: 16, padding: 16, gap: 8 },
+  identidad: { flex: 1 },
+  lema: { color: '#e2e7ce', fontSize: 10, fontWeight: '700', letterSpacing: 1.3 },
+  marca: { color: '#fffdf3', fontSize: 34, fontWeight: '900' },
+  punto: { color: '#f0ab7f' },
+  titulo: { color: '#233f31', fontSize: 29, fontWeight: '700' },
   subtitulo: { color: '#233f31', fontSize: 21, fontWeight: '700' },
   lista: { gap: 12 },
   formulario: { gap: 10 },
+  resumen: { flexDirection: 'row', gap: 7 },
+  indicador: { flex: 1, backgroundColor: '#fffdf5', borderColor: '#d3d6c3', borderWidth: 1, borderRadius: 12, padding: 10, gap: 3 },
+  indicadorNumero: { color: '#244437', fontSize: 25, fontWeight: '800' },
+  indicadorNombre: { color: '#244437', fontSize: 13, fontWeight: '700' },
+  indicadorDetalle: { color: '#465044', fontSize: 11 },
+  campanaCard: { backgroundColor: '#e3e9d9', borderColor: '#c3cdb7', borderWidth: 1, borderRadius: 16, padding: 15, gap: 10 },
+  antetitulo: { color: '#3b5a42', fontWeight: '800', fontSize: 11, letterSpacing: 1 },
+  panel: { backgroundColor: '#fffdf5', borderColor: '#d3d6c3', borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  evidencia: { backgroundColor: '#edf0e3', borderRadius: 12, padding: 10, gap: 8 },
+  fotoVista: { height: 136, width: '100%', borderRadius: 8 },
+  ligero: { backgroundColor: 'transparent', borderWidth: 0, alignSelf: 'flex-start', paddingHorizontal: 4 },
   etiqueta: { color: '#26392d', fontSize: 16, fontWeight: '600' },
   campo: {
     backgroundColor: '#fbfaf4',
@@ -441,9 +485,9 @@ const estilos = StyleSheet.create({
     fontSize: 16,
   },
   boton: {
-    backgroundColor: '#a33e27',
-    borderRadius: 6,
-    minHeight: 46,
+    backgroundColor: '#244437',
+    borderRadius: 10,
+    minHeight: 48,
     padding: 12,
     justifyContent: 'center',
   },
@@ -453,7 +497,7 @@ const estilos = StyleSheet.create({
   textoSecundario: { color: '#233f31', fontWeight: '600', fontSize: 16 },
   tarjeta: {
     backgroundColor: '#fbfaf4',
-    borderRadius: 6,
+    borderRadius: 12,
     borderLeftWidth: 4,
     borderLeftColor: '#657f56',
     padding: 14,

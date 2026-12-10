@@ -46,6 +46,7 @@ export default function Observacion({
   visible,
   alVencer,
   alActualizar,
+  alResumen,
   Actualizar,
   estadoTareas,
   Boton,
@@ -57,6 +58,8 @@ export default function Observacion({
   const [foto, setFoto] = useState(null);
   const [ubicacion, setUbicacion] = useState(null);
   const [pendientes, setPendientes] = useState([]);
+  const [colaCargada, setColaCargada] = useState(false);
+  const [enviadosSesion, setEnviadosSesion] = useState(0);
   const [aviso, setAviso] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -89,6 +92,7 @@ export default function Observacion({
     (async () => {
       const lista = await leerPendientes(sesion.id);
       setPendientes(lista);
+      setColaCargada(true);
       const enviables = lista.filter((pendiente) => !pendiente.revision);
       if (!enviables.length) {
         setEstadoEnvio((actual) =>
@@ -127,6 +131,7 @@ export default function Observacion({
         }
         await confirmarPendiente(sesion.id, pendiente.datos.operacionId);
         enviados++;
+        setEnviadosSesion((cantidad) => cantidad + 1);
         if (!nuevos.current.delete(pendiente.datos.operacionId)) recuperados++;
         if (pendiente.tareaId) jornadas++;
         setPendientes((actuales) =>
@@ -176,6 +181,10 @@ export default function Observacion({
       clearTimeout(reintento.current);
     };
   }, [sesion.id, sesion.token]);
+
+  useEffect(() => {
+    alResumen({ pendientes: colaCargada ? pendientes.length : null, enviados: enviadosSesion });
+  }, [colaCargada, pendientes.length, enviadosSesion, alResumen]);
 
   useEffect(() => {
     setDescripcion('');
@@ -332,6 +341,7 @@ export default function Observacion({
       });
       if (estado.estado === 'Recibida') {
         await confirmarPendiente(sesion.id, operacion);
+        setEnviadosSesion((cantidad) => cantidad + 1);
         setPendientes((actuales) => actuales.filter((p) => p.datos.operacionId !== operacion));
         setEstadoEnvio('sincronizado');
         setAviso('La jornada ya figura en SIGA.');
@@ -365,7 +375,8 @@ export default function Observacion({
   return (
     <View style={estilos.lista}>
       {campana && (
-        <View style={estilos.formulario}>
+        <View style={estilos.campanaCard}>
+          <Text style={estilos.antetitulo}>CAMPAÑA ACTIVA</Text>
           <Text style={estilos.detalle}>
             {campana.establecimiento} · {campana.potrero}
           </Text>
@@ -375,7 +386,7 @@ export default function Observacion({
         </View>
       )}
       {campana && campana.puedeObservar !== false && (
-        <View style={estilos.formulario}>
+        <View style={estilos.panel}>
           <Text accessibilityRole="header" style={estilos.subtitulo}>
             Observación
           </Text>
@@ -388,31 +399,36 @@ export default function Observacion({
             value={descripcion}
             onChangeText={setDescripcion}
           />
-          <Boton
-            texto={Platform.OS === 'web' ? 'Adjuntar foto' : 'Sacar foto'}
-            secundario
-            ocupado={ocupado}
-            onPress={tomarFoto}
-          />
-          {foto && (
-            <Image
-              accessibilityLabel="Vista previa de la foto"
-              source={{ uri: foto.uri }}
-              style={{ height: 160, width: '100%' }}
-              resizeMode="contain"
+          <View style={estilos.evidencia}>
+            <Text style={estilos.etiqueta}>Evidencia de campo</Text>
+            <Text style={estilos.detalle}>{foto ? 'Foto lista para guardar' : 'Foto pendiente'}</Text>
+            <Boton
+              texto={Platform.OS === 'web' ? 'Adjuntar foto' : 'Sacar foto'}
+              secundario
+              ocupado={ocupado}
+              onPress={tomarFoto}
             />
-          )}
-          <Boton texto="Usar mi ubicación" secundario ocupado={ocupado} onPress={tomarUbicacion} />
-          {ubicacion && (
-            <Text style={estilos.detalle}>
-              Ubicación registrada: {ubicacion.latitud.toFixed(5)}, {ubicacion.longitud.toFixed(5)}
-            </Text>
-          )}
+            {foto && (
+              <Image
+                accessibilityLabel="Vista previa de la foto"
+                source={{ uri: foto.uri }}
+                style={estilos.fotoVista}
+                resizeMode="contain"
+              />
+            )}
+            <Text style={estilos.detalle}>{ubicacion ? 'GPS listo para guardar' : 'Ubicación pendiente'}</Text>
+            <Boton texto="Usar mi ubicación" secundario ocupado={ocupado} onPress={tomarUbicacion} />
+            {ubicacion && (
+              <Text style={estilos.detalle}>
+                Ubicación registrada: {ubicacion.latitud.toFixed(5)}, {ubicacion.longitud.toFixed(5)}
+              </Text>
+            )}
+          </View>
           <Boton texto="Guardar observación" ocupado={ocupado} onPress={guardar} />
         </View>
       )}
       {campana && (
-        <View style={estilos.formulario}>
+        <View style={estilos.panel}>
           <Text accessibilityRole="header" style={estilos.subtitulo}>
             Jornadas de trabajo
           </Text>

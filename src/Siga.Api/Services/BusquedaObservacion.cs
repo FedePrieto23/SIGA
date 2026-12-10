@@ -19,6 +19,21 @@ public static class BusquedaObservacion
     public static string[] Terminos(string texto) =>
         Palabras(Regex.Replace(Normalizar(texto), @"\b\d+\s+minutos?\b", "")).Where(p => !PalabrasConsulta.Contains(p) && p != "potrero" && p != "campana").Distinct().ToArray();
 
+    public static bool ConsultaTareas(string normalizado) =>
+        Regex.IsMatch(normalizado, @"\b(tareas?)\b") && !Regex.IsMatch(normalizado, @"\b(observaciones|observacion)\b");
+
+    public static int? MinutosRecientes(string normalizado)
+    {
+        var explicito = Regex.Match(normalizado, @"\b(?:hace|ultimos?)\s+(\d+)\s+minutos?\b");
+        if (explicito.Success)
+        {
+            if (!int.TryParse(explicito.Groups[1].Value, out var minutos) || minutos < 1 || minutos > 1440)
+                throw new ReglaException("Indicá una ventana de entre 1 y 1440 minutos.");
+            return minutos;
+        }
+        return Reciente(normalizado) ? 15 : null;
+    }
+
     public static bool Reciente(string normalizado) =>
         Regex.IsMatch(normalizado, @"\b(recien|recientes?|ultimas?|ultimos?)\b") ||
         normalizado.Contains("estos minutos") || normalizado.Contains("hace poco") || normalizado.Contains("hace unos minutos") || Regex.IsMatch(normalizado, @"\bhace\s+\d+\s+minutos?\b");

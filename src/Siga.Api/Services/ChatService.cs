@@ -35,7 +35,11 @@ public partial class CatalogoService
         if (Regex.IsMatch(texto, @"\b(analiz\w*|diagnostic\w*|describ\w*)\b") &&
             (texto.Contains("foto") || texto.Contains("imagen") || texto.Contains("diagnostic")))
             return new("Análisis de fotos no disponible. Podés consultar las observaciones registradas.", []);
-        var reciente = BusquedaObservacion.Reciente(texto);
+        if (BusquedaObservacion.ConsultaTareas(texto))
+            return await TareasChat(actor);
+
+        var minutos = BusquedaObservacion.MinutosRecientes(texto);
+        var reciente = minutos.HasValue;
         var observacion = texto.Contains("observacion") || texto.Contains("llego") ||
             texto.Contains("recib") || texto.Contains("envi") || reciente || texto.Contains("buscar");
         if (!observacion && (texto.Contains("tarea") || texto.Contains("pendientes")))
@@ -81,7 +85,7 @@ public partial class CatalogoService
 
         var ahora = DateTime.UtcNow;
         var encontrados = registros.Where(r =>
-            (!reciente || (r.Evento.FechaRecepcionUtc >= ahora.AddMinutes(-15) && r.Evento.FechaRecepcionUtc <= ahora)) &&
+            (!reciente || (r.Evento.FechaRecepcionUtc >= ahora.AddMinutes(-minutos!.Value) && r.Evento.FechaRecepcionUtc <= ahora)) &&
             (terminos.Length == 0 || BusquedaObservacion.Coincide(r.Evento.Descripcion, terminos)))
             .OrderByDescending(r => r.Evento.FechaRecepcionUtc).ThenByDescending(r => r.Evento.Id).ToList();
 
@@ -92,7 +96,7 @@ public partial class CatalogoService
             FechaOperativa.EnUruguay(r.Evento.FechaOcurrencia).ToString("dd/MM/yyyy HH:mm:ss"),
             FechaOperativa.RecepcionEnUruguay(r.Evento.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss"))).ToList();
 
-        var ventana = reciente ? "En los últimos 15 minutos (por recepción del servidor)" : "En tus registros autorizados";
+        var ventana = reciente ? $"En los últimos {minutos} minutos (por recepción del servidor)" : "En tus registros autorizados";
         var respuesta = encontrados.Count switch
         {
             0 => $"{ventana} no encontré observaciones que coincidan. No puedo confirmar ese envío.",

@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { pedir } from './api';
@@ -9,6 +9,10 @@ import { buscarPendientes, fechaUruguay } from './chatBusqueda';
 
 export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos }) {
   const [abierto, setAbierto] = useState(false);
+  const [teclado, setTeclado] = useState(false);
+  const [escribiendo, setEscribiendo] = useState(false);
+  const { height } = useWindowDimensions();
+  const compacto = escribiendo || height < 560;
   const [pregunta, setPregunta] = useState('');
   const [mensajes, setMensajes] = useState([]);
   const [potreros, setPotreros] = useState([]);
@@ -18,6 +22,31 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
   const [error, setError] = useState('');
   const scroll = useRef(null);
   const enviando = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const enfocado = () => setTeclado(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName));
+      const alSalir = () => requestAnimationFrame(enfocado);
+      document.addEventListener('focusin', enfocado);
+      document.addEventListener('focusout', alSalir);
+      return () => {
+        document.removeEventListener('focusin', enfocado);
+        document.removeEventListener('focusout', alSalir);
+      };
+    }
+    const mostrar = Keyboard.addListener('keyboardDidShow', () => setTeclado(true));
+    const ocultar = Keyboard.addListener('keyboardDidHide', () => setTeclado(false));
+    return () => {
+      mostrar.remove();
+      ocultar.remove();
+    };
+  }, []);
+
+  function cerrar() {
+    Keyboard.dismiss();
+    setEscribiendo(false);
+    setAbierto(false);
+  }
 
   async function abrir() {
     setAbierto(true);
@@ -66,17 +95,21 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
 
   return (
     <>
-      <Pressable accessibilityRole="button" style={chat.boton} onPress={abrir}>
-        <Text style={chat.botonTexto}>◌  Chat SIGA</Text>
-      </Pressable>
-      <Modal visible={abierto} animationType="slide" onRequestClose={() => setAbierto(false)}>
+      {!abierto && !teclado && (
+        <View style={chat.barra}>
+          <Pressable accessibilityRole="button" style={chat.boton} onPress={abrir}>
+            <Text style={chat.botonTexto}>◌  Chat SIGA</Text>
+          </Pressable>
+        </View>
+      )}
+      <Modal visible={abierto} animationType="slide" onRequestClose={cerrar}>
         <SafeAreaView style={chat.pantalla}>
           <KeyboardAvoidingView style={chat.cuerpo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <View style={chat.cabecera}>
               <View><Text style={estilos.subtitulo}>Chat SIGA</Text><Text style={estilos.detalle}>Consultas de tus registros</Text></View>
-              <Boton texto="Cerrar chat" secundario onPress={() => setAbierto(false)} />
+              <Boton texto="Cerrar chat" secundario onPress={cerrar} />
             </View>
-            <View style={chat.contexto}>
+            {!compacto && <View style={chat.contexto}>
               <Text style={estilos.detalle}>Potrero para las observaciones</Text>
               <Boton texto={seleccion?.nombre ?? 'Usar potrero actual / elegir'} secundario onPress={() => setElegir(!elegir)} />
               {elegir && (
@@ -89,7 +122,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                 </ScrollView>
               )}
               <Text style={estilos.detalle}>Análisis de fotos no disponible.</Text>
-            </View>
+            </View>}
             <ScrollView ref={scroll} style={chat.mensajes} contentContainerStyle={chat.contenido}
               keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
               <Text style={chat.respuesta}>Buscá una observación por descripción o las recibidas en los últimos 15 minutos.</Text>
@@ -133,14 +166,14 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
               ))}
               {ocupado && <Text accessibilityLiveRegion="polite" style={chat.respuesta}>Consultando SIGA…</Text>}
             </ScrollView>
-            <View style={chat.sugerencias}>
+            {!compacto && <View style={chat.sugerencias}>
               <Boton texto="Mis tareas" secundario ocupado={ocupado} onPress={() => consultar('¿Qué tareas me quedan?')} />
               <Boton texto="Observaciones" secundario ocupado={ocupado} onPress={() => consultar('¿Qué observaciones hay en este potrero?')} />
-            </View>
+            </View>}
             {!!error && <Text style={estilos.error}>{error}</Text>}
             <View style={chat.formulario}>
               <TextInput accessibilityLabel="Escribí tu pregunta" placeholder="Escribí tu pregunta…" maxLength={300}
-                style={[estilos.campo, chat.entrada]} value={pregunta} onChangeText={setPregunta} onSubmitEditing={() => consultar(pregunta)} />
+                style={[estilos.campo, chat.entrada]} onFocus={() => setEscribiendo(true)} onBlur={() => setEscribiendo(false)} value={pregunta} onChangeText={setPregunta} onSubmitEditing={() => consultar(pregunta)} />
               <Boton texto="Enviar" ocupado={ocupado || !pregunta.trim()} onPress={() => consultar(pregunta)} />
             </View>
           </KeyboardAvoidingView>
@@ -151,14 +184,15 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
 }
 
 const chat = StyleSheet.create({
-  boton: { position: 'absolute', right: 18, bottom: 18, borderRadius: 40, backgroundColor: '#244437', padding: 15, elevation: 5 },
+  barra: { alignItems: 'flex-end', paddingHorizontal: 18, paddingVertical: 8, borderTopWidth: 1, borderColor: '#d3d3bf' },
+  boton: { minHeight: 48, justifyContent: 'center', borderRadius: 40, backgroundColor: '#244437', paddingHorizontal: 16, elevation: 3 },
   botonTexto: { color: '#fff', fontWeight: 'bold' },
   pantalla: { flex: 1, backgroundColor: '#f5f3e8' },
   cuerpo: { flex: 1, padding: 12, gap: 8 },
   cabecera: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   contexto: { gap: 4, paddingBottom: 6, borderBottomWidth: 1, borderColor: '#d3d3bf' },
   selector: { maxHeight: 150 },
-  mensajes: { flex: 1 },
+  mensajes: { flex: 1, minHeight: 0 },
   contenido: { gap: 8, paddingVertical: 8 },
   grupo: { gap: 6 },
   pregunta: { alignSelf: 'flex-end', backgroundColor: '#244437', color: '#fff', padding: 10, borderRadius: 10 },

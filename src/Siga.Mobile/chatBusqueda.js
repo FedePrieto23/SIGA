@@ -34,6 +34,7 @@ function coincidePalabra(a, b) {
 
 export function buscarPendientes(lista, pregunta, potreroId, campanaId, limitarPotrero) {
   const texto = normalizar(pregunta);
+  if (/\b(tareas?)\b/.test(texto) && !/\b(observaciones|observacion)\b/.test(texto)) return [];
   const reciente = /\b(recien|recientes?|ultimas?|ultimos?)\b/.test(texto) ||
     texto.includes('estos minutos') || texto.includes('hace poco') || texto.includes('hace unos minutos') || /\bhace\s+\d+\s+minutos?\b/.test(texto);
   if (!reciente && !/(observacion|llego|recib|envi|buscar)/.test(texto)) return [];

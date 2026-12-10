@@ -727,6 +727,10 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 and any("Trabajo asignado para móvil" in f["detalle"] for f in chat_operario[1]["fuentes"]),
                 "El chat de tareas requiere CSRF web o Bearer y consulta datos reales por rol",
             )
+            nuevas = movil.request(ruta_chat, "POST", {"pregunta": "¿Me llegó alguna tarea nueva?"}, bearer=token_campo)
+            check(nuevas[0] == 200 and nuevas[1]["fuentes"] == chat_operario[1]["fuentes"]
+                  and "tareas vigentes" in nuevas[1]["texto"],
+                  "La consulta natural de tarea nueva muestra solamente las tareas asignadas")
             consulta_obs = {"pregunta": "¿Qué observaciones hay en este potrero?", "campanaId": operativo["id"]}
             chat_obs = movil.request(ruta_chat, "POST", consulta_obs, bearer=token_campo)
             check(
@@ -773,6 +777,42 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 "15 minutos" in reciente["texto"] and any("Prueba Offline 1" in f["titulo"] for f in reciente["fuentes"]),
                 "La consulta reciente usa recepción del servidor y no exige elegir potrero",
             )
+            if "--postgres" not in sys.argv:
+                # Solo ajustamos fechas de recepción en la SQLite temporal de este ensayo.
+                import sqlite3
+                from datetime import timezone
+                ids = (primera[1]["id"], segunda[1]["id"])
+                with sqlite3.connect(Path(temp) / "checks.db") as db:
+                    anteriores = db.execute(
+                        'SELECT Id, FechaRecepcionUtc FROM Eventos'
+                    ).fetchall()
+                    ahora_prueba = datetime.now(timezone.utc).replace(tzinfo=None)
+                    db.execute('UPDATE Eventos SET FechaRecepcionUtc = ?',
+                               ((ahora_prueba - timedelta(minutes=30)).isoformat(sep=" "),))
+                    for registro, minutos in zip(ids, (3, 10)):
+                        db.execute('UPDATE Eventos SET FechaRecepcionUtc = ? WHERE Id = ?',
+                                   ((ahora_prueba - timedelta(minutes=minutos)).isoformat(sep=" "), registro))
+                try:
+                    cinco = movil.request(ruta_chat, "POST", {
+                        "pregunta": "¿Qué observaciones te llegaron hace 5 minutos?"
+                    }, bearer=token_campo)[1]
+                    recien = movil.request(ruta_chat, "POST", {
+                        "pregunta": "¿Qué observaciones te llegaron recién?"
+                    }, bearer=token_campo)[1]
+                    rutas_cinco = {f["ruta"].split("#")[-1] for f in cinco["fuentes"]}
+                    rutas_recien = {f["ruta"].split("#")[-1] for f in recien["fuentes"]}
+                    check("5 minutos" in cinco["texto"] and rutas_cinco == {f"observacion-{ids[0]}"},
+                          "Hace 5 minutos: incluye recepción de hace 3, excluye la de hace 10")
+                    check("15 minutos" in recien["texto"] and
+                          rutas_recien == {f"observacion-{i}" for i in ids},
+                          "Recién conserva 15 minutos y encuentra ambas recepciones ficticias")
+                finally:
+                    with sqlite3.connect(Path(temp) / "checks.db") as db:
+                        db.executemany('UPDATE Eventos SET FechaRecepcionUtc = ? WHERE Id = ?',
+                                       [(fecha, i) for i, fecha in anteriores])
+            check(movil.request(ruta_chat, "POST", {
+                "pregunta": "observaciones hace 0 minutos"
+            }, bearer=token_campo)[0] == 400, "La ventana explícita inválida no se amplía silenciosamente")
             secreto = "te llegó la observación PRIVADOCONSULTA" + str(uuid4()).replace("-", "")
             inexistente = movil.request(ruta_chat, "POST", {"pregunta": secreto}, bearer=token_campo)[1]
             check(not inexistente["fuentes"] and "No puedo confirmar" in inexistente["texto"],
