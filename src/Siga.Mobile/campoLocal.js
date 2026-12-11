@@ -12,7 +12,10 @@ export async function leerPreparada(cuenta) {
 }
 
 export function guardarPreparada(cuenta, campana) {
-  return AsyncStorage.setItem(prefijo(cuenta) + 'campana', JSON.stringify(campana));
+  return AsyncStorage.multiSet([
+    [prefijo(cuenta) + 'campana', JSON.stringify(campana)],
+    [prefijo(cuenta) + 'campana.' + campana.id, JSON.stringify(campana)],
+  ]);
 }
 
 export async function leerPendientes(cuenta) {
@@ -46,4 +49,21 @@ export async function leerAvisosLeidos(cuenta) {
 
 export function guardarAvisosLeidos(cuenta, ids) {
   return AsyncStorage.setItem(prefijo(cuenta) + 'avisos-leidos', JSON.stringify(ids));
+}
+
+export async function leerCampanaGuardada(cuenta, id) {
+  const raw = await AsyncStorage.getItem(prefijo(cuenta) + 'campana.' + id);
+  if (raw) return JSON.parse(raw);
+
+  const actual = await leerPreparada(cuenta);
+  return actual?.id === id ? actual : null;
+}
+
+export async function leerTareasAsignadas(cuenta) {
+  const raw = await AsyncStorage.getItem(prefijo(cuenta) + 'tareas-asignadas');
+  return raw ? JSON.parse(raw) : null;
+}
+
+export function guardarTareasAsignadas(cuenta, datos) {
+  return AsyncStorage.setItem(prefijo(cuenta) + 'tareas-asignadas', JSON.stringify(datos));
 }

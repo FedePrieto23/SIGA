@@ -33,6 +33,7 @@ let uid = localStorage.getItem('siga.campo.cuenta'),
   recursos = [],
   cola = [];
 let listoSinRed = false;
+let temporizadorEnvio = null;
 class ErrorApi extends Error {
   constructor(status, message) {
     super(message);
@@ -41,39 +42,53 @@ class ErrorApi extends Error {
 }
 
 async function api(url, options = {}) {
-  let r;
+  const controlador = new AbortController();
+  const limite = setTimeout(() => controlador.abort(), location.protocol === 'https:' ? 90000 : 15000);
 
   try {
-    r = await fetch(url, { credentials: 'same-origin', ...options });
-  } catch {
-    throw new ErrorApi(0, 'Sin respuesta del servidor. Lo guardado sigue en este dispositivo.');
-  }
-  if (!r.ok) {
-    if ([502, 503, 504].includes(r.status))
-      throw new ErrorApi(
-        r.status,
-        'No se pudo conectar con la API de SIGA. Los pendientes siguen en este dispositivo.',
-      );
-
-    let d;
+    let r;
 
     try {
-      d = await r.json();
-    } catch {}
+      r = await fetch(url, { credentials: 'same-origin', ...options, signal: controlador.signal });
+    } catch {
+      throw new ErrorApi(0, 'Sin respuesta del servidor. Lo guardado sigue en este dispositivo.');
+    }
 
-    throw new ErrorApi(
-      r.status,
-      r.status === 401
-        ? 'Volvé a iniciar sesión para sincronizar.'
-        : d?.mensaje ||
-          Object.values(d?.errors || {})
-            .flat()
-            .join(' ') ||
-          'No se pudo completar el envío.',
-    );
+    if (!r.ok) {
+      if ([502, 503, 504].includes(r.status))
+        throw new ErrorApi(
+          r.status,
+          'No se pudo conectar con la API de SIGA. Los pendientes siguen en este dispositivo.',
+        );
+
+      let d;
+
+      try {
+        d = await r.json();
+      } catch {}
+
+      throw new ErrorApi(
+        r.status,
+        r.status === 401
+          ? 'Volvé a iniciar sesión para sincronizar.'
+          : d?.mensaje ||
+            Object.values(d?.errors || {})
+              .flat()
+              .join(' ') ||
+            'No se pudo completar el envío.',
+      );
+    }
+
+    if (r.status === 204) return null;
+
+    try {
+      return await r.json();
+    } catch {
+      throw new ErrorApi(0, 'SIGA no devolvió una respuesta válida. Los pendientes siguen guardados.');
+    }
+  } finally {
+    clearTimeout(limite);
   }
-
-  return r.status === 204 ? null : r.json();
 }
 
 const cuaderno = () =>
@@ -129,11 +144,26 @@ async function mostrar() {
       ),
     );
   }
-  if ([...$('campaign').options].some((o) => o.value === anterior)) $('campaign').value = anterior;
+  if (anterior) $('campaign').value = anterior;
 
   $('work').hidden = !$('campaign').options.length;
   await llenarOpciones();
   await mostrarCola();
+}
+
+function restaurarOpcion(select, valor) {
+  const opciones = [...select.options];
+
+  if (opciones.some((o) => o.value === valor)) {
+    select.value = valor;
+    return;
+  }
+  if (!valor.startsWith('local:')) return;
+
+  const operacion = cola.find((o) => o.id === valor.slice(6) && o.estado === 'enviado');
+  const confirmado = String(operacion?.servidorId ?? '');
+
+  if (opciones.some((o) => o.value === confirmado)) select.value = confirmado;
 }
 
 async function llenarOpciones() {
@@ -159,8 +189,9 @@ async function llenarOpciones() {
       !c.tareas.some((t) => t.id === o.servidorId),
   ))
     $('task').add(new Option(o.body.tipo + ' · guardada en este dispositivo', 'local:' + o.id));
-  if ([...$('task').options].some((o) => o.value === elegida)) $('task').value = elegida;
+  restaurarOpcion($('task'), elegida);
 
+  const origenElegido = $('origin').value;
   $('origin').replaceChildren(new Option('Trabajo sin evento previo', ''));
 
   for (const e of c.eventos.filter((e) => e.activo))
@@ -171,9 +202,13 @@ async function llenarOpciones() {
   ))
     $('origin').add(new Option(o.body.tipo + ' · guardado en este dispositivo', 'local:' + o.id));
 
+  restaurarOpcion($('origin'), origenElegido);
+
+  const cuentaElegida = $('assigned').value;
   $('assigned').replaceChildren(new Option('Registra administración o agronomía', ''));
 
   for (const u of c.usuarios) $('assigned').add(new Option(u.nombre + ' · ' + u.rol, u.id));
+  if ([...$('assigned').options].some((o) => o.value === cuentaElegida)) $('assigned').value = cuentaElegida;
   if (!c.puedeRegistrar && modo === 'evento') modo = 'jornada';
   if (!c.puedeGestionar && modo === 'tarea') modo = c.puedeRegistrar ? 'evento' : 'jornada';
 
@@ -480,6 +515,7 @@ form.onsubmit = async (e) => {
     restablecer();
     await mostrar();
     msg('Guardado en este dispositivo, incluidas las fotos. Pendiente de confirmación del servidor.');
+    programarEnvio(1500);
   } catch (error) {
     msg('No se confirmó el guardado: ' + error.message + ' El formulario sigue disponible.');
   } finally {
@@ -600,7 +636,8 @@ async function revisarJornada(o) {
     o.error = null;
     await guardar('operaciones', o);
     await mostrarCola();
-    msg('Versión revisada. Pulsá Sincronizar pendientes para enviarla.');
+    msg('Versión revisada. Se intentará enviar automáticamente.');
+    programarEnvio(1500);
   } catch (e) {
     msg(e.message);
   }
@@ -616,13 +653,44 @@ function idConfirmado(respuesta) {
   return respuesta.id;
 }
 
-async function sincronizar() {
-  if (ocupado || !uid) return;
+function falloTemporal(codigo) {
+  return codigo === 0 || codigo === 408 || codigo === 429 || codigo >= 500;
+}
 
+function programarEnvio(pausa = 12000) {
+  if (temporizadorEnvio !== null) return;
+
+  temporizadorEnvio = setTimeout(() => {
+    temporizadorEnvio = null;
+    sincronizar();
+  }, pausa);
+}
+
+async function sincronizar(manual = false) {
+  if (!uid) return;
+  if (ocupado || guardando) {
+    programarEnvio(1500);
+    return;
+  }
+
+  clearTimeout(temporizadorEnvio);
+  temporizadorEnvio = null;
   ocupado = true;
   $('sync').disabled = true;
+  $('prepare').disabled = true;
+  let reintentar = false;
 
   try {
+    const pendientes = (await listar())
+      .filter((o) => o.usuarioId === uid && o.estado === 'pendiente')
+      .sort((a, b) => a.creado.localeCompare(b.creado));
+
+    if (!pendientes.length) {
+      if (manual)
+        msg('No hay envíos disponibles para reintentar. Revisá los registros que requieran atención.');
+      return;
+    }
+
     const sesion = await api('/api/campo');
 
     if (sesion.usuarioId !== uid)
@@ -632,9 +700,6 @@ async function sincronizar() {
       );
 
     const token = (await api('/api/csrf')).token;
-    const pendientes = (await listar())
-      .filter((o) => o.usuarioId === uid && o.estado === 'pendiente')
-      .sort((a, b) => a.creado.localeCompare(b.creado));
 
     for (const o of pendientes) {
       try {
@@ -689,10 +754,18 @@ async function sincronizar() {
         await guardar('operaciones', o);
       } catch (e) {
         o.error = e.message;
-        o.estado = [400, 403, 404, 409, 413].includes(e.status) ? 'conflicto' : 'pendiente';
+        const temporal = falloTemporal(e.status);
+        o.estado = temporal || e.status === 401 ? 'pendiente' : 'conflicto';
         await guardar('operaciones', o);
 
-        if (!e.status || e.status === 401) break;
+        if (temporal) {
+          reintentar = true;
+          break;
+        }
+        if (e.status === 401) {
+          $('login').hidden = false;
+          break;
+        }
       }
     }
     try {
@@ -709,12 +782,15 @@ async function sincronizar() {
     );
   } catch (e) {
     if (e.status === 401) $('login').hidden = false;
-
+    reintentar = falloTemporal(e.status);
     msg(e.message);
   } finally {
     ocupado = false;
     $('sync').disabled = false;
+    $('prepare').disabled = false;
     conexion();
+
+    if (reintentar) programarEnvio();
   }
 }
 
@@ -722,17 +798,18 @@ $('prepare').onclick = async () => {
   try {
     await actualizarCatalogo(true);
     msg('Datos de la cuenta actual guardados para la recorrida.');
+    if (cola.some((o) => o.estado === 'pendiente')) programarEnvio(1500);
   } catch (e) {
     if (e.status === 401) $('login').hidden = false;
 
     msg(e.message);
   }
 };
-$('sync').onclick = sincronizar;
+$('sync').onclick = () => sincronizar(true);
 window.addEventListener('offline', conexion);
 window.addEventListener('online', () => {
   conexion();
-  sincronizar();
+  programarEnvio();
 });
 
 async function iniciar() {
@@ -773,6 +850,7 @@ async function iniciar() {
     }
 
     restablecer();
+    if (cola.some((o) => o.estado === 'pendiente')) programarEnvio(1500);
   } catch (e) {
     msg('No se pudo preparar el almacenamiento: ' + e.message);
   }

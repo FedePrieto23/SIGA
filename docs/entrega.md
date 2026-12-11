@@ -113,6 +113,30 @@ la cuenta asignada. Los avisos son dentro de la aplicación, no push con la app 
 Problemas y resultados es un informe de consulta. Sus campos filtran datos ya
 registrados; las observaciones y las evaluaciones se cargan desde el Cuaderno.
 
+## Mis tareas y reintento automático
+
+Inicio consulta todas las tareas abiertas asignadas a la cuenta, sin depender
+de la campaña preparada. Mis tareas muestra fecha, campaña y potrero; Ver tarea
+abre las instrucciones y la jornada correcta. Marcar un aviso como leído
+no altera la lista. La última lista se guarda por cuenta y servidor; si está
+desactualizada se indica. Para registrar offline en una campaña, preparala antes
+con conexión. Si aún no está preparada, se puede leer el detalle guardado, no
+registrar una jornada desde el detalle hasta prepararla. El texto sin guardar
+se conserva al cambiar campaña o tarea durante la sesión; las jornadas ya
+guardadas permanecen en la cola durable, también después de recargar.
+
+Expo y Campo reintentan al guardar o si falta conexión/confirmación, con una pausa
+de 12 segundos después de un fallo temporal. Se conserva el UUID de la operación.
+Un error de datos o permisos queda visible para revisión; no se envía en bucle.
+El botón Reintentar ahora permite adelantar un nuevo intento. No se requiere
+cambiar de Wi-Fi para recuperar los pendientes.
+
+Ensayo físico pendiente: ingresar al iPhone como operario sin campaña preparada,
+ver el contador y dos tareas de distintas campañas, abrir desde la lista y desde
+el aviso, marcar como leído, escribir una jornada y tocar Guardar jornada con
+el teclado abierto mientras la API está detenida. Restablecer la API sin tocar
+el botón de reintento y revisar el cuaderno de Blazor: una sola jornada.
+
 ## Ensayo en Windows
 
 1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-la-demo-en-windows) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.
@@ -127,7 +151,7 @@ registrados; las observaciones y las evaluaciones se cargan desde el Cuaderno.
 1. En la misma Wi-Fi, levantá [API, Blazor y Expo](../README.md#arrancar-la-demo-en-windows). Usá la IPv4 de la PC como URL de API y mantené la misma cuenta durante el ensayo. Confirmá en Safari que la URL de SIGA responde. Una respuesta HTTP como 401 al visitar `/api/empresas` confirma que se llegó al servidor.
 2. En Blazor, abrí una campaña y asignale una tarea al operario de prueba. En Expo Go, ingresá como ese operario, prepará la campaña y tocá **Actualizar tareas**. Con la campaña guardada, cortá Wi-Fi y datos móviles. Tomá una foto con GPS, guardá la observación y la jornada y comprobá que queden en **Pendientes de campo**. Para la jornada, dejá el teclado abierto y el foco en **Trabajo realizado**: tocá **Guardar jornada** una sola vez y verificá que se cierre el formulario y aparezca un único pendiente.
 3. Reabrí la app y verificá que los dos borradores se conservan. Si Expo Go necesita Metro para abrir, volvé a conectar el teléfono y mantené solo la API detenida durante la reapertura. Revisá si aparece la miniatura o su aviso de vista previa.
-4. Restablecé la API en la misma URL. Probá primero el reintento automático con la app abierta y, en otro envío, tocá **Sincronizar ahora**. La cola debe quedar vacía y el cuaderno de Blazor debe mostrar una observación con foto y coordenadas y una jornada por envío. Repetí cambiando o cancelando la tarea antes de sincronizar. La tarea vigente permite revisar y confirmar el reenvío. Para una cancelada, el borrador queda **Para revisar**.
+4. Restablecé la API en la misma URL. Probá primero el reintento automático con la app abierta y, en otro envío, tocá **Reintentar ahora**. La cola debe quedar vacía y el cuaderno de Blazor debe mostrar una observación con foto y coordenadas y una jornada por envío. Repetí cambiando o cancelando la tarea antes de sincronizar. La tarea vigente permite revisar y confirmar el reenvío. Para una cancelada, el borrador queda **Para revisar**.
 5. Comprobá que el aviso **Nueva tarea** aparezca al asignarla al operario desde Blazor con Expo abierto. Marcá como leído, recargá y verificá que no se repita.
 6. Con la cola anterior en **Para revisar** por el error de fecha, usá **Reintentar observación** al recuperar acceso a la misma URL y cuenta. Debe conservar la foto y el identificador del pendiente.
 7. Con conexión, abrí otra jornada y escribí sin guardar. En Blazor cambiá las instrucciones y tocá **Actualizar tareas** en Expo. Deben aparecer las instrucciones nuevas y mantenerse tu texto. Repetí con otra tarea que se cancele o reasigne mientras escribís. La app debe explicar la causa y deshabilitar **Guardar jornada** sin limpiar el formulario.

@@ -46,3 +46,7 @@ export async function pedir(ruta, { token, datos } = {}) {
     throw new Error(detalle?.mensaje ?? mensaje, { cause: respuesta.status });
   }
 }
+
+export function falloTemporal(codigo) {
+  return codigo === 0 || codigo === 408 || codigo === 429 || codigo >= 500;
+}

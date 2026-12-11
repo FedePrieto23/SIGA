@@ -316,7 +316,8 @@ public record CapturaCampoVista(int Id, string Campana, string Potrero, string E
 public record TareaNoDisponibleVista(int Id, string Motivo);
 public record RevisionJornadaVista(string Estado, string Mensaje, Guid? Version = null,
     string? Tipo = null, string? Descripcion = null, string? EstadoTarea = null);
-public record AvisoTareaVista(int Id, string Tipo, string Campana, string Potrero, string Establecimiento);
+public record AvisoTareaVista(int Id, string Tipo, string Campana, string Potrero, string Establecimiento,
+    int CampanaId, DateOnly FechaPrevista, string Descripcion, string Estado);
 public record TareaCampoVista(int Id, string Tipo, string Descripcion, Guid Version);
 public record FotoVista(int Id, string AutorCaptura, DateTimeOffset? FechaCaptura, double? Latitud,
     double? Longitud, string OrigenDatos, string CargadaPor, DateTime FechaRecepcionUtc, string HuellaSha256);

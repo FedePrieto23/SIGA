@@ -708,7 +708,15 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 "/api/movil/sesion", "POST", {"email": "admin@siga.demo", "password": clave_demo}
             )[1]["accessToken"]
             check(
-                sum(a["id"] == movil_tarea["id"] for a in avisos) == 1
+                sum(
+                    a["id"] == movil_tarea["id"]
+                    and a["campanaId"] == operativo["id"]
+                    and a["fechaPrevista"] == tarea["fechaPrevista"]
+                    and a["estado"] == "Pendiente"
+                    and a["descripcion"] == "Trabajo asignado para móvil"
+                    for a in avisos
+                )
+                == 1
                 and movil.request("/api/movil/tareas/asignadas", bearer=token_admin)[1] == []
                 and anonymous.request("/api/movil/tareas/asignadas")[0] == 401,
                 "Los avisos de tareas salen una vez y solo para el operario asignado",

@@ -5,7 +5,8 @@ import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { pedir } from './api';
+import { pedir, falloTemporal } from './api';
+import { fechaPrevista } from './MisTareas';
 import { confirmarPendiente, guardarPendiente, leerPendientes } from './campoLocal';
 
 const etiquetasEnvio = {
@@ -44,6 +45,9 @@ function FotoPendiente({ base64, estilos }) {
 export default function Observacion({
   sesion,
   campana,
+  destino,
+  detalleOffline,
+  alPrepararTarea,
   visible,
   alVencer,
   alActualizar,
@@ -53,11 +57,39 @@ export default function Observacion({
   Boton,
   estilos,
 }) {
-  const [tareaAbierta, setTareaAbierta] = useState(null);
-  const [trabajo, setTrabajo] = useState('');
-  const [descripcion, setDescripcion] = useState('');
-  const [foto, setFoto] = useState(null);
-  const [ubicacion, setUbicacion] = useState(null);
+  const [borradores, setBorradores] = useState({});
+  const borrador = borradores[campana?.id] ?? {};
+  const tareaAbierta = campana ? (destino ?? borrador.tareaAbierta) : null;
+  const trabajo = borrador.trabajos?.[tareaAbierta?.id] ?? '';
+  const descripcion = borrador.descripcion ?? '';
+  const foto = borrador.foto ?? null;
+  const ubicacion = borrador.ubicacion ?? null;
+
+  function cambiarBorrador(cambios) {
+    if (!campana) return;
+
+    setBorradores((actuales) => ({
+      ...actuales,
+      [campana.id]: { ...actuales[campana.id], ...cambios },
+    }));
+  }
+
+  function setTrabajo(valor) {
+    if (!campana || !tareaAbierta) return;
+
+    setBorradores((actuales) => ({
+      ...actuales,
+      [campana.id]: {
+        ...actuales[campana.id],
+        trabajos: { ...actuales[campana.id]?.trabajos, [tareaAbierta.id]: valor },
+      },
+    }));
+  }
+
+  const setDescripcion = (valor) => cambiarBorrador({ descripcion: valor });
+  const setFoto = (valor) => cambiarBorrador({ foto: valor });
+  const setUbicacion = (valor) => cambiarBorrador({ ubicacion: valor });
+  const setTareaAbierta = (valor) => cambiarBorrador({ tareaAbierta: valor });
   const [pendientes, setPendientes] = useState([]);
   const [colaCargada, setColaCargada] = useState(false);
   const [enviadosSesion, setEnviadosSesion] = useState(0);
@@ -80,14 +112,15 @@ export default function Observacion({
   const motivoRetiro =
     campana?.tareaNoDisponible?.id === tareaAbierta?.id ? campana?.tareaNoDisponible?.motivo : null;
 
-  function sincronizar() {
-    if (!montado.current) return;
+  function sincronizar(ahora = false) {
+    if (!montado.current || (!ahora && reintento.current)) return;
     if (enviando.current) {
       otraPasada.current = true;
       return;
     }
 
     clearTimeout(reintento.current);
+    reintento.current = null;
     enviando.current = true;
     setSincronizando(true);
     (async () => {
@@ -127,7 +160,7 @@ export default function Observacion({
         } catch (e) {
           nuevos.current.delete(pendiente.datos.operacionId);
 
-          if (![400, 403, 404, 409].includes(e.cause)) throw e;
+          if (e.cause === 401 || falloTemporal(e.cause) || !Number.isInteger(e.cause)) throw e;
 
           const retenido = { ...pendiente, versionConfirmada: null, revision: e.message };
           await guardarPendiente(sesion.id, retenido);
@@ -156,11 +189,16 @@ export default function Observacion({
       .catch((e) => {
         if (!montado.current) return;
         if (e.cause === 401) alVencer();
-        else if (e.cause === 0 || e.cause === 408 || e.cause === 429 || e.cause >= 500) {
+        else if (falloTemporal(e.cause)) {
           nuevos.current.clear();
           setEstadoEnvio('sinConexion');
-          setAviso('Los pendientes siguen en el dispositivo. Podés reintentar al volver a conectar.');
-          reintento.current = setTimeout(sincronizar, 12000);
+          setAviso(
+            'Los pendientes siguen en el dispositivo. SIGA reintentará automáticamente mientras la app esté abierta.',
+          );
+          reintento.current = setTimeout(() => {
+            reintento.current = null;
+            sincronizar();
+          }, 12000);
         } else {
           setEstadoEnvio('guardado');
           setError(e.message);
@@ -175,7 +213,7 @@ export default function Observacion({
 
         if (otraPasada.current) {
           otraPasada.current = false;
-          sincronizar();
+          if (!reintento.current) sincronizar();
         }
       });
   }
@@ -184,10 +222,10 @@ export default function Observacion({
     montado.current = true;
     sincronizar();
     const cancelar = NetInfo.addEventListener((red) => {
-      if (red.isConnected) sincronizar();
+      if (red.isConnected && !reintento.current) sincronizar();
     });
     const alVolver = AppState.addEventListener('change', (estado) => {
-      if (estado === 'active') sincronizar();
+      if (estado === 'active' && !reintento.current) sincronizar();
     });
 
     return () => {
@@ -195,20 +233,13 @@ export default function Observacion({
       cancelar();
       alVolver.remove();
       clearTimeout(reintento.current);
+      reintento.current = null;
     };
   }, [sesion.id, sesion.token]);
 
   useEffect(() => {
     alResumen({ pendientes: colaCargada ? pendientes.length : null, enviados: enviadosSesion });
   }, [colaCargada, pendientes.length, enviadosSesion, alResumen]);
-
-  useEffect(() => {
-    setDescripcion('');
-    setFoto(null);
-    setUbicacion(null);
-    setTareaAbierta(null);
-    setTrabajo('');
-  }, [campana?.id]);
 
   async function actuar(accion) {
     if (actuando.current) return;
@@ -425,7 +456,32 @@ export default function Observacion({
           </Text>
         </View>
       )}
-      {campana && campana.puedeObservar !== false && (
+      {destino && (
+        <View style={estilos.panel}>
+          <Text style={estilos.antetitulo}>{destino.estado?.toUpperCase()}</Text>
+          <Text accessibilityRole="header" style={estilos.subtitulo}>
+            {destino.tipo}
+          </Text>
+          <Text style={estilos.detalle}>Fecha prevista: {fechaPrevista(destino.fechaPrevista)}</Text>
+          <Text style={estilos.detalle}>
+            {destino.campana} · {destino.potrero}
+          </Text>
+          {detalleOffline && (
+            <Text style={estilos.detalle}>Detalle guardado · puede estar desactualizado.</Text>
+          )}
+          {!campana && (
+            <>
+              <Text style={estilos.detalle}>{destino.descripcion}</Text>
+              <Text style={estilos.detalle}>
+                Detalle de la última lista guardada. Conectate a SIGA para preparar esta campaña antes de
+                registrar una jornada.
+              </Text>
+              <Boton texto="Preparar tarea" onPress={() => alPrepararTarea(destino)} />
+            </>
+          )}
+        </View>
+      )}
+      {campana && !destino && campana.puedeObservar !== false && (
         <View style={estilos.panel}>
           <Text accessibilityRole="header" style={estilos.subtitulo}>
             Observación
@@ -486,45 +542,53 @@ export default function Observacion({
               Actualizar tareas con conexión.
             </Text>
           )}
-          {campana.tareas?.map((t) => (
-            <Boton
-              key={t.id}
-              texto={`Registrar jornada: ${t.tipo}`}
-              secundario
-              ocupado={ocupado || pendientes.some((p) => p.tareaId === t.id)}
-              onPress={() => {
-                if (tareaAbierta?.id === t.id) return;
+          {!destino &&
+            campana.tareas?.map((t) => (
+              <Boton
+                key={t.id}
+                texto={`Registrar jornada: ${t.tipo}`}
+                secundario
+                ocupado={ocupado || pendientes.some((p) => p.tareaId === t.id)}
+                onPress={() => {
+                  if (tareaAbierta?.id === t.id) return;
 
-                setTareaAbierta(t);
-                setTrabajo('');
-              }}
-            />
-          ))}
+                  setTareaAbierta(t);
+                }}
+              />
+            ))}
           {tareaAbierta && (
             <>
               <Text style={estilos.detalle}>{(tarea ?? tareaAbierta).descripcion}</Text>
-              <Text style={estilos.etiqueta}>Trabajo realizado</Text>
-              <TextInput
-                accessibilityLabel="Trabajo realizado"
-                style={estilos.campo}
-                multiline
-                maxLength={2000}
-                value={trabajo}
-                onChangeText={setTrabajo}
-              />
-              {jornadaBloqueada && (
-                <Text accessibilityLiveRegion="polite" style={estilos.textoError}>
-                  {accesoRevocado
-                    ? estadoTareas.mensaje
-                    : (motivoRetiro ?? 'La tarea dejó de estar disponible para tu cuenta.')}{' '}
-                  Se conserva lo que escribiste en este formulario.
+              {pendientes.some((p) => p.tareaId === tareaAbierta.id) ? (
+                <Text style={estilos.detalle}>
+                  Esta tarea tiene una jornada guardada en este dispositivo, pendiente de confirmación.
                 </Text>
+              ) : (
+                <>
+                  <Text style={estilos.etiqueta}>Trabajo realizado</Text>
+                  <TextInput
+                    accessibilityLabel="Trabajo realizado"
+                    style={estilos.campo}
+                    multiline
+                    maxLength={2000}
+                    value={trabajo}
+                    onChangeText={setTrabajo}
+                  />
+                  {jornadaBloqueada && (
+                    <Text accessibilityLiveRegion="polite" style={estilos.textoError}>
+                      {accesoRevocado
+                        ? estadoTareas.mensaje
+                        : (motivoRetiro ?? 'La tarea dejó de estar disponible para tu cuenta.')}{' '}
+                      Se conserva lo que escribiste en este formulario.
+                    </Text>
+                  )}
+                  <Boton
+                    texto="Guardar jornada"
+                    ocupado={ocupado || estadoTareas?.pendiente || jornadaBloqueada}
+                    onPress={guardarJornada}
+                  />
+                </>
               )}
-              <Boton
-                texto="Guardar jornada"
-                ocupado={ocupado || estadoTareas?.pendiente || jornadaBloqueada}
-                onPress={guardarJornada}
-              />
             </>
           )}
         </View>
@@ -606,10 +670,10 @@ export default function Observacion({
         </View>
       ))}
       <Boton
-        texto="Sincronizar ahora"
+        texto="Reintentar ahora"
         secundario
         ocupado={ocupado || sincronizando || !pendientes.some((p) => !p.revision)}
-        onPress={sincronizar}
+        onPress={() => sincronizar(true)}
       />
     </View>
   );

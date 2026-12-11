@@ -19,12 +19,13 @@ public partial class CatalogoService
                 t.Campana.FechaCierre == null && t.Campana.Potrero.Activo &&
                 t.Campana.Potrero.Establecimiento.Activo && t.Campana.Potrero.Establecimiento.Empresa.Activa &&
                 db.PertenenciasEmpresa.Any(m => m.UsuarioId == usuario && m.Activa &&
-                    m.Rol == RolEmpresa.Operario && m.EmpresaId == t.Campana.Potrero.Establecimiento.EmpresaId) &&
-                db.AsignacionesEstablecimiento.Any(a => a.UsuarioId == usuario &&
-                    a.EstablecimientoId == t.Campana.Potrero.EstablecimientoId))
+                    m.EmpresaId == t.Campana.Potrero.Establecimiento.EmpresaId &&
+                    (m.Rol == RolEmpresa.Administrador || db.AsignacionesEstablecimiento.Any(a =>
+                        a.UsuarioId == usuario && a.EstablecimientoId == t.Campana.Potrero.EstablecimientoId))))
             .OrderBy(t => t.FechaPrevista).ThenBy(t => t.Id)
             .Select(t => new AvisoTareaVista(t.Id, t.Tipo, t.Campana.Nombre,
-                t.Campana.Potrero.Nombre, t.Campana.Potrero.Establecimiento.Nombre))
+                t.Campana.Potrero.Nombre, t.Campana.Potrero.Establecimiento.Nombre,
+                t.CampanaId, t.FechaPrevista, t.Descripcion, t.Estado))
             .ToListAsync();
     }
 

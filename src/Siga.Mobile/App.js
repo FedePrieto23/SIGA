@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { pedir } from './api';
+import { pedir, falloTemporal } from './api';
 import { guardarSesion, leerSesion } from './sesion';
-import { guardarPreparada, leerPreparada } from './campoLocal';
+import { guardarPreparada, leerPreparada, leerCampanaGuardada } from './campoLocal';
 import Observacion from './Observacion';
 import AvisosTareas from './AvisosTareas';
+import MisTareas, { useTareasAsignadas } from './MisTareas';
 import ChatSiga from './ChatSiga';
 
-function Boton({ texto, onPress, ocupado, secundario, ligero }) {
+function Boton({ texto, onPress, ocupado, secundario, ligero, accesibilidad }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accesibilidad}
       disabled={ocupado}
       onPress={onPress}
       style={[
@@ -44,11 +46,24 @@ function Actualizar({ texto, estado, ocupado, onPress }) {
   );
 }
 
-function ResumenCampo({ preparada, resumen }) {
+function ResumenCampo({ tareas, resumen, alAbrir }) {
+  const total = tareas.tareas?.length ?? '—';
+
   return (
     <View style={estilos.resumen}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={'Tareas: ' + total}
+        onPress={alAbrir}
+        style={[estilos.indicador, estilos.indicadorAccion]}
+      >
+        <Text style={estilos.indicadorNumero}>{total}</Text>
+        <Text style={estilos.indicadorNombre}>Tareas</Text>
+        <Text style={estilos.indicadorDetalle}>
+          {tareas.desactualizada ? 'Última lista' : 'Ver mis tareas ›'}
+        </Text>
+      </Pressable>
       {[
-        ['Tareas', preparada ? (preparada.tareas?.length ?? 0) : '—', 'Campaña'],
         ['Pendientes', resumen.pendientes ?? '—', 'Dispositivo'],
         ['Enviados', resumen.enviados, 'Esta sesión'],
       ].map(([nombre, valor, detalle]) => (
@@ -70,6 +85,11 @@ function Directorio() {
   const [preparada, setPreparada] = useState(null);
   const [resumen, setResumen] = useState({ pendientes: null, enviados: 0 });
   const [enCampo, setEnCampo] = useState(false);
+  const [misTareas, setMisTareas] = useState(false);
+  const [destino, setDestino] = useState(null);
+  const [detalleSinCampana, setDetalleSinCampana] = useState(false);
+  const [detalleOffline, setDetalleOffline] = useState(false);
+  const tareasAsignadas = useTareasAsignadas(sesion);
   const [potrero, setPotrero] = useState(null);
   const [campanas, setCampanas] = useState([]);
   const token = sesion?.token;
@@ -125,6 +145,10 @@ function Directorio() {
     setPreparada(null);
     setResumen({ pendientes: null, enviados: 0 });
     setEnCampo(false);
+    setMisTareas(false);
+    setDestino(null);
+    setDetalleSinCampana(false);
+    setDetalleOffline(false);
     setEmpresas([]);
     setEmpresa(null);
     setEstablecimientos([]);
@@ -192,10 +216,68 @@ function Directorio() {
 
   function preparar(campana) {
     cargar(async () => {
+      peticionActualizacion.current = null;
+      setActualizacion(null);
       const datos = await pedir(`/api/movil/campanas/${campana.id}/captura`, { token });
       await guardarPreparada(sesion.id, datos);
       setPreparada(datos);
+      setDestino(null);
+      setDetalleSinCampana(false);
+      setDetalleOffline(false);
       setEnCampo(true);
+    });
+  }
+
+  function abrirMisTareas() {
+    setError('');
+    setMisTareas(true);
+    tareasAsignadas.actualizar();
+  }
+
+  function verTarea(tarea) {
+    cargar(async () => {
+      peticionActualizacion.current = null;
+      setActualizacion(null);
+      let datos;
+      let offline = false;
+
+      try {
+        datos = await pedir(
+          '/api/movil/campanas/' + tarea.campanaId + '/captura?tareaAbiertaId=' + tarea.id,
+          { token },
+        );
+      } catch (e) {
+        if (!falloTemporal(e.cause)) {
+          tareasAsignadas.actualizar();
+          throw e;
+        }
+
+        offline = true;
+        datos = await leerCampanaGuardada(sesion.id, tarea.campanaId);
+      }
+
+      if (datos && !datos.tareas.some((t) => t.id === tarea.id)) {
+        if (offline) datos = null;
+        else {
+          tareasAsignadas.actualizar();
+          throw new Error('La tarea ya no está disponible para tu cuenta. Actualizá Mis tareas.');
+        }
+      }
+
+      if (datos) {
+        await guardarPreparada(sesion.id, datos);
+        setPreparada(datos);
+      }
+
+      setActualizacion(null);
+      setDestino(tarea);
+      setDetalleSinCampana(!datos);
+      setDetalleOffline(offline);
+      setMisTareas(true);
+      setEnCampo(true);
+      setEmpresa(null);
+      setFicha(null);
+      setPotrero(null);
     });
   }
 
@@ -233,6 +315,7 @@ function Directorio() {
       async (datos) => {
         await guardarPreparada(sesion.id, datos);
         setPreparada((actual) => (actual?.id === campana.id ? datos : actual));
+        setDetalleOffline(false);
       },
       'Tareas actualizadas.',
     );
@@ -241,7 +324,12 @@ function Directorio() {
   function volver() {
     setError('');
 
-    if (enCampo) setEnCampo(false);
+    if (enCampo) {
+      setEnCampo(false);
+      setDestino(null);
+      setDetalleSinCampana(false);
+      setDetalleOffline(false);
+    } else if (misTareas) setMisTareas(false);
     else if (potrero) setPotrero(null);
     else if (ficha) setFicha(null);
     else setEmpresa(null);
@@ -259,16 +347,20 @@ function Directorio() {
           </View>
           {token && <Boton texto="Salir" secundario ocupado={ocupado} onPress={() => salir()} />}
         </View>
-        {(empresa || enCampo) && (
+        {(empresa || enCampo || misTareas) && (
           <Boton
             texto={
               enCampo
-                ? '‹ Volver al directorio'
-                : potrero
-                  ? '‹ Potreros'
-                  : ficha
-                    ? '‹ Establecimientos'
-                    : '‹ Tus empresas'
+                ? destino
+                  ? '‹ Volver a mis tareas'
+                  : '‹ Volver al directorio'
+                : misTareas
+                  ? '‹ Volver a Inicio'
+                  : potrero
+                    ? '‹ Potreros'
+                    : ficha
+                      ? '‹ Establecimientos'
+                      : '‹ Tus empresas'
             }
             ligero
             ocupado={ocupado}
@@ -277,13 +369,17 @@ function Directorio() {
         )}
         <Text accessibilityRole="header" style={estilos.titulo}>
           {enCampo
-            ? 'Trabajo de campo'
-            : (potrero?.nombre ??
-              ficha?.establecimiento.nombre ??
-              empresa?.nombre ??
-              (token ? 'Tus empresas' : 'Ingresar a SIGA'))}
+            ? destino
+              ? 'Detalle de tarea'
+              : 'Trabajo de campo'
+            : misTareas
+              ? 'Mis tareas'
+              : (potrero?.nombre ??
+                ficha?.establecimiento.nombre ??
+                empresa?.nombre ??
+                (token ? 'Tus empresas' : 'Ingresar a SIGA'))}
         </Text>
-        {token && !enCampo && !empresa && (
+        {token && !enCampo && !misTareas && !empresa && (
           <Text style={estilos.detalle}>Inicio · Tu actividad en el campo</Text>
         )}
         {!!error && (
@@ -292,15 +388,38 @@ function Directorio() {
           </Text>
         )}
         {(ocupado || iniciando) && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
-        {token && !enCampo && !empresa && <ResumenCampo preparada={preparada} resumen={resumen} />}
-        {sesion && (
-          <AvisosTareas key={`avisos-${sesion.id}`} sesion={sesion} Boton={Boton} estilos={estilos} />
+        {token && !enCampo && !misTareas && !empresa && (
+          <ResumenCampo tareas={tareasAsignadas} resumen={resumen} alAbrir={abrirMisTareas} />
+        )}
+        {token && !enCampo && misTareas && (
+          <MisTareas
+            datos={tareasAsignadas}
+            alVer={verTarea}
+            Boton={Boton}
+            estilos={estilos}
+            ocupado={ocupado}
+          />
+        )}
+        {sesion && !misTareas && (
+          <AvisosTareas
+            key={`avisos-${sesion.id}`}
+            sesion={sesion}
+            tareas={tareasAsignadas.tareas}
+            desactualizada={tareasAsignadas.desactualizada}
+            alVer={verTarea}
+            Boton={Boton}
+            estilos={estilos}
+            ocupado={ocupado}
+          />
         )}
         {sesion && (
           <Observacion
             key={sesion.id}
             sesion={sesion}
-            campana={preparada}
+            campana={detalleSinCampana ? null : preparada}
+            destino={destino}
+            detalleOffline={detalleOffline}
+            alPrepararTarea={verTarea}
             visible={enCampo}
             alVencer={() => salir(true)}
             alActualizar={actualizarTareas}
@@ -311,7 +430,7 @@ function Directorio() {
             estilos={estilos}
           />
         )}
-        {token && !enCampo && (
+        {token && !enCampo && !misTareas && (
           <View style={estilos.campanaCard}>
             <Text style={estilos.antetitulo}>{preparada ? 'CAMPAÑA PREPARADA' : 'TRABAJO DE CAMPO'}</Text>
             <Text style={estilos.subtitulo}>{preparada?.campana ?? 'Prepará tu próxima salida'}</Text>
@@ -328,7 +447,7 @@ function Directorio() {
             />
           </View>
         )}
-        {iniciando || enCampo ? null : !token ? (
+        {iniciando || enCampo || misTareas ? null : !token ? (
           <View style={estilos.formulario}>
             <Text style={estilos.etiqueta}>Correo electrónico</Text>
             <TextInput
@@ -513,6 +632,7 @@ const estilos = StyleSheet.create({
     padding: 10,
     gap: 3,
   },
+  indicadorAccion: { backgroundColor: '#e3e9d9', borderColor: '#657f56' },
   indicadorNumero: { color: '#244437', fontSize: 25, fontWeight: '800' },
   indicadorNombre: { color: '#244437', fontSize: 13, fontWeight: '700' },
   indicadorDetalle: { color: '#465044', fontSize: 11 },
