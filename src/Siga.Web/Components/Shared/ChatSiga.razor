@@ -24,7 +24,17 @@
                     <option value="@potrero.Id">@potrero.Nombre · @potrero.Establecimiento · @potrero.Empresa</option>
                 }
             </select>
-            <small>Análisis de fotos no disponible.</small>
+            @if (geminiDisponible)
+            {
+                <label class="checkbox">
+                    <input type="checkbox" @bind="demoIA" disabled="@ocupado" /> Consulta ficticia · usar Gemini
+                </label>
+                <small>Solo frases de demo sobre horario y Potrero 1 o 2. No ingreses datos reales.</small>
+            }
+            else
+            {
+                <small>Gemini desactivado · búsqueda por reglas. Análisis de fotos no disponible.</small>
+            }
         </div>
         <div class="siga-chat-mensajes" role="log" aria-live="polite">
             <p class="siga-chat-respuesta">Buscá una observación por descripción o consultá las recibidas en los últimos 15 minutos.</p>
@@ -33,6 +43,7 @@
                 <div class="siga-chat-pregunta">@mensaje.Pregunta</div>
                 <div class="siga-chat-respuesta">
                     <p>@mensaje.Respuesta.Texto</p>
+                    <small>@(mensaje.Respuesta.Modo == "gemini" ? "Interpretación: Gemini · resultados verificados por SIGA" : "Búsqueda por reglas de SIGA")</small>
                     @foreach (var fuente in mensaje.Respuesta.Fuentes)
                     {
                         <div class="siga-chat-fuente">
@@ -50,6 +61,31 @@
                             else
                             {
                                 <a href="@fuente.Ruta" @onclick="() => VerObservacion(fuente.Ruta)" @onclick:preventDefault>Ver observación ↗</a>
+                            }
+                            @foreach (var fotoId in fuente.FotosDemo ?? [])
+                            {
+                                <div class="siga-chat-foto">
+                                    <small>Imagen ficticia de demo</small>
+                                    <button type="button" class="button secondary" disabled="@ocupado" @onclick="() => AnalizarFoto(fotoId)">Analizar foto</button>
+                                    @if (fotoEnCurso == fotoId || fotos.ContainsKey(fotoId))
+                                    {
+                                        <img src="@($"/api/fotos/{fotoId}")" alt="Imagen original de demo" loading="lazy" />
+                                    }
+                                    @if (fotos.TryGetValue(fotoId, out var resultado))
+                                    {
+                                        <p role="status">@resultado.Mensaje</p>
+                                        @if (resultado.Analisis is not null)
+                                        {
+                                            <p><b>Qué se ve:</b> @resultado.Analisis.QueSeVe</p>
+                                            <p><b>Qué no se puede concluir:</b> @resultado.Analisis.Limites</p>
+                                            <p><b>Qué revisar:</b> @resultado.Analisis.Revisar</p>
+                                        }
+                                    }
+                                    else if (fotoEnCurso == fotoId)
+                                    {
+                                        <p role="status">Consultando la imagen de demo…</p>
+                                    }
+                                </div>
                             }
                         </div>
                     }
@@ -109,7 +145,9 @@
         }
     }
 
-    private bool abierto, ocupado;
+    private bool abierto, ocupado, demoIA, geminiDisponible;
+    private int? fotoEnCurso;
+    private Dictionary<int, FotoEstado> fotos = [];
     private string pregunta = "", seleccion = "";
     private string? error;
     private List<PotreroChat> potreros = [];
@@ -121,7 +159,9 @@
 
     private sealed record Mensaje(string Pregunta, RespuestaChat Respuesta, List<PendienteChat>? Pendientes = null);
 
-    private sealed record EstadoChat(bool Abierto, string Seleccion, List<Mensaje> Mensajes);
+    private sealed record FotoEstado(AnalisisVisualChat? Analisis, string Mensaje);
+
+    private sealed record EstadoChat(bool Abierto, string Seleccion, List<Mensaje> Mensajes, Dictionary<int, FotoEstado>? Fotos = null);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -138,11 +178,12 @@
             abierto = estado.Abierto;
             seleccion = estado.Seleccion;
             mensajes = estado.Mensajes;
+            fotos = estado.Fotos ?? [];
             StateHasChanged();
 
             if (abierto)
             {
-                potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
+                await ActualizarContexto(modulo);
                 StateHasChanged();
             }
         }
@@ -157,7 +198,7 @@
         try
         {
             await modulo.InvokeVoidAsync("guardarHistorial", CuentaId,
-                new EstadoChat(abierto, seleccion, mensajes.TakeLast(30).ToList()));
+                new EstadoChat(abierto, seleccion, mensajes.TakeLast(30).ToList(), fotos));
         }
         catch (JSException)
         {
@@ -175,13 +216,50 @@
             await GuardarHistorial(modulo);
 
             if (abierto)
-                potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
+                await ActualizarContexto(modulo);
 
             error = null;
         }
         catch (JSException)
         {
             error = "No se pudo cargar el directorio. Revisá la conexión.";
+        }
+    }
+
+    private async Task ActualizarContexto(IJSObjectReference modulo)
+    {
+        potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
+        var estado = await modulo.InvokeAsync<EstadoGeminiChat>("estadoGemini");
+        geminiDisponible = estado.Disponible;
+
+        if (!geminiDisponible)
+            demoIA = false;
+    }
+
+    private async Task AnalizarFoto(int id)
+    {
+        if (ocupado)
+            return;
+
+        ocupado = true;
+        fotoEnCurso = id;
+        error = null;
+
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            var resultado = await modulo.InvokeAsync<FotoAnalizadaChat>("analizarFoto", id);
+            fotos[id] = new(resultado.Analisis, resultado.Mensaje);
+            await GuardarHistorial(modulo);
+        }
+        catch (JSException)
+        {
+            error = "No se pudo abrir esa imagen de demo. Revisá la conexión y tus accesos.";
+        }
+        finally
+        {
+            fotoEnCurso = null;
+            ocupado = false;
         }
     }
 
@@ -210,7 +288,7 @@
             }
 
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
-            var consulta = await modulo.InvokeAsync<ConsultaLocal>("consultarChat", texto, potrero, campana, !string.IsNullOrEmpty(seleccion), CuentaId);
+            var consulta = await modulo.InvokeAsync<ConsultaLocal>("consultarChat", texto, potrero, campana, !string.IsNullOrEmpty(seleccion), CuentaId, demoIA && geminiDisponible);
             mensajes.Add(new(texto, consulta.Respuesta, consulta.Pendientes));
 
             if (mensajes.Count > 30)

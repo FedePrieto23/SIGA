@@ -52,12 +52,16 @@ export function buscarPendientes(lista, pregunta, potreroId, campanaId, limitarP
     texto.includes('hace unos minutos') ||
     /\bhace\s+\d+\s+minutos?\b/.test(texto);
 
-  if (!reciente && !/(observacion|llego|recib|envi|buscar)/.test(texto)) return [];
+  const preguntaHora = /\b(?:cuando|a que hora|en que momento)\b/.test(texto);
+  if (!reciente && !preguntaHora && !/(observacion|llego|recib|envi|buscar)/.test(texto)) return [];
   if (/\b(analiz\w*|diagnostic\w*|describ\w*)\b/.test(texto) && /(foto|imagen|diagnostic)/.test(texto))
     return [];
 
+  const consulta = preguntaHora
+    ? texto.replace(/\b(?:cuando|a que hora|en que momento|ocurr\w*|suced\w*|recepcion\w*)\b/g, '')
+    : texto;
   const terminos = [
-    ...new Set(palabras(texto.replace(/\b\d+\s+minutos?\b/g, '')).filter((p) => !palabrasConsulta.has(p))),
+    ...new Set(palabras(consulta.replace(/\b\d+\s+minutos?\b/g, '')).filter((p) => !palabrasConsulta.has(p))),
   ];
   const limitar =
     limitarPotrero ||

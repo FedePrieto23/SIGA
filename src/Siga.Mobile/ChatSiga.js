@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -30,6 +31,10 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
   const [elegir, setElegir] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
+  const [geminiDisponible, setGeminiDisponible] = useState(false);
+  const [demoIA, setDemoIA] = useState(false);
+  const [fotos, setFotos] = useState({});
+  const [detalles, setDetalles] = useState({});
   const scroll = useRef(null);
   const enviando = useRef(false);
 
@@ -66,8 +71,55 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
 
     try {
       setPotreros(await pedir('/api/chat/potreros', { token: sesion.token }));
+      const estado = await pedir('/api/chat/estado', { token: sesion.token });
+      setGeminiDisponible(estado.disponible);
+      if (!estado.disponible) setDemoIA(false);
     } catch (e) {
       setError(e.message);
+    }
+  }
+
+  async function abrirRegistro(fuente) {
+    if (enviando.current) return;
+
+    enviando.current = true;
+    setOcupado(true);
+    setError('');
+
+    try {
+      const detalle = await pedir(
+        '/api/chat/observaciones/' + fuente.campanaId + '/' + fuente.observacionId,
+        {
+          token: sesion.token,
+        },
+      );
+      setDetalles((anteriores) => ({ ...anteriores, [fuente.observacionId]: detalle }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      enviando.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function analizarFoto(id) {
+    if (enviando.current) return;
+
+    enviando.current = true;
+    setOcupado(true);
+    setError('');
+
+    try {
+      const resultado = await pedir('/api/chat/fotos/' + id + '/analizar', {
+        token: sesion.token,
+        datos: {},
+      });
+      setFotos((anteriores) => ({ ...anteriores, [id]: resultado }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      enviando.current = false;
+      setOcupado(false);
     }
   }
 
@@ -106,6 +158,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
           potreroId: id ?? null,
           campanaId: id ? null : (campanaId ?? null),
           limitarPotrero: !!seleccion,
+          demoIA: demoIA && geminiDisponible,
           pendientes: pendientes.map((p) => p.id),
         },
       });
@@ -177,7 +230,23 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                     ))}
                   </ScrollView>
                 )}
-                <Text style={estilos.detalle}>Análisis de fotos no disponible.</Text>
+                {geminiDisponible ? (
+                  <>
+                    <Boton
+                      texto={demoIA ? 'Gemini demo: activado' : 'Consulta ficticia · usar Gemini'}
+                      secundario
+                      ocupado={ocupado}
+                      onPress={() => setDemoIA(!demoIA)}
+                    />
+                    <Text style={estilos.detalle}>
+                      Solo frases ficticias de horario y Potrero 1 o 2. No ingreses datos reales.
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={estilos.detalle}>
+                    Gemini desactivado · búsqueda por reglas. Análisis de fotos no disponible.
+                  </Text>
+                )}
               </View>
             )}
             <ScrollView
@@ -195,6 +264,11 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                   <Text style={chat.pregunta}>{mensaje.pregunta}</Text>
                   <View style={chat.respuesta}>
                     <Text>{mensaje.respuesta.texto}</Text>
+                    <Text style={estilos.detalle}>
+                      {mensaje.respuesta.modo === 'gemini'
+                        ? 'Interpretación: Gemini · resultados verificados por SIGA'
+                        : 'Búsqueda por reglas de SIGA'}
+                    </Text>
                     {mensaje.respuesta.fuentes.map((fuente, j) => (
                       <View style={chat.fuente} key={j}>
                         <Text style={estilos.nombre}>{fuente.titulo}</Text>
@@ -207,7 +281,60 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                             </Text>
                           </>
                         )}
-                        <Text style={estilos.detalle}>Fuente: cuaderno de campaña</Text>
+                        {!!fuente.observacionId ? (
+                          <>
+                            <Boton
+                              texto="Ver observación"
+                              secundario
+                              ocupado={ocupado}
+                              onPress={() => abrirRegistro(fuente)}
+                            />
+                            {detalles[fuente.observacionId] && (
+                              <View style={chat.fuente}>
+                                <Text style={estilos.nombre}>{detalles[fuente.observacionId].tipo}</Text>
+                                <Text>{detalles[fuente.observacionId].descripcion}</Text>
+                                <Text style={estilos.detalle}>
+                                  {detalles[fuente.observacionId].campana} ·{' '}
+                                  {detalles[fuente.observacionId].potrero}
+                                </Text>
+                                {!detalles[fuente.observacionId].activa && (
+                                  <Text style={estilos.detalle}>Observación inactiva</Text>
+                                )}
+                              </View>
+                            )}
+                            {(fuente.fotosDemo ?? []).map((id) => (
+                              <View key={id} style={chat.fuente}>
+                                <Text style={estilos.detalle}>Imagen ficticia de demo</Text>
+                                <Boton
+                                  texto="Analizar foto"
+                                  secundario
+                                  ocupado={ocupado}
+                                  onPress={() => analizarFoto(id)}
+                                />
+                                {fotos[id] && (
+                                  <>
+                                    <Image
+                                      accessibilityLabel="Imagen original de demo"
+                                      source={{ uri: 'data:image/png;base64,' + fotos[id].original }}
+                                      style={chat.foto}
+                                      resizeMode="contain"
+                                    />
+                                    <Text accessibilityLiveRegion="polite">{fotos[id].mensaje}</Text>
+                                    {fotos[id].analisis && (
+                                      <>
+                                        <Text>Qué se ve: {fotos[id].analisis.queSeVe}</Text>
+                                        <Text>Qué no se puede concluir: {fotos[id].analisis.limites}</Text>
+                                        <Text>Qué revisar: {fotos[id].analisis.revisar}</Text>
+                                      </>
+                                    )}
+                                  </>
+                                )}
+                              </View>
+                            ))}
+                          </>
+                        ) : (
+                          <Text style={estilos.detalle}>Fuente: cuaderno de campaña</Text>
+                        )}
                       </View>
                     ))}
                     {!!mensaje.pendientes?.length && (
@@ -316,6 +443,7 @@ const chat = StyleSheet.create({
   },
   respuesta: { backgroundColor: '#fff', padding: 12, borderRadius: 10, color: '#244437' },
   fuente: { borderTopWidth: 1, borderColor: '#d3d3bf', marginTop: 8, paddingTop: 8 },
+  foto: { width: '100%', height: 180, borderRadius: 6, marginVertical: 6 },
   sugerencias: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   formulario: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   entrada: { flex: 1 },

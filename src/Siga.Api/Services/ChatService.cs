@@ -6,10 +6,13 @@ using Siga.Web.Models;
 namespace Siga.Web.Services;
 
 public record PotreroChat(int Id, string Nombre, string Establecimiento, string Empresa);
-public record FuenteChat(string Titulo, string Detalle, string Ruta, string? Registrada = null, string? Recibida = null);
-public record RespuestaChat(string Texto, List<FuenteChat> Fuentes, List<Guid>? Recibidas = null);
+public record FuenteChat(string Titulo, string Detalle, string Ruta, string? Registrada = null,
+    string? Recibida = null, int? CampanaId = null, int? ObservacionId = null, List<int>? FotosDemo = null);
+public record DetalleObservacionChat(string Tipo, string Descripcion, string Registrada, string Recibida, string Campana,
+    string Potrero, bool Activa, List<int> FotosDemo);
+public record RespuestaChat(string Texto, List<FuenteChat> Fuentes, List<Guid>? Recibidas = null, string Modo = "reglas");
 public record ConsultaChatInput(string Pregunta, int? PotreroId = null, int? CampanaId = null,
-    bool LimitarPotrero = false, List<Guid>? Pendientes = null);
+    bool LimitarPotrero = false, List<Guid>? Pendientes = null, bool DemoIA = false);
 
 public partial class CatalogoService
 {
@@ -25,7 +28,8 @@ public partial class CatalogoService
         return lista;
     }
 
-    public async Task<RespuestaChat> ConsultarChat(ClaimsPrincipal actor, ConsultaChatInput consulta)
+    public async Task<RespuestaChat> ConsultarChat(ClaimsPrincipal actor, ConsultaChatInput consulta,
+        GeminiDemoService? gemini = null, CancellationToken cancelacion = default)
     {
         var pregunta = consulta.Pregunta;
 
@@ -38,37 +42,68 @@ public partial class CatalogoService
 
         if (Regex.IsMatch(texto, @"\b(analiz\w*|diagnostic\w*|describ\w*)\b") &&
             (texto.Contains("foto") || texto.Contains("imagen") || texto.Contains("diagnostic")))
-            return new("Análisis de fotos no disponible. Podés consultar las observaciones registradas.", []);
+            return new(gemini?.Habilitada == true
+                ? "Buscá la observación de demo y elegí Analizar foto junto a la imagen autorizada."
+                : "Análisis de fotos no disponible. Podés consultar las observaciones registradas y ver la imagen de demo.", []);
         if (BusquedaObservacion.ConsultaTareas(texto))
             return await TareasChat(actor);
 
-        var minutos = BusquedaObservacion.MinutosRecientes(texto);
-        var reciente = minutos.HasValue;
+        var filtro = FiltroObservacionesChat.Interpretar(pregunta);
         var observacion = texto.Contains("observacion") || texto.Contains("llego") ||
-            texto.Contains("recib") || texto.Contains("envi") || reciente || texto.Contains("buscar");
+            texto.Contains("recib") || texto.Contains("envi") || filtro.EsTemporal || texto.Contains("buscar") ||
+            FiltroObservacionesChat.PideHora(texto);
 
         if (!observacion && (texto.Contains("tarea") || texto.Contains("pendientes")))
             return await TareasChat(actor);
         if (!observacion)
-            return new("Puedo buscar observaciones por descripción, consultar las recibidas recientemente o mostrar tareas pendientes.", []);
+            return new("Puedo buscar observaciones por descripción, fecha y horario, consultar las recibidas recientemente o mostrar tareas pendientes.", []);
 
-        var terminos = BusquedaObservacion.Terminos(pregunta);
-
-        var limitar = consulta.LimitarPotrero || texto.Contains("este potrero") ||
-            texto.Contains("esta campana") || (!reciente && terminos.Length == 0);
+        var potreros = await PotrerosChat(actor);
         var potreroId = consulta.PotreroId;
 
         if (potreroId is null && consulta.CampanaId is int id)
             potreroId = (await Cuaderno(actor, id)).Potrero.Id;
-        if (limitar && potreroId is null)
-            return new("Elegí un potrero para consultar sus observaciones, o buscá una descripción o las recibidas recientemente.", []);
-
-        var potreros = await PotrerosChat(actor);
-
         if (potreroId.HasValue && !potreros.Any(p => p.Id == potreroId))
             throw new ReglaException("No se encontró el potrero en tus accesos.", 404);
-        if (limitar)
+
+        var limitar = consulta.LimitarPotrero || texto.Contains("este potrero") ||
+            texto.Contains("esta campana") || (!filtro.EsTemporal && filtro.Terminos.Length == 0);
+
+        if (filtro.Potrero is string nombre)
+        {
+            var coincidencias = potreros.Where(p => BusquedaObservacion.Normalizar(p.Nombre.Trim()) == nombre &&
+                (!consulta.LimitarPotrero || p.Id == potreroId)).ToList();
+
+            if (coincidencias.Count == 0)
+                return new("No encontré ese potrero en la selección de tus accesos.", []);
+            if (coincidencias.Count > 1)
+                return new("Hay más de un potrero con ese nombre. Elegí el establecimiento y potrero en el selector.", []);
+
+            potreros = coincidencias;
+        }
+        else if (limitar)
+        {
+            if (potreroId is null)
+                return new("Elegí un potrero para consultar sus observaciones, o buscá por descripción, fecha u hora.", []);
+
             potreros = potreros.Where(p => p.Id == potreroId).ToList();
+        }
+
+        var modo = "reglas";
+
+        if (consulta.DemoIA && gemini is not null)
+        {
+            var interpretado = await gemini.Interpretar(UsuarioId(actor), pregunta, filtro, cancelacion);
+
+            if (interpretado is not null)
+            {
+                filtro = interpretado;
+                modo = "gemini";
+            }
+        }
+
+        if (!filtro.Valido)
+            return new("Indicá un día y un rango válido, por ejemplo hoy entre las 14 y las 16. El fin debe ser posterior al inicio.", [], Modo: modo);
 
         var registros = new List<(EventoVista Evento, CampanaVista Campana, PotreroChat Potrero)>();
 
@@ -92,34 +127,57 @@ public partial class CatalogoService
             recibidas = operaciones.Where(o => idsAutorizados.Contains(o.RegistroId)).Select(o => o.OperacionId).ToList();
         }
 
-        var ahora = DateTime.UtcNow;
-        var encontrados = registros.Where(r =>
-            (!reciente || (r.Evento.FechaRecepcionUtc >= ahora.AddMinutes(-minutos!.Value) && r.Evento.FechaRecepcionUtc <= ahora)) &&
-            (terminos.Length == 0 || BusquedaObservacion.Coincide(r.Evento.Descripcion, terminos)))
-            .OrderByDescending(r => r.Evento.FechaRecepcionUtc).ThenByDescending(r => r.Evento.Id).ToList();
+        var ahora = DateTimeOffset.UtcNow;
+        var encontrados = registros.Where(r => filtro.Incluye(r.Evento, ahora))
+            .OrderByDescending(r => filtro.EsTemporal ? filtro.Instante(r.Evento) : FechaOperativa.RecepcionEnUruguay(r.Evento.FechaRecepcionUtc))
+            .ThenByDescending(r => r.Evento.Id).ToList();
 
         var fuentes = encontrados.Take(20).Select(r => new FuenteChat(
             r.Evento.Tipo + " · " + Acortar(r.Evento.Descripcion),
             $"{r.Potrero.Nombre} · {r.Potrero.Establecimiento} · {r.Campana.Nombre} · {r.Evento.Fotos.Count} foto(s)",
             $"/campanas/{r.Campana.Id}/cuaderno#observacion-{r.Evento.Id}",
             FechaOperativa.EnUruguay(r.Evento.FechaOcurrencia).ToString("dd/MM/yyyy HH:mm:ss"),
-            FechaOperativa.RecepcionEnUruguay(r.Evento.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss"))).ToList();
+            FechaOperativa.RecepcionEnUruguay(r.Evento.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss"),
+            r.Campana.Id, r.Evento.Id, r.Evento.Fotos.Where(f => GeminiDemoService.EsFotoDemo(f.HuellaSha256)).Select(f => f.Id).ToList())).ToList();
 
-        var ventana = reciente ? $"En los últimos {minutos} minutos (por recepción del servidor)" : "En tus registros autorizados";
+        var ventana = filtro.Ventana(ahora);
         var respuesta = encontrados.Count switch
         {
             0 => $"{ventana} no encontré observaciones que coincidan. No puedo confirmar ese envío.",
             1 => $"{ventana} encontré una observación coincidente. Su recepción está registrada en SIGA.",
             _ => $"{ventana} encontré {encontrados.Count} observaciones coincidentes." +
-                (terminos.Length > 0 ? " ¿Cuál de estas buscás?" : "")
+                (filtro.Terminos.Length > 0 ? " ¿Cuál de estas buscás?" : "")
         };
 
-        if (terminos.Length > 0 && encontrados.Count > 0)
+        if (FiltroObservacionesChat.PideHora(texto) && encontrados.Count == 1)
+        {
+            var instante = filtro.Instante(encontrados[0].Evento);
+            respuesta += filtro.PorRecepcion
+                ? $" Recibida por SIGA el {instante:dd/MM/yyyy HH:mm:ss} (Uruguay)."
+                : $" Ocurrió el {instante:dd/MM/yyyy HH:mm:ss} (Uruguay).";
+        }
+
+        if (filtro.Terminos.Length > 0 && encontrados.Count > 0)
             respuesta += " Una coincidencia por descripción no identifica por sí sola el envío de este dispositivo.";
         if (encontrados.Count > 20)
-            respuesta += " Muestro las 20 recibidas más recientemente.";
+            respuesta += filtro.EsTemporal && !filtro.PorRecepcion
+                ? " Muestro las 20 ocurrencias más recientes del intervalo."
+                : " Muestro las 20 recepciones más recientes.";
 
-        return new(respuesta, fuentes, recibidas);
+        return new(respuesta, fuentes, recibidas, modo);
+    }
+
+    public async Task<DetalleObservacionChat> ObservacionChat(ClaimsPrincipal actor, int campana, int id)
+    {
+        var datos = await Cuaderno(actor, campana);
+        var evento = datos.Eventos.SingleOrDefault(e => e.Id == id)
+            ?? throw new ReglaException("No se encontró la observación en tus accesos.", 404);
+
+        return new(evento.Tipo, evento.Descripcion,
+            FechaOperativa.EnUruguay(evento.FechaOcurrencia).ToString("dd/MM/yyyy HH:mm:ss"),
+            FechaOperativa.RecepcionEnUruguay(evento.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss"),
+            datos.Campana.Nombre, datos.Potrero.Nombre, evento.Activo,
+            evento.Fotos.Where(f => GeminiDemoService.EsFotoDemo(f.HuellaSha256)).Select(f => f.Id).ToList());
     }
 
     private async Task<RespuestaChat> TareasChat(ClaimsPrincipal actor)

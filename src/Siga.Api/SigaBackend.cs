@@ -72,6 +72,13 @@ public static class SigaBackend
         services.AddScoped<IEmpresasRepository, EmpresasRepository>();
         services.AddScoped<IPotrerosRepository, PotrerosRepository>();
         services.AddScoped<CatalogoService>();
+        services.AddSingleton<GeminiDemoService>();
+        services.AddHttpClient("GeminiDemo", http =>
+        {
+            http.Timeout = TimeSpan.FromSeconds(8);
+            http.MaxResponseContentBufferSize = 64 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
+            .RemoveAllLoggers();
         services.AddScoped<IPotrerosService>(sp => sp.GetRequiredService<CatalogoService>());
         services.AddScoped<IEmpresasService>(sp => sp.GetRequiredService<CatalogoService>());
         services.AddScoped<UsuariosService>();

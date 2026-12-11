@@ -112,3 +112,20 @@
   color: #a33b24;
   padding: 0 0.75rem;
 }
+
+.siga-chat-foto {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.siga-chat-foto img {
+  max-width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.siga-chat-foto p {
+  margin: 0;
+}

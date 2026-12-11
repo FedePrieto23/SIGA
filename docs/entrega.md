@@ -163,6 +163,24 @@ usa cuatro campañas, dos monedas, una observación con foto y GPS, una inactiva
 y cuentas de administrador, agronomía y operario. Comprueba los filtros, las
 horas, los totales y la navegación sin compartir datos privados.
 
+## Chat: demo opcional de Gemini
+
+La búsqueda local incorpora día, intervalo en hora de Uruguay y potrero.
+Distingue ocurrencia y recepción incluso si la fecha es distinta.
+En una base temporal se verificaron ambos relojes y el intervalo [14:00, 16:00),
+dos formulaciones, ausencia de resultados y dos cuentas aisladas.
+El transporte Gemini simulado se probó en los dos clientes; el modelo solo
+puede proponer filtros. SIGA consulta y confirma sus registros.
+
+La imagen sintética de demo se identifica por SHA-256 y solo puede analizarse
+a petición de una cuenta autorizada. La API rechaza cualquier otra imagen.
+Se verificó la foto original, respuesta inválida, caída, HTTP 429 y operación
+sin clave. La prueba del modelo de producción está pendiente: no hay clave
+ni confirmación de cupo gratuito. Por defecto la integración queda apagada.
+No se registran preguntas, imágenes, respuestas ni claves en logs locales.
+La prueba física de Expo Go y la prueba con proveedor real quedan pendientes.
+Pasos en [Chat de SIGA](asistente.md#demo-gemini-35-flash-lite-opcional).
+
 ## Ensayo en Windows
 
 1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-la-demo-en-windows) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.

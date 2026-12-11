@@ -7,6 +7,12 @@ using Siga.Web.Data;
 using Siga.Web.Models;
 using Siga.Web.Services;
 
+if (args.Contains("--api-chat-simulada"))
+{
+    await GeminiPruebas.Servidor(args.Where(a => a != "--api-chat-simulada").ToArray());
+    return;
+}
+
 var archivo = Path.Combine(Path.GetTempPath(), "siga-check-" + Guid.NewGuid() + ".db");
 var respaldo = Path.Combine(Path.GetTempPath(), "siga-respaldo-check-" + Guid.NewGuid() + ".zip");
 var services = new ServiceCollection();

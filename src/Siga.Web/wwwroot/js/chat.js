@@ -22,7 +22,19 @@ export function potrerosChat() {
   return leer('/api/chat/potreros');
 }
 
-export async function consultarChat(pregunta, potrero, campana, limitarPotrero, cuenta) {
+export function estadoGemini() {
+  return leer('/api/chat/estado');
+}
+
+export async function analizarFoto(id) {
+  const { token } = await leer('/api/csrf');
+  return leer('/api/chat/fotos/' + id + '/analizar', {
+    method: 'POST',
+    headers: { 'X-CSRF-TOKEN': token },
+  });
+}
+
+export async function consultarChat(pregunta, potrero, campana, limitarPotrero, cuenta, demoIA) {
   let pendientes = [];
 
   try {
@@ -58,6 +70,7 @@ export async function consultarChat(pregunta, potrero, campana, limitarPotrero, 
         potreroId: potrero,
         campanaId: campana,
         limitarPotrero,
+        demoIA: !!demoIA,
         pendientes: pendientes.map((p) => p.id),
       }),
     });
