@@ -3,6 +3,7 @@
 @rendermode InteractiveServer
 @inject CatalogoService Catalogo
 @inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
 
 <PageTitle>Cuaderno de campaña · SIGA</PageTitle>
 @if(error is not null)
@@ -29,15 +30,23 @@
         <div><strong>@datos.Tareas.Count(t=>t.Estado is "Pendiente" or "En curso").ToString("00")</strong><span>tareas pendientes o en curso</span></div>
         <div><strong>@datos.Tareas.Count(t=>t.Estado=="Finalizada" && !t.Evaluaciones.Any(v=>v.Activa)).ToString("00")</strong><span>finalizadas sin evaluación</span></div>
     </div>
+    <div class="cuaderno-tabs" role="group" aria-label="Secciones del cuaderno">
+        <button type="button" class="button @(seccion == "observaciones" ? "" : "secondary")" disabled="@(!interactivo)" aria-pressed="@((seccion == "observaciones").ToString().ToLowerInvariant())" @onclick='() => seccion = "observaciones"'>Observaciones</button>
+        <button type="button" class="button @(seccion == "tareas" ? "" : "secondary")" disabled="@(!interactivo)" aria-pressed="@((seccion == "tareas").ToString().ToLowerInvariant())" @onclick='() => seccion = "tareas"'>Tareas y jornadas</button>
+        @if(datos.PuedeVerCostos)
+        {
+            <button type="button" class="button @(seccion == "costos" ? "" : "secondary")" disabled="@(!interactivo)" aria-pressed="@((seccion == "costos").ToString().ToLowerInvariant())" @onclick='() => seccion = "costos"'>Costos</button>
+        }
+    </div>
     <div class="toolbar">
         <div class="row-actions">
             @if(Abierta && datos.PuedeRegistrar)
             {
-                <button class="button" @onclick="NuevoEvento">+ Registrar observación</button>
+                <button class="button" disabled="@(!interactivo)" @onclick="NuevoEvento">+ Registrar observación</button>
             }
             @if(Abierta && datos.PuedeGestionar)
             {
-                <button class="button secondary" @onclick="() => NuevaTarea(null)">+ Planificar tarea</button>
+                <button class="button secondary" disabled="@(!interactivo)" @onclick="() => NuevaTarea(null)">+ Planificar tarea</button>
             }
             <a class="text-button" href="/campo/" data-enhance-nav="false">Abrir pantalla de campo sin conexión ↗</a>
         </div>
@@ -256,21 +265,42 @@
             </EditForm>
         </section>
     }
-    <section class="operation-section">
+    <section class="operation-section" hidden="@(seccion != "observaciones")">
         <div class="panel-heading">
             <div>
                 <p class="eyebrow">01 / OBSERVAR</p>
                 <h2>Lo que ocurrió</h2>
             </div>
+        </div>
+        <div class="form-grid report-filters">
+            <label>Tipo de observación
+                <select id="cuaderno-tipo" aria-label="Tipo de observación" disabled="@(!interactivo)" @bind="tipoEvento">
+                    <option value="">Todas</option>
+                    @foreach(var tipo in datos.Eventos.Select(e => e.Tipo).Distinct().Order())
+                    {
+                        <option value="@tipo">@tipo</option>
+                    }
+                </select>
+            </label>
+            <label>Desde
+                <InputDate disabled="@(!interactivo)" id="observacion-desde" @bind-Value="eventoDesde" />
+            </label>
+            <label>Hasta
+                <InputDate disabled="@(!interactivo)" id="observacion-hasta" @bind-Value="eventoHasta" />
+            </label>
             <label class="checkbox">
-                <input type="checkbox" @bind="inactivos" /> Incluir inactivos
+                <input type="checkbox" disabled="@(!interactivo)" @bind="inactivos" /> Incluir inactivas
             </label>
         </div>
-        @if(!datos.Eventos.Any())
+        @if(eventoDesde > eventoHasta)
         {
-            <div class="empty-state">Todavía no hay observaciones. Una observación no crea automáticamente una tarea.</div>
+            <p class="message error">La fecha desde no puede ser posterior a hasta.</p>
         }
-        @foreach(var e in datos.Eventos.Where(e=>e.Activo || inactivos))
+        @if(!EventosFiltrados.Any())
+        {
+            <div class="empty-state">No hay observaciones que coincidan con los filtros.</div>
+        }
+        @foreach(var e in EventosFiltrados)
         {
             <article id="@($"observacion-{e.Id}")" class="operation-entry @(!e.Activo?"faded":"")">
                 <div class="operation-number">E / @e.Id.ToString("00")</div>
@@ -311,18 +341,52 @@
             </article>
         }
     </section>
-    <section class="operation-section">
+    <section class="operation-section" hidden="@(seccion != "tareas")">
         <div class="panel-heading">
             <div>
                 <p class="eyebrow">02 / ACTUAR Y REVISAR</p>
                 <h2>Las intervenciones</h2>
-            </div><span>@datos.Tareas.Count tareas</span>
+            </div><span>@TareasFiltradas.Count() tareas</span>
         </div>
-        @if(!datos.Tareas.Any())
+        <div class="form-grid report-filters">
+            <label>Tarea
+                <select id="cuaderno-tarea" aria-label="Tarea" disabled="@(!interactivo)" @bind="tareaFiltro">
+                    <option value="0">Todas</option>
+                    @foreach(var t in datos.Tareas)
+                    {
+                        <option value="@t.Id">#@t.Id · @t.Tipo</option>
+                    }
+                </select>
+            </label>
+            <label>Estado
+                <select id="cuaderno-estado" aria-label="Estado" disabled="@(!interactivo)" @bind="estadoFiltro">
+                    <option value="">Todas</option>
+                    <option>Pendiente</option>
+                    <option>En curso</option>
+                    <option>Finalizada</option>
+                    <option>Cancelada</option>
+                </select>
+            </label>
+            <label>Ejecución desde
+                <InputDate disabled="@(!interactivo)" @bind-Value="ejecucionDesde" />
+            </label>
+            <label>Ejecución hasta
+                <InputDate disabled="@(!interactivo)" @bind-Value="ejecucionHasta" />
+            </label>
+            <label class="checkbox">
+                <input type="checkbox" disabled="@(!interactivo)" @bind="registrosInactivos" /> Incluir jornadas y revisiones inactivas
+            </label>
+            <button type="button" class="button secondary" disabled="@(!interactivo)" @onclick="LimpiarTareas">Limpiar filtros</button>
+        </div>
+        @if(ejecucionDesde > ejecucionHasta)
         {
-            <div class="empty-state">Todavía no se planificaron tareas en esta campaña.</div>
+            <p class="message error">La fecha desde no puede ser posterior a hasta.</p>
         }
-        @foreach(var t in datos.Tareas)
+        @if(!TareasFiltradas.Any())
+        {
+            <div class="empty-state">No hay tareas que coincidan con los filtros.</div>
+        }
+        @foreach(var t in TareasFiltradas)
         {
             <article class="task-entry" @key="t.Version">
                 <div class="season-title">
@@ -333,6 +397,7 @@
                 </div>
                 <p class="preserve-lines">@t.Descripcion</p>
                 <p>Responsable: <b>@t.Responsable</b> · previsto @t.FechaPrevista.ToString("dd/MM/yyyy") · @(t.EventoId.HasValue?$"Origen: evento #{t.EventoId}":"Planificada sin evento previo")</p>
+                <p class="field-help">Registro de la tarea: @FechaOperativa.RecepcionEnUruguay(t.FechaRegistroUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</p>
                 @if(Abierta)
                 {
                     <div class="row-actions">
@@ -370,44 +435,46 @@
                     </div>
                 }
                 <div class="task-history">
-                    <h4>Jornadas de ejecución</h4>
-                    @if(!t.Jornadas.Any(j=>j.Activa))
-                    {
-                        <p class="muted">Sin ejecución registrada.</p>
-                    }
-                    @foreach(var j in t.Jornadas.Where(j=>j.Activa || inactivos))
-                    {
-                        <div class="execution-entry @(!j.Activa?"faded":"")"><b>@j.Fecha.ToString("dd/MM/yyyy") · @j.Ejecutor @(!j.Activa?"· Inactiva":"")</b>
-                            <p class="preserve-lines">@j.TrabajoRealizado</p><small>Registró @j.Autor</small>
-                            @foreach(var r in j.Recursos)
-                            {
-                                <p class="resource-line">@r.Clase · @r.Nombre: @r.Cantidad.ToString("N2") @r.Unidad @if(r.CostoUnitario.HasValue){<span> × @r.CostoUnitario.Value.ToString("N2") @j.Moneda</span>}</p>
-                            }
-                            @if(j.Total.HasValue)
-                            {
-                                <p><b>Total: @j.Total.Value.ToString("N2") @j.Moneda</b> · trabajo @j.CostoTrabajo?.ToString("N2") + recursos</p>
-                            }
-                            @if(datos.PuedeGestionar && Abierta && j.Activa && t.Estado is "Pendiente" or "En curso")
-                            {
-                                <div class="row-actions">
-                                    <button class="text-button" @onclick="()=>EditarJornada(t,j)">Rectificar jornada</button>
-                                    <details>
-                                        <summary>Inactivar con motivo</summary>
-                                        <label>Motivo
-                                            <input @bind="motivoEstado" />
-                                        </label>
-                                        <button class="button secondary" @onclick='()=>Inactivar("Jornada",j.Id,j.Version)'>Confirmar inactivación</button>
-                                    </details>
-                                </div>
-                            }
-                        </div>
-                    }
+                    <details class="jornadas-grupo">
+                        <summary>Jornadas de ejecución (@JornadasFiltradas(t).Count())</summary>
+                        @if(!JornadasFiltradas(t).Any())
+                        {
+                            <p class="muted">Sin jornadas que coincidan con los filtros.</p>
+                        }
+                        @foreach(var j in JornadasFiltradas(t))
+                        {
+                            <div class="execution-entry @(!j.Activa?"faded":"")"><b>Ejecución: @j.Fecha.ToString("dd/MM/yyyy") · @j.Ejecutor @(!j.Activa?"· Inactiva":"")</b>
+                                <p class="preserve-lines">@j.TrabajoRealizado</p><small>Registró @j.Autor · Recepción de la jornada: @FechaOperativa.RecepcionEnUruguay(j.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</small>
+                                @foreach(var r in j.Recursos)
+                                {
+                                    <p class="resource-line">@r.Clase · @r.Nombre: @r.Cantidad.ToString("N2") @r.Unidad @if(r.CostoUnitario.HasValue){<span> × @r.CostoUnitario.Value.ToString("N2") @j.Moneda</span>}</p>
+                                }
+                                @if(j.Total.HasValue)
+                                {
+                                    <p><b>Total: @j.Total.Value.ToString("N2") @j.Moneda</b> · trabajo @j.CostoTrabajo?.ToString("N2") + recursos</p>
+                                }
+                                @if(datos.PuedeGestionar && Abierta && j.Activa && t.Estado is "Pendiente" or "En curso")
+                                {
+                                    <div class="row-actions">
+                                        <button class="text-button" @onclick="()=>EditarJornada(t,j)">Rectificar jornada</button>
+                                        <details>
+                                            <summary>Inactivar con motivo</summary>
+                                            <label>Motivo
+                                                <input @bind="motivoEstado" />
+                                            </label>
+                                            <button class="button secondary" @onclick='()=>Inactivar("Jornada",j.Id,j.Version)'>Confirmar inactivación</button>
+                                        </details>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </details>
                     <h4>Revisiones posteriores</h4>
                     @if(t.Estado=="Finalizada" && !t.Evaluaciones.Any(v=>v.Activa))
                     {
                         <p class="review-pending">Finalizada · resultado pendiente de evaluación.</p>
                     }
-                    @foreach(var v in t.Evaluaciones.Where(v=>v.Activa || inactivos))
+                    @foreach(var v in t.Evaluaciones.Where(v=>v.Activa || registrosInactivos))
                     {
                         <div class="evaluation-entry @(!v.Activa?"faded":"")"><b>@v.Resultado · @v.Fecha.ToString("dd/MM/yyyy") @(!v.Activa?"· Inactiva":"")</b>
                             <p class="preserve-lines">@v.Observaciones</p><small>@v.Evaluador · @v.DiasDesdeUltimaJornada días desde la última jornada activa</small>
@@ -436,10 +503,10 @@
     </section>
     @if(datos.PuedeVerCostos)
     {
-        <section class="cost-sheet">
+        <section class="cost-sheet" hidden="@(seccion != "costos")">
             <p class="eyebrow">03 / RECURSOS REALES</p>
             <h2>El costo de esta campaña</h2>
-            <p>Solo jornadas activas. Trabajo + cantidades × precios registrados. No se mezclan monedas ni se vuelve a sumar el total de cada jornada.</p>
+            <p>Totales por moneda de las jornadas activas de esta campaña, sin aplicar los filtros de las otras secciones. Trabajo + cantidades × precios registrados. No se mezclan monedas ni se vuelve a sumar el total de cada jornada.</p>
             @if(!datos.Costos.Any())
             {
                 <p>Sin costos registrados.</p>
@@ -473,7 +540,49 @@
 
     private int? editando;
 
-    private bool ocupado, inactivos;
+    [SupplyParameterFromQuery(Name = "observacion")]
+    public int? ObservacionDestino { get; set; }
+
+    [SupplyParameterFromQuery(Name = "visita")]
+    public string? Visita { get; set; }
+
+    private int idCargado;
+    private int? desplazarObservacion;
+    private string seccion = "observaciones";
+    private string tipoEvento = "", estadoFiltro = "";
+    private int tareaFiltro;
+    private DateOnly? eventoDesde, eventoHasta, ejecucionDesde, ejecucionHasta;
+    private bool interactivo, ocupado, inactivos, registrosInactivos;
+
+    private static bool EnRango(DateOnly fecha, DateOnly? desde, DateOnly? hasta) =>
+        (!desde.HasValue || fecha >= desde) && (!hasta.HasValue || fecha <= hasta);
+
+    private IEnumerable<EventoVista> EventosFiltrados => (datos?.Eventos ?? []).Where(e =>
+        (e.Activo || inactivos) && (tipoEvento == "" || e.Tipo == tipoEvento) &&
+        EnRango(FechaOperativa.Dia(e.FechaOcurrencia), eventoDesde, eventoHasta));
+
+    private IEnumerable<JornadaVista> JornadasFiltradas(TareaVista t) => t.Jornadas.Where(j =>
+        (j.Activa || registrosInactivos) && EnRango(j.Fecha, ejecucionDesde, ejecucionHasta));
+
+    private IEnumerable<TareaVista> TareasFiltradas => (datos?.Tareas ?? []).Where(t =>
+        (tareaFiltro == 0 || t.Id == tareaFiltro) && (estadoFiltro == "" || t.Estado == estadoFiltro) &&
+        ((!ejecucionDesde.HasValue && !ejecucionHasta.HasValue) || JornadasFiltradas(t).Any()));
+
+    private void LimpiarTareas()
+    {
+        tareaFiltro = 0;
+        estadoFiltro = "";
+        ejecucionDesde = ejecucionHasta = null;
+        registrosInactivos = false;
+    }
+
+    private void LimpiarObservaciones()
+    {
+        tipoEvento = "";
+        eventoDesde = eventoHasta = null;
+        inactivos = false;
+    }
+
     private EventoInput evento = new();
 
     private TareaInput tarea = new();
@@ -490,9 +599,48 @@
     {
         actor = (await Auth.GetAuthenticationStateAsync()).User;
         usuarioId = actor.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        datos = null;
-        Cancelar();
-        await Cargar();
+        if (idCargado != Id || datos is null)
+        {
+            datos = null;
+            idCargado = Id;
+            seccion = "observaciones";
+            LimpiarObservaciones();
+            LimpiarTareas();
+            Cancelar();
+            await Cargar();
+        }
+
+        if (ObservacionDestino is int destino && datos is not null)
+        {
+            if (!datos.Eventos.Any(e => e.Id == destino))
+                await Cargar();
+
+            if (datos?.Eventos.FirstOrDefault(e => e.Id == destino) is not EventoVista encontrado)
+            {
+                error = "La observación ya no está disponible en este cuaderno.";
+                return;
+            }
+
+            seccion = "observaciones";
+            LimpiarObservaciones();
+            inactivos = !encontrado.Activo;
+            desplazarObservacion = destino;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            interactivo = true;
+            StateHasChanged();
+        }
+
+        if (desplazarObservacion is int destino)
+        {
+            desplazarObservacion = null;
+            await JS.InvokeVoidAsync("sigaMostrarObservacion", destino);
+        }
     }
 
     private async Task Cargar()
@@ -501,7 +649,12 @@
         {
             datos = await Catalogo.Cuaderno(actor, Id);
         }
-        catch (ReglaException ex) { error = ex.Message; }
+        catch (ReglaException ex)
+        {
+            error = ex.Message;
+            if (ex.Estado is 401 or 403 or 404)
+                datos = null;
+        }
     }
 
     private void Cancelar()
@@ -516,6 +669,7 @@
         Cancelar();
         formulario = tipo;
         editando = id;
+        seccion = tipo == "evento" ? "observaciones" : "tareas";
         error = null;
         mensaje = null;
     }

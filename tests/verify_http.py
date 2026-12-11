@@ -680,6 +680,10 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             status, t, _ = tecnico.request(tareaRuta, "POST", tarea, tecnicocsrf)
             check(status == 200, "Agronomía indica una intervención vinculada al evento")
             task = next(x for x in admin.request(cuadernoRuta)[1]["tareas"] if x["id"] == t["id"])
+            check(
+                datetime.fromisoformat(task["fechaRegistroUtc"]).date() >= hoy - timedelta(days=1),
+                "La tarea expone su registro de servidor separado de la fecha prevista",
+            )
             jornada = {
                 "operacionId": str(uuid4()),
                 "versionTarea": task["version"],
@@ -1059,6 +1063,10 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 "Administración registra la segunda jornada con costos",
             )
             vista = operador.request(cuadernoRuta)[1]
+            check(
+                all(j["fechaRecepcionUtc"] and j["fecha"] for t in vista["tareas"] for j in t["jornadas"]),
+                "El cuaderno incluye fecha de recepción y día de ejecución sin alterar los permisos",
+            )
             check(
                 not vista["puedeVerCostos"]
                 and vista["costos"] == []

@@ -136,10 +136,10 @@ public partial class CatalogoService
             jornadas.Where(j => j.TareaAgricolaId == t.Id).OrderBy(j => j.Fecha).Select(j => new JornadaVista(j.Id, j.Fecha,
                 j.Ejecutor, j.TrabajoRealizado, j.Autor, gestion ? j.CostoTrabajo : null, j.Moneda, j.Activa, j.Version,
                 j.Recursos.Where(r => r.Vigente).Select(r => new RecursoVista(r.Clase, r.Nombre, r.Cantidad, r.Unidad, gestion ? r.CostoUnitario : null)).ToList(),
-                gestion ? j.CostoTrabajo + j.Recursos.Where(r => r.Vigente).Sum(r => r.Cantidad * r.CostoUnitario) : null)).ToList(),
+                gestion ? j.CostoTrabajo + j.Recursos.Where(r => r.Vigente).Sum(r => r.Cantidad * r.CostoUnitario) : null, j.FechaRecepcionUtc)).ToList(),
             evaluaciones.Where(v => v.TareaAgricolaId == t.Id).OrderBy(v => v.Fecha).Select(v => new EvaluacionVista(v.Id, v.Fecha,
                 v.Resultado, v.Observaciones, v.Evaluador, v.Activa, v.Version,
-                v.Fecha.DayNumber - (jornadas.Where(j => j.TareaAgricolaId == t.Id && j.Activa).Select(j => j.Fecha).DefaultIfEmpty(v.Fecha).Max()).DayNumber)).ToList())).ToList();
+                v.Fecha.DayNumber - (jornadas.Where(j => j.TareaAgricolaId == t.Id && j.Activa).Select(j => j.Fecha).DefaultIfEmpty(v.Fecha).Max()).DayNumber)).ToList(), t.FechaRegistroUtc)).ToList();
         var costos = gestion ? jornadas.Where(j => j.Activa).GroupBy(j => j.Moneda)
             .Select(g => new TotalMoneda(g.Key, g.Sum(j => j.CostoTrabajo + j.Recursos.Where(r => r.Vigente).Sum(r => r.Cantidad * r.CostoUnitario)))).ToList() : [];
         var usuarios = gestion ? await db.PertenenciasEmpresa.Where(m => m.EmpresaId == e.EmpresaId && m.Activa &&

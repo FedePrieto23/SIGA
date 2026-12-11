@@ -137,6 +137,32 @@ el aviso, marcar como leído, escribir una jornada y tocar Guardar jornada con
 el teclado abierto mientras la API está detenida. Restablecer la API sin tocar
 el botón de reintento y revisar el cuaderno de Blazor: una sola jornada.
 
+## Cuaderno web: secciones y filtro general
+
+- Al entrar a una campaña se abre Observaciones. Las jornadas se despliegan
+  debajo de su tarea; los filtros de ejecución usan el día trabajado y los de
+  observaciones el día de ocurrencia en Uruguay. Los formularios permanecen
+  abiertos al alternar secciones del mismo cuaderno.
+- Registro de la tarea y recepción de la jornada muestran la hora de Uruguay
+  a partir de las marcas de tiempo del servidor que ya existían en la base.
+  No cambian las fechas prevista o de ejecución, ni se requiere una migración.
+- El costo de campaña suma jornadas activas por moneda, sin mezclar USD y UYU
+  ni depender de los filtros de las otras secciones. En la empresa, el informe
+  Problemas, resultados y costos permite consultar todos los establecimientos
+  autorizados o seleccionar establecimiento, potrero y campaña. El cambio de
+  un filtro superior limpia los filtros dependientes.
+- Ver observación desde el chat abre el cuaderno del registro exacto en la
+  misma pestaña y restablece los filtros de observaciones. Si el registro
+  llegó después de abrir el cuaderno, se vuelve a consultar el servidor.
+  El historial permanece en el chat y no se descarta el formulario abierto
+  si el destino es la misma campaña.
+
+Para repetir con SQLite temporal, compilar en Debug y ejecutar
+`python tests/verify_cuaderno_browser.py` con Playwright y Chromium. El ensayo
+usa cuatro campañas, dos monedas, una observación con foto y GPS, una inactiva
+y cuentas de administrador, agronomía y operario. Comprueba los filtros, las
+horas, los totales y la navegación sin compartir datos privados.
+
 ## Ensayo en Windows
 
 1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-la-demo-en-windows) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.

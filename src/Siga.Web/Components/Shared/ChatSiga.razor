@@ -43,7 +43,14 @@
                                 <span>Registrada: @fuente.Registrada (Uruguay)</span>
                                 <span>Recibida por SIGA: @fuente.Recibida (Uruguay)</span>
                             }
-                            <a href="@fuente.Ruta">@(fuente.Registrada is null ? "Ver cuaderno" : "Ver observación") ↗</a>
+                            @if (fuente.Registrada is null)
+                            {
+                                <a href="@fuente.Ruta">Ver cuaderno ↗</a>
+                            }
+                            else
+                            {
+                                <a href="@fuente.Ruta" @onclick="() => VerObservacion(fuente.Ruta)" @onclick:preventDefault>Ver observación ↗</a>
+                            }
                         </div>
                     }
                     @if (mensaje.Pendientes is { Count: > 0 })
@@ -88,6 +95,20 @@
 @code
 {
     [Parameter] public string CuentaId { get; set; } = "";
+    private void VerObservacion(string ruta)
+    {
+        var partes = ruta.Split('#', 2);
+        if (partes.Length == 2 && partes[1].StartsWith("observacion-") &&
+            int.TryParse(partes[1]["observacion-".Length..], out var id))
+        {
+            Nav.NavigateTo($"{partes[0]}?observacion={id}&visita={Guid.NewGuid():N}#{partes[1]}");
+        }
+        else
+        {
+            Nav.NavigateTo(ruta);
+        }
+    }
+
     private bool abierto, ocupado;
     private string pregunta = "", seleccion = "";
     private string? error;

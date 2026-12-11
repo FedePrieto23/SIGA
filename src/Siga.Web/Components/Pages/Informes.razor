@@ -17,23 +17,41 @@
 {
     <section class="panel form-panel report-filters">
         <div class="form-grid">
-            <label>Potrero
-                <select @bind="potreroId">
-                    <option value="0">Todos los autorizados</option>
-                    @foreach(var c in cuadernos.DistinctBy(c=>c.Potrero.Id))
+            <label>Establecimiento
+                <select id="informe-establecimiento" aria-label="Establecimiento" disabled="@(!interactivo)" @bind="establecimientoId" @bind:after="CambiarEstablecimiento">
+                    <option value="0">Todos</option>
+                    @foreach(var e in establecimientos)
                     {
-                        <option value="@c.Potrero.Id">@c.Establecimiento.Nombre · @c.Potrero.Nombre</option>
+                        <option value="@e.Id">@e.Nombre</option>
+                    }
+                </select>
+            </label>
+            <label>Potrero
+                <select id="informe-potrero" aria-label="Potrero" disabled="@(!interactivo)" @bind="potreroId" @bind:after="CambiarPotrero">
+                    <option value="0">Todos</option>
+                    @foreach(var p in potreros.Where(p => establecimientoId == 0 || p.EstablecimientoId == establecimientoId))
+                    {
+                        <option value="@p.Id">@establecimientos.First(e => e.Id == p.EstablecimientoId).Nombre · @p.Nombre</option>
+                    }
+                </select>
+            </label>
+            <label>Campaña
+                <select id="informe-campana" aria-label="Campaña" disabled="@(!interactivo)" @bind="campanaId">
+                    <option value="0">Todas</option>
+                    @foreach(var c in PorPotrero)
+                    {
+                        <option value="@c.Campana.Id">@c.Potrero.Nombre · @c.Campana.Nombre</option>
                     }
                 </select>
             </label>
             <label>Tipo de problema
-                <input @bind="tipo" @bind:event="oninput" placeholder="Ej.: plaga" />
+                <input disabled="@(!interactivo)" @bind="tipo" @bind:event="oninput" placeholder="Ej.: plaga" />
             </label>
             <label>Desde
-                <InputDate @bind-Value="desde" />
+                <InputDate disabled="@(!interactivo)" @bind-Value="desde" />
             </label>
             <label>Hasta
-                <InputDate @bind-Value="hasta" />
+                <InputDate disabled="@(!interactivo)" @bind-Value="hasta" />
             </label>
         </div>
         <p class="field-help">El período filtra la ocurrencia de eventos y las jornadas ejecutadas. Las revisiones posteriores de esos tratamientos se muestran aunque se hayan realizado después.</p>
@@ -152,9 +170,13 @@
             <section class="cost-sheet">
                 <h2>Costos reales del período</h2>
                 <p>Jornadas activas de las intervenciones seleccionadas. No incluye presupuestos ni convierte monedas.</p>
-                @foreach(var grupo in Tareas.SelectMany(t=>t.Jornadas).Where(j=>j.Activa&&EnPeriodo(j.Fecha)&&j.Total.HasValue).GroupBy(j=>j.Moneda))
+                @if(!Costos.Any())
                 {
-                    <div class="cost-total"><span>@grupo.Key</span><strong>@grupo.Sum(j=>j.Total??0).ToString("N2")</strong></div>
+                    <p>Sin costos registrados para la selección.</p>
+                }
+                @foreach(var total in Costos)
+                {
+                    <div class="cost-total"><span>@total.Moneda</span><strong>@total.Total.ToString("N2")</strong></div>
                 }
             </section>
         }
@@ -176,15 +198,34 @@
         get; set;
     }
     private List<CuadernoVista>? cuadernos;
+    private List<EstablecimientoVista> establecimientos = [];
+    private List<PotreroVista> potreros = [];
 
     private string? error;
 
-    private int potreroId;
+    private bool interactivo;
+    private int establecimientoId, potreroId, campanaId;
 
     private string tipo = "";
 
     private DateOnly? desde, hasta;
-    private IEnumerable<CuadernoVista> Seleccion => (cuadernos ?? []).Where(c => potreroId == 0 || c.Potrero.Id == potreroId);
+    private IEnumerable<CuadernoVista> PorEstablecimiento => (cuadernos ?? []).Where(c =>
+        establecimientoId == 0 || c.Establecimiento.Id == establecimientoId);
+    private IEnumerable<CuadernoVista> PorPotrero => PorEstablecimiento.Where(c =>
+        potreroId == 0 || c.Potrero.Id == potreroId);
+    private IEnumerable<CuadernoVista> Seleccion => PorPotrero.Where(c =>
+        campanaId == 0 || c.Campana.Id == campanaId);
+
+    private void CambiarEstablecimiento()
+    {
+        potreroId = 0;
+        campanaId = 0;
+    }
+
+    private void CambiarPotrero()
+    {
+        campanaId = 0;
+    }
 
     private bool EnPeriodo(DateOnly f) => (!desde.HasValue || f >= desde) && (!hasta.HasValue || f <= hasta);
 
@@ -193,8 +234,34 @@
         ? EnPeriodo(t.FechaPrevista) || t.Jornadas.Any(j => j.Activa && EnPeriodo(j.Fecha)) || (t.EventoId.HasValue && Eventos.Any(e => e.Id == t.EventoId))
         : t.EventoId.HasValue && Eventos.Any(e => e.Id == t.EventoId)).ToList();
 
+    private IEnumerable<TotalMoneda> Costos
+    {
+        get
+        {
+            var tareasSeleccionadas = Tareas.Select(t => t.Id).ToHashSet();
+
+            return Seleccion.Where(c => c.PuedeVerCostos)
+                .SelectMany(c => c.Tareas)
+                .Where(t => tareasSeleccionadas.Contains(t.Id))
+                .SelectMany(t => t.Jornadas)
+                .Where(j => j.Activa && EnPeriodo(j.Fecha) && j.Total.HasValue)
+                .GroupBy(j => j.Moneda)
+                .Select(g => new TotalMoneda(g.Key, g.Sum(j => j.Total ?? 0)));
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            interactivo = true;
+            StateHasChanged();
+        }
+    }
+
     protected override async Task OnParametersSetAsync()
     {
+        establecimientoId = potreroId = campanaId = 0;
         cuadernos = null;
         error = null;
 
@@ -204,10 +271,18 @@
             await Catalogo.Empresa(actor, Id);
             List<CuadernoVista> lista = [];
 
-            foreach (var e in await Catalogo.Establecimientos(actor, Id))
-                foreach (var p in await Catalogo.Potreros(actor, e.Id))
+            establecimientos = await Catalogo.Establecimientos(actor, Id);
+            potreros = [];
+
+            foreach (var e in establecimientos)
+            {
+                var listaPotreros = await Catalogo.Potreros(actor, e.Id);
+                potreros.AddRange(listaPotreros);
+
+                foreach (var p in listaPotreros)
                     foreach (var c in await Catalogo.Campanas(actor, p.Id))
                         lista.Add(await Catalogo.Cuaderno(actor, c.Id));
+            }
 
             cuadernos = lista;
         }

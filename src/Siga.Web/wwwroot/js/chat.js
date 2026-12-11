@@ -117,3 +117,9 @@ window.addEventListener('hashchange', alNavegar);
 if (window.Blazor?.addEventListener) window.Blazor.addEventListener('enhancedload', alNavegar);
 
 alNavegar();
+
+window.sigaMostrarObservacion = (id) => {
+  requestAnimationFrame(() =>
+    document.getElementById('observacion-' + id)?.scrollIntoView({ block: 'start' }),
+  );
+};

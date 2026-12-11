@@ -219,3 +219,25 @@ time {
   outline: 2px solid #a33b24;
   outline-offset: 5px;
 }
+
+.cuaderno-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 1rem;
+}
+
+.operation-section[hidden],
+.cost-sheet[hidden] {
+  display: none;
+}
+
+.jornadas-grupo {
+  margin: 0.75rem 0 1.25rem;
+}
+
+.jornadas-grupo > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.75rem 0;
+}

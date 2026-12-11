@@ -325,12 +325,12 @@ public record EventoVista(int Id, string Tipo, string Descripcion, DateTimeOffse
     DateTime FechaRecepcionUtc, string Autor, double? Latitud, double? Longitud, bool Activo, Guid Version, List<FotoVista> Fotos);
 public record RecursoVista(string Clase, string Nombre, decimal Cantidad, string Unidad, decimal? CostoUnitario);
 public record JornadaVista(int Id, DateOnly Fecha, string Ejecutor, string TrabajoRealizado, string Autor,
-    decimal? CostoTrabajo, string Moneda, bool Activa, Guid Version, List<RecursoVista> Recursos, decimal? Total);
+    decimal? CostoTrabajo, string Moneda, bool Activa, Guid Version, List<RecursoVista> Recursos, decimal? Total, DateTime FechaRecepcionUtc);
 public record EvaluacionVista(int Id, DateOnly Fecha, string Resultado, string Observaciones, string Evaluador,
     bool Activa, Guid Version, int DiasDesdeUltimaJornada);
 public record TareaVista(int Id, int? EventoId, string Tipo, string Descripcion, DateOnly FechaPrevista,
     string? AsignadoUsuarioId, string Responsable, bool Externa, string Estado, Guid Version,
-    List<JornadaVista> Jornadas, List<EvaluacionVista> Evaluaciones);
+    List<JornadaVista> Jornadas, List<EvaluacionVista> Evaluaciones, DateTime FechaRegistroUtc);
 public record UsuarioAsignable(string Id, string Nombre, string Rol);
 public record TotalMoneda(string Moneda, decimal Total);
 public record CuadernoVista(CampanaVista Campana, PotreroVista Potrero, EstablecimientoVista Establecimiento,
