@@ -36,6 +36,7 @@
             <label class="checkbox"><InputCheckbox @bind-Value="tarea.Externa" /> Trabajo de un tercero</label>
             <label>Responsable o empresa contratista<InputText @bind-Value="tarea.Responsable" /></label>
             <label>Cuenta que podrá registrar las jornadas<InputSelect @bind-Value="tarea.AsignadoUsuarioId"><option value="">Sin cuenta asignada: registra administración o agronomía</option>@foreach(var u in datos.Usuarios){<option value="@u.Id">@u.Nombre · @u.Rol</option>}</InputSelect></label>
+            <p class="field-help">La cuenta asignada recibe el aviso dentro de la app cuando consulta SIGA. Para ejecutar la tarea, debe preparar o actualizar esta campaña en el móvil.</p>
             @if(editando.HasValue){<label>Motivo de la rectificación<InputText @bind-Value="tarea.Motivo" /></label>}
             <div class="form-actions"><button type="submit" class="button" disabled="@ocupado">Guardar tarea</button><button type="button" class="button secondary" @onclick="Cancelar">Cancelar</button></div>
         </EditForm></section>

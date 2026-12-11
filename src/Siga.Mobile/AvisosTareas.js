@@ -62,6 +62,7 @@ export default function AvisosTareas({ sesion, Boton, estilos }) {
         <View key={aviso.id} style={estilos.tarjeta}>
           <Text accessibilityLiveRegion="polite" style={estilos.nombre}>Nueva tarea: {aviso.tipo}</Text>
           <Text style={estilos.detalle}>{aviso.establecimiento} · {aviso.potrero} · {aviso.campana}</Text>
+          <Text style={estilos.detalle}>Entrá a esta campaña y tocá Actualizar tareas para ver la asignación.</Text>
           <Boton texto="Marcar como leído" secundario onPress={() => marcarLeido(aviso.id)} />
         </View>
       ))}

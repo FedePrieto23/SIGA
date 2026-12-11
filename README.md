@@ -92,5 +92,6 @@ Remove-Item Env:EXPO_PUBLIC_SIGA_API_URL
 
 La prueba apaga únicamente la API que inició ella misma, guarda con un clic mientras
 el campo está enfocado, lee el pendiente de almacenamiento local, recarga y reinicia
-la API para comprobar una sola jornada en el cuaderno. El teclado del iPhone físico
-se verifica por separado.
+la API para comprobar una sola jornada en el cuaderno. También prueba dos tareas y una
+jornada desde Campo, la recuperación de un recibo incompleto y la tarea/aviso de
+Cuaderno en dos cuentas de Expo web. El iPhone físico se verifica por separado.

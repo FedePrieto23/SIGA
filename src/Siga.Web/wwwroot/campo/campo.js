@@ -43,6 +43,8 @@ async function api(url, options = {}) {
     throw new ErrorApi(0, 'Sin respuesta del servidor. Lo guardado sigue en este dispositivo.');
   }
   if (!r.ok) {
+    if ([502, 503, 504].includes(r.status))
+      throw new ErrorApi(r.status, 'No se pudo conectar con la API de SIGA. Los pendientes siguen en este dispositivo.');
     let d;
     try {
       d = await r.json();
@@ -476,8 +478,8 @@ async function revisarJornada(o) {
   try {
     const recibida = await api('/api/operaciones/' + o.id);
     if (recibida.recibida) {
+      o.servidorId = idConfirmado(recibida);
       o.estado = 'enviado';
-      o.servidorId = recibida.id;
       o.error = null;
       await guardar('operaciones', o);
       await mostrarCola();
@@ -516,6 +518,12 @@ async function revisarJornada(o) {
     msg(e.message);
   }
 }
+function idConfirmado(respuesta) {
+  if (!Number.isInteger(respuesta?.id) || respuesta.id <= 0)
+    throw new ErrorApi(0, 'SIGA no confirmó el identificador del registro. Se conserva el pendiente; reintentá la sincronización.');
+  return respuesta.id;
+}
+
 async function sincronizar() {
   if (ocupado || !uid) return;
   ocupado = true;
@@ -535,8 +543,8 @@ async function sincronizar() {
       try {
         const recibido = await api('/api/operaciones/' + o.id);
         if (recibido.recibida) {
+          o.servidorId = idConfirmado(recibido);
           o.estado = 'enviado';
-          o.servidorId = recibido.id;
           o.error = null;
           await guardar('operaciones', o);
           continue;
@@ -570,8 +578,8 @@ async function sincronizar() {
           headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
           body: JSON.stringify(o.body),
         });
+        o.servidorId = idConfirmado(result);
         o.estado = 'enviado';
-        o.servidorId = result.id;
         o.error = null;
         await guardar('operaciones', o);
       } catch (e) {
@@ -585,9 +593,10 @@ async function sincronizar() {
       await actualizarCatalogo();
     } catch {}
     await mostrarCola();
-    msg(
-      'Recorrida de envíos terminada. Revisá cuáles tienen recepción confirmada y cuáles necesitan revisión.',
-    );
+    const restantes = cola.filter((o) => o.estado !== 'enviado').length;
+    msg(restantes
+      ? restantes + ' registro(s) sin confirmar. Revisá el motivo en Tu registro de envíos. Los datos siguen guardados en este dispositivo.'
+      : 'No quedan registros sin confirmar. Los recibidos ya están disponibles en SIGA.');
   } catch (e) {
     if (e.status === 401) $('login').hidden = false;
     msg(e.message);

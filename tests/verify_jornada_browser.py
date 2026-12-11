@@ -47,6 +47,129 @@ def cola(page):
     )
 
 
+def cola_campo(pagina):
+    return pagina.evaluate("async () => (await import('/campo/campo-store.js')).listar()")
+
+
+def probar_campo_y_avisos(browser, admin, pagina, post, usuario, cid, iniciar_api, servidor_api, hoy):
+    correo_otro = "otro.operario@prueba.local"
+    post("/api/empresas/1/usuarios", {
+        "email": correo_otro, "claveInicial": "Siga.Demo2026!", "rol": 2,
+        "activa": True, "establecimientos": [1], "motivo": "Segundo operario de prueba",
+    }, 204)
+
+    campo = admin.context.new_page()
+    campo.goto(WEB + "/campo/")
+    expect(campo.locator("#work")).to_be_visible(timeout=15000)
+    campo.locator("#campaign").select_option(str(cid))
+    expect(campo.locator("#prepared")).to_contain_text("Pantalla disponible sin conexión")
+    servidor_api.terminate()
+    servidor_api.wait(timeout=10)
+
+    def tarea_local(nombre, asignado):
+        campo.locator("#tab-tarea").click()
+        campo.locator('[name="taskType"]').fill(nombre)
+        campo.locator('[name="taskDescription"]').fill("Instrucciones ficticias para " + nombre)
+        campo.locator('[name="planned"]').fill(hoy.isoformat())
+        campo.locator('[name="responsible"]').fill("Operario ficticio")
+        campo.locator("#assigned").select_option(asignado)
+        campo.locator("#save").click()
+        expect(campo.locator("#message")).to_contain_text("Guardado en este dispositivo")
+
+    tarea_local("Tarea local uno", usuario["usuarioId"])
+    expect(campo.locator("#pending-count")).to_have_text("1 sin confirmar")
+    tarea_local("Tarea local dos", "")
+    expect(campo.locator("#pending-count")).to_have_text("2 sin confirmar")
+    pendientes = cola_campo(campo)
+    padre = next(o for o in pendientes if o["body"]["tipo"] == "Tarea local uno")
+    campo.locator("#tab-jornada").click()
+    campo.locator("#task").select_option("local:" + padre["id"])
+    campo.locator('[name="day"]').fill(hoy.isoformat())
+    campo.locator('[name="executor"]').fill("Operario ficticio")
+    campo.locator('[name="workDone"]').fill("Jornada local dependiente de la tarea")
+    campo.locator("#save").click()
+    expect(campo.locator("#pending-count")).to_have_text("3 sin confirmar")
+    antes = cola_campo(campo)
+    assert len(antes) == 3 and all(o["estado"] == "pendiente" for o in antes)
+
+    campo.locator("#sync").click()
+    expect(campo.locator("#message")).to_contain_text("No se pudo conectar con la API")
+    assert cola_campo(campo) == antes
+    print("OK Campo: sin API conserva dos tareas y una jornada; explica que no pudo enviar", flush=True)
+
+    iniciar_api()
+    campo.locator("#sync").click()
+    expect(campo.locator("#pending-count")).to_have_text("0 sin confirmar", timeout=15000)
+    despues = cola_campo(campo)
+    assert {o["id"] for o in despues} == {o["id"] for o in antes}
+    assert all(o["estado"] == "enviado" and o["servidorId"] > 0 for o in despues)
+    campo.locator("#sync").click()
+    expect(campo.locator("#sync")).to_be_enabled()
+    vista = admin.request.get(WEB + f"/api/campanas/{cid}/cuaderno").json()
+    tareas = [t for t in vista["tareas"] if t["tipo"].startswith("Tarea local ")]
+    assert len(tareas) == 2
+    primera = next(t for t in tareas if t["tipo"] == "Tarea local uno")
+    assert len(primera["jornadas"]) == 1 and primera["jornadas"][0]["trabajoRealizado"] == "Jornada local dependiente de la tarea"
+    print("OK Campo: sincroniza dos tareas y su jornada una sola vez; segundo envío no duplica", flush=True)
+
+    tarea_local("Tarea con respuesta incompleta", usuario["usuarioId"])
+    incompleta = next(o for o in cola_campo(campo) if o["body"].get("tipo") == "Tarea con respuesta incompleta")
+    ruta = "**/api/campanas/*/tareas"
+
+    def sin_confirmacion(route):
+        respuesta = route.fetch()
+        assert respuesta.ok
+        route.fulfill(status=200, content_type="application/json", body="{}")
+
+    campo.route(ruta, sin_confirmacion)
+    campo.locator("#sync").click()
+    expect(campo.locator("#sync")).to_be_enabled()
+    expect(campo.locator("#pending-count")).to_have_text("1 sin confirmar")
+    retenida = next(o for o in cola_campo(campo) if o["id"] == incompleta["id"])
+    assert retenida["estado"] == "pendiente" and retenida["error"]
+    campo.unroute(ruta)
+    campo.locator("#sync").click()
+    expect(campo.locator("#pending-count")).to_have_text("0 sin confirmar")
+    tareas = admin.request.get(WEB + f"/api/campanas/{cid}/cuaderno").json()["tareas"]
+    assert sum(t["tipo"] == "Tarea con respuesta incompleta" for t in tareas) == 1
+    print("OK Campo: respuesta sin identificador conserva el pendiente y recupera el recibo sin duplicar", flush=True)
+
+    otro = browser.new_page(viewport={"width": 390, "height": 844})
+    otro.goto(EXPO)
+    otro.get_by_label("Correo electrónico").fill(correo_otro)
+    otro.get_by_label("Contraseña").fill("Siga.Demo2026!")
+    for nombre in ("Ingresar", "Agro Norte · ejemplo", "La Esperanza",
+                   "Campañas de Potrero 1", "Preparar Soja navegador"):
+        otro.get_by_role("button", name=nombre, exact=True).click(timeout=15000)
+    pagina.get_by_role("button", name="Actualizar tareas", exact=True).click()
+    expect(pagina.get_by_role("button", name="Registrar jornada: Tarea local uno")).to_be_visible()
+    expect(otro.get_by_role("button", name="Registrar jornada: Tarea local uno")).to_have_count(0)
+
+    admin.goto(WEB + f"/campanas/{cid}/cuaderno")
+    admin.get_by_role("button", name="+ Planificar tarea", exact=True).click()
+    admin.get_by_label("Tipo de trabajo").fill("Tarea directa de cuaderno")
+    admin.get_by_label("Instrucciones").fill("Revisar cultivo con la cuenta asignada")
+    admin.get_by_label("Fecha prevista").fill(hoy.isoformat())
+    admin.get_by_label("Responsable o empresa contratista").fill("Operario ficticio")
+    admin.get_by_label("Cuenta que podrá registrar las jornadas").select_option(usuario["usuarioId"])
+    admin.get_by_role("button", name="Guardar tarea", exact=True).click()
+    expect(admin.get_by_text("Tarea guardada. La ejecución se registra en jornadas.")).to_be_visible()
+    expect(pagina.get_by_text("Nueva tarea: Tarea directa de cuaderno", exact=True)).to_be_visible(timeout=25000)
+    with otro.expect_response(lambda r: "/api/movil/tareas/asignadas" in r.url and r.ok, timeout=25000) as respuesta:
+        pass
+    assert all(t["tipo"] != "Tarea directa de cuaderno" for t in respuesta.value.json())
+    expect(otro.get_by_text("Nueva tarea: Tarea directa de cuaderno", exact=True)).to_have_count(0)
+
+    for movil in (pagina, otro):
+        movil.get_by_role("button", name="Actualizar tareas", exact=True).click()
+        expect(movil.get_by_text("Tareas actualizadas.", exact=True)).to_be_visible()
+    expect(pagina.get_by_role("button", name="Registrar jornada: Tarea directa de cuaderno")).to_be_visible()
+    expect(otro.get_by_role("button", name="Registrar jornada: Tarea directa de cuaderno")).to_have_count(0)
+    print("OK Cuaderno: tarea directa y aviso con app abierta, solo para operario asignado", flush=True)
+    campo.close()
+    otro.close()
+
+
 def verificar():
     for port in (5237, 5238, 5239):
         with socket.socket() as sock:
@@ -94,7 +217,7 @@ def verificar():
                 with sync_playwright() as pw:
                     opciones = {"executable_path": os.environ["SIGA_TEST_CHROMIUM"]} if os.environ.get("SIGA_TEST_CHROMIUM") else {}
                     browser = pw.chromium.launch(**opciones)
-                    admin = browser.new_page()
+                    admin = browser.new_context().new_page()
                     admin.goto(WEB + "/Account/Login")
                     admin.locator('input[name="Input.Email"]').fill("admin@siga.demo")
                     admin.locator('input[name="Input.Password"]').fill("Siga.Demo2026!")
@@ -187,7 +310,7 @@ def verificar():
                     expect(boton("Registrar jornada: Recorrida")).to_be_disabled()
                     print("OK recarga offline: conserva el mismo pendiente", flush=True)
 
-                    iniciar_api()
+                    servidor_api = iniciar_api()
                     if boton("Sincronizar ahora").is_enabled():
                         boton("Sincronizar ahora").click(timeout=15000)
                     pagina.wait_for_function(
@@ -203,6 +326,7 @@ def verificar():
                     assert len(jornadas) == 1 and jornadas[0]["trabajoRealizado"] == TRABAJO, jornadas
                     assert cola(pagina) == []
                     print("OK reconexión y segunda recarga: una sola jornada en SIGA, cola vacía", flush=True)
+                    probar_campo_y_avisos(browser, admin, pagina, post, usuario, cid, iniciar_api, servidor_api, hoy)
                     browser.close()
             except Exception:
                 log.flush()

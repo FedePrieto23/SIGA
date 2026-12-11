@@ -92,6 +92,27 @@ La [demo HTTPS](demo-compartida.md) se ensayó en Linux con dos cuentas y dos or
   el cuaderno tras reiniciar la API. No se conecta a la base de trabajo.
 - Pendiente manual: teclado de iPhone físico, con el mismo recorrido.
 
+## Envíos de Campo y asignaciones en Expo
+
+El guardado local de Campo no es una recepción en SIGA. Con dos cuentas de operario
+ficticias y una base temporal se probó guardar dos tareas y una jornada ligada a
+la primera con la API detenida. Sincronizar explica la falta de conexión y no
+elimina los datos. Al restaurar la API, las tres operaciones quedan confirmadas
+una vez y volver a sincronizar no las duplica. También se reprodujo una respuesta
+HTTP 200 sin identificador después de guardar en el servidor: el pendiente se
+conserva hasta recuperar el recibo por su UUID.
+
+En un ensayo aparte se creó una tarea desde Cuaderno → Planificar tarea, eligiendo
+la cuenta autorizada. Con ambas sesiones Expo web abiertas, solo el operario
+asignado recibió el aviso (consulta cada 15 segundos) y vio la tarea al tocar
+Actualizar tareas. Una tarea sin cuenta asignada no aparece en otro operario.
+
+La prueba física sigue pendiente: repetir en iPhone con acceso a la misma API y
+la cuenta asignada. Los avisos son dentro de la aplicación, no push con la app cerrada.
+
+Problemas y resultados es un informe de consulta. Sus campos filtran datos ya
+registrados; las observaciones y las evaluaciones se cargan desde el Cuaderno.
+
 ## Ensayo en Windows
 
 1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-la-demo-en-windows) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.

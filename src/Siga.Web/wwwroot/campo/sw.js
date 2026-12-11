@@ -1,4 +1,4 @@
-const CACHE = 'siga-campo-v1';
+const CACHE = 'siga-campo-v2';
 const SHELL = [
   '/campo/',
   '/campo/index.html',
