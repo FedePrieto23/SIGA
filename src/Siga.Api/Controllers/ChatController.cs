@@ -21,6 +21,12 @@ public class ChatController(CatalogoService catalogo, IAntiforgery antiforgery, 
     [HttpGet("observaciones/{campana:int}/{id:int}")]
     public async Task<IActionResult> Observacion(int campana, int id) => Ok(await catalogo.ObservacionChat(User, campana, id));
 
+    [HttpGet("campanas/{id:int}")]
+    public async Task<IActionResult> Campana(int id) => Ok(await catalogo.CampanaChat(User, id));
+
+    [HttpGet("tareas/{campana:int}/{id:int}")]
+    public async Task<IActionResult> Tarea(int campana, int id) => Ok(await catalogo.TareaChat(User, campana, id));
+
     [HttpGet("consulta")]
     public IActionResult ConsultaPorUrl() => StatusCode(StatusCodes.Status405MethodNotAllowed);
 

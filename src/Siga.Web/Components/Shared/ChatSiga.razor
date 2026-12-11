@@ -2,8 +2,9 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<button type="button" class="siga-chat-boton" aria-expanded="@abierto.ToString().ToLowerInvariant()" @onclick="Alternar">
-    <span aria-hidden="true">◌</span> @(abierto ? "Cerrar chat" : "Chat SIGA")
+<button type="button" class="siga-chat-boton" aria-label="@(abierto ? "Cerrar chat" : "Chat SIGA")"
+        aria-expanded="@abierto.ToString().ToLowerInvariant()" disabled="@(!listo)" aria-busy="@((!listo).ToString().ToLowerInvariant())" @onclick="Alternar">
+    <span aria-hidden="true">◌</span> @(!listo ? "Cargando chat…" : abierto ? "Cerrar chat" : "Chat SIGA")
 </button>
 @if (abierto)
 {
@@ -11,25 +12,29 @@
         <header class="siga-chat-cabecera">
             <div>
                 <strong>Chat SIGA</strong>
-                <small>Consultas de tus registros</small>
+                <small>Ayuda y consultas de tus registros</small>
             </div>
             <button type="button" class="text-button" aria-label="Cerrar panel de chat" @onclick="Alternar">✕</button>
         </header>
         <div class="siga-chat-contexto">
-            <label for="chat-potrero">Potrero para las observaciones</label>
-            <select id="chat-potrero" @bind="seleccion">
+            <label for="chat-potrero">Potrero de referencia (opcional)</label>
+            <select id="chat-potrero" disabled="@cargandoContexto" @bind="seleccion">
                 <option value="">Usar el potrero de la página</option>
                 @foreach (var potrero in potreros)
                 {
                     <option value="@potrero.Id">@potrero.Nombre · @potrero.Establecimiento · @potrero.Empresa</option>
                 }
             </select>
-            @if (geminiDisponible)
+            @if (cargandoContexto)
+            {
+                <small role="status">Cargando el contexto de SIGA…</small>
+            }
+            else if (geminiDisponible)
             {
                 <label class="checkbox">
                     <input type="checkbox" @bind="demoIA" disabled="@ocupado" /> Consulta ficticia · usar Gemini
                 </label>
-                <small>Solo frases de demo sobre horario y Potrero 1 o 2. No ingreses datos reales.</small>
+                <small>Demo ficticia: consultas de horario, ayuda y resúmenes. No ingreses datos reales.</small>
             }
             else
             {
@@ -37,7 +42,7 @@
             }
         </div>
         <div class="siga-chat-mensajes" role="log" aria-live="polite">
-            <p class="siga-chat-respuesta">Buscá una observación por descripción o consultá las recibidas en los últimos 15 minutos.</p>
+            <p class="siga-chat-respuesta">Preguntame cómo usar SIGA, pedime un resumen del potrero actual o consultá tareas y observaciones.</p>
             @foreach (var mensaje in mensajes)
             {
                 <div class="siga-chat-pregunta">@mensaje.Pregunta</div>
@@ -56,7 +61,7 @@
                             }
                             @if (fuente.Registrada is null)
                             {
-                                <a href="@fuente.Ruta">Ver cuaderno ↗</a>
+                                <a href="@fuente.Ruta" @onclick="() => VerFuente(fuente)" @onclick:preventDefault>@(fuente.Etiqueta ?? "Ver cuaderno") ↗</a>
                             }
                             else
                             {
@@ -114,12 +119,14 @@
             }
         </div>
         <div class="siga-chat-sugerencias">
-            <button type="button" disabled="@ocupado" @onclick='() => Consultar("¿Qué tareas me quedan?")'>Mis tareas</button>
-            <button type="button" disabled="@ocupado" @onclick='() => Consultar("¿Qué observaciones hay en este potrero?")'>Observaciones</button>
+            <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Qué tareas me quedan?")'>Mis tareas</button>
+            <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Qué observaciones hay en este potrero?")'>Observaciones</button>
+            <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("Resumime este potrero")'>Resumen del potrero</button>
+            <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Cómo asigno una tarea?")'>Ayuda</button>
         </div>
         <form class="siga-chat-form" @onsubmit="Enviar" @onsubmit:preventDefault>
             <input aria-label="Escribí tu pregunta" placeholder="Escribí tu pregunta…" maxlength="300" @bind="pregunta" @bind:event="oninput" />
-            <button type="submit" class="button" disabled="@(ocupado || string.IsNullOrWhiteSpace(pregunta))">Enviar</button>
+            <button type="submit" class="button" disabled="@(ocupado || cargandoContexto || string.IsNullOrWhiteSpace(pregunta))">Enviar</button>
         </form>
         @if (error is not null)
         {
@@ -145,7 +152,17 @@
         }
     }
 
-    private bool abierto, ocupado, demoIA, geminiDisponible;
+    private void VerFuente(FuenteChat fuente)
+    {
+        var ruta = fuente.Ruta;
+
+        if (ruta.StartsWith("/campanas/") && ruta.Contains("?seccion="))
+            Nav.NavigateTo(ruta + $"&visita={Guid.NewGuid():N}");
+        else
+            Nav.NavigateTo(ruta, forceLoad: ruta is "/mapa/" or "/campo/");
+    }
+
+    private bool listo, abierto, ocupado, demoIA, geminiDisponible, cargandoContexto;
     private int? fotoEnCurso;
     private Dictionary<int, FotoEstado> fotos = [];
     private string pregunta = "", seleccion = "";
@@ -165,10 +182,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || string.IsNullOrEmpty(CuentaId))
+        if (!firstRender)
             return;
+
         try
         {
+            if (string.IsNullOrEmpty(CuentaId))
+                return;
+
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
             var estado = await modulo.InvokeAsync<EstadoChat?>("cargarHistorial", CuentaId);
 
@@ -179,17 +200,18 @@
             seleccion = estado.Seleccion;
             mensajes = estado.Mensajes;
             fotos = estado.Fotos ?? [];
-            StateHasChanged();
 
             if (abierto)
-            {
                 await ActualizarContexto(modulo);
-                StateHasChanged();
-            }
         }
         catch (JSException)
         {
-
+            error = "No se pudo recuperar el contexto del chat. Podés volver a intentarlo.";
+        }
+        finally
+        {
+            listo = true;
+            StateHasChanged();
         }
     }
 
@@ -208,7 +230,12 @@
 
     private async Task Alternar()
     {
+        if (!listo)
+            return;
+
         abierto = !abierto;
+        cargandoContexto = abierto;
+        StateHasChanged();
 
         try
         {
@@ -224,16 +251,30 @@
         {
             error = "No se pudo cargar el directorio. Revisá la conexión.";
         }
+        finally
+        {
+            cargandoContexto = false;
+        }
     }
 
     private async Task ActualizarContexto(IJSObjectReference modulo)
     {
-        potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
-        var estado = await modulo.InvokeAsync<EstadoGeminiChat>("estadoGemini");
-        geminiDisponible = estado.Disponible;
+        cargandoContexto = true;
+        StateHasChanged();
 
-        if (!geminiDisponible)
-            demoIA = false;
+        try
+        {
+            potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
+            var estado = await modulo.InvokeAsync<EstadoGeminiChat>("estadoGemini");
+            geminiDisponible = estado.Disponible;
+
+            if (!geminiDisponible)
+                demoIA = false;
+        }
+        finally
+        {
+            cargandoContexto = false;
+        }
     }
 
     private async Task AnalizarFoto(int id)
@@ -267,7 +308,7 @@
 
     private async Task Consultar(string texto)
     {
-        if (ocupado || string.IsNullOrWhiteSpace(texto))
+        if (ocupado || cargandoContexto || string.IsNullOrWhiteSpace(texto))
             return;
 
         ocupado = true;

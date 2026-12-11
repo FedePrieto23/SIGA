@@ -106,6 +106,50 @@ public sealed class GeminiDemoService(IHttpClientFactory clientes, IConfiguratio
         return reglas with { Desde = respuesta.Desde, Hasta = respuesta.Hasta, Terminos = [] };
     }
 
+    private sealed record TemaPropuesto(string Tema);
+
+    private static readonly HashSet<string> VocabularioAyuda = new(
+        ("hola como donde que cual cuales quien cuando puedo podes podrias puedes podria necesito quiero tengo procedimiento forma manera funciona funcionamiento " +
+        "hago hacer debo tengo que explicame explica ensename ayudame ayuda pasos para usar sigo sigue " +
+        "le la el los las a al del de con sin en por este esta ese esa mi mis aca aqui actual " +
+        "asigno asignar asignacion asignada asignadas planific planificar planifico planificada planificarle " +
+        "encargar encargo encomendar encomiendo delegar delego designar poner pongo ponerle indicar indico mandar darle dar crear creo nueva nuevo " +
+        "tarea tareas trabajo trabajos operario operarios responsable tecnico administrador agronomia " +
+        "cuanto costo costos coste costaron gasto gastos importe importe total dinero precio precios pague pagar " +
+        "veo ver consultar consulta muestro mostrame muestrame mostrar dame dime decime saber recuperar " +
+        "resumime resumen resumir resumeme panorama balance situacion informacion info estado general informe repaso vision " +
+        "potrero potreros campo establecimiento campana campanas cultivo ciclo todo toda todas todos hay " +
+        "pendiente pendientes quedan queda falta faltan abiertas cerradas observacion observaciones " +
+        "registrar registro registro registrar anotar anotacion problema jornada jornadas ejecucion realizado finalizar finalizada cancelar evaluar evaluacion resultado revision revisiones " +
+        "sincronizar sincronizacion sincronizo offline conexion internet reenviar reintentar envio enviar " +
+        "mapa ubicacion ubicar coordenadas georreferencia cuenta cuentas usuario usuarios rol roles permiso permisos acceso accesos " +
+        "foto fotos imagen imagenes analizar analisis aviso avisos asignadas inicio siga pantalla movil web").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    public async Task<string?> InterpretarAyuda(string cuenta, string pregunta, List<string> temas, CancellationToken cancelacion)
+    {
+        var texto = BusquedaObservacion.Normalizar(pregunta);
+        var palabras = Regex.Matches(texto, @"[a-z0-9]+").Select(m => m.Value)
+            .Where(p => VocabularioAyuda.Contains(p)).Take(45).ToArray();
+
+        if (palabras.Length < 2 || temas.Count == 0)
+            return null;
+
+        var esquema = new
+        {
+            type = "object",
+            properties = new { tema = new { type = "string", @enum = temas.Append("ninguno").ToArray() } },
+            required = new[] { "tema" },
+            additionalProperties = false
+        };
+        var prompt = "Clasificá una pregunta ficticia sobre el uso de SIGA. Solo elegí un tema de la lista: " +
+            string.Join(", ", temas) + ". Si no corresponde, elegí ninguno. " +
+            "Los nombres, números y palabras no genéricas fueron retirados. No inventes instrucciones ni datos. " +
+            "Consulta de ayuda: " + string.Join(" ", palabras);
+        var respuesta = await Generar<TemaPropuesto>(cuenta, [new { text = prompt }], esquema, 128, cancelacion);
+
+        return respuesta is not null && temas.Contains(respuesta.Tema) ? respuesta.Tema : null;
+    }
+
     public async Task<FotoAnalizadaChat> Analizar(string cuenta, Fotografia foto, CancellationToken cancelacion)
     {
         if (!EsFotoDemo(foto))

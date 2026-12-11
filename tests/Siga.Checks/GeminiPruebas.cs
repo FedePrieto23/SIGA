@@ -100,6 +100,19 @@ public static class GeminiPruebas
                     revisar = "SIMULADO: revisar el aspecto de otras hojas y el entorno."
                 };
             }
+            else if (prompt.Contains("Consulta de ayuda: "))
+            {
+                var pregunta = prompt.Split("Consulta de ayuda: ", 2).Last();
+                var opciones = json.RootElement.GetProperty("generationConfig").GetProperty("responseFormat")
+                    .GetProperty("text").GetProperty("schema").GetProperty("properties").GetProperty("tema").GetProperty("enum");
+
+                if (partes.GetArrayLength() != 1 || pregunta.Any(char.IsDigit) ||
+                    pregunta.Contains("privado", StringComparison.OrdinalIgnoreCase) ||
+                    pregunta.Contains("secretisimo", StringComparison.OrdinalIgnoreCase))
+                    return new(HttpStatusCode.BadRequest);
+
+                respuesta = new { tema = modo == "invalida" ? "fuera_de_guia" : opciones[0].GetString() };
+            }
             else
             {
                 var pregunta = prompt.Split("Consulta: ", 2).Last();

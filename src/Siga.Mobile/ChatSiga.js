@@ -35,6 +35,8 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
   const [demoIA, setDemoIA] = useState(false);
   const [fotos, setFotos] = useState({});
   const [detalles, setDetalles] = useState({});
+  const [detalleFuentes, setDetalleFuentes] = useState({});
+  const [cargandoContexto, setCargandoContexto] = useState(false);
   const scroll = useRef(null);
   const enviando = useRef(false);
 
@@ -68,6 +70,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
   async function abrir() {
     setAbierto(true);
     setError('');
+    setCargandoContexto(true);
 
     try {
       setPotreros(await pedir('/api/chat/potreros', { token: sesion.token }));
@@ -76,6 +79,29 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
       if (!estado.disponible) setDemoIA(false);
     } catch (e) {
       setError(e.message);
+    } finally {
+      setCargandoContexto(false);
+    }
+  }
+
+  async function abrirFuente(fuente) {
+    if (enviando.current) return;
+
+    enviando.current = true;
+    setOcupado(true);
+    setError('');
+
+    try {
+      const ruta = fuente.tareaId
+        ? '/api/chat/tareas/' + fuente.campanaId + '/' + fuente.tareaId
+        : '/api/chat/campanas/' + fuente.campanaId;
+      const detalle = await pedir(ruta, { token: sesion.token });
+      setDetalleFuentes((anteriores) => ({ ...anteriores, [fuente.ruta]: detalle }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      enviando.current = false;
+      setOcupado(false);
     }
   }
 
@@ -124,7 +150,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
   }
 
   async function consultar(texto) {
-    if (enviando.current || !texto.trim()) return;
+    if (enviando.current || cargandoContexto || !texto.trim()) return;
 
     enviando.current = true;
     setOcupado(true);
@@ -195,13 +221,13 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
             <View style={chat.cabecera}>
               <View>
                 <Text style={estilos.subtitulo}>Chat SIGA</Text>
-                <Text style={estilos.detalle}>Consultas de tus registros</Text>
+                <Text style={estilos.detalle}>Ayuda y consultas de tus registros</Text>
               </View>
               <Boton texto="Cerrar chat" secundario onPress={cerrar} />
             </View>
             {!compacto && (
               <View style={chat.contexto}>
-                <Text style={estilos.detalle}>Potrero para las observaciones</Text>
+                <Text style={estilos.detalle}>Potrero de referencia (opcional)</Text>
                 <Boton
                   texto={seleccion?.nombre ?? 'Usar potrero actual / elegir'}
                   secundario
@@ -230,7 +256,11 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                     ))}
                   </ScrollView>
                 )}
-                {geminiDisponible ? (
+                {cargandoContexto ? (
+                  <Text accessibilityLiveRegion="polite" style={estilos.detalle}>
+                    Cargando el contexto de SIGA…
+                  </Text>
+                ) : geminiDisponible ? (
                   <>
                     <Boton
                       texto={demoIA ? 'Gemini demo: activado' : 'Consulta ficticia · usar Gemini'}
@@ -239,7 +269,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                       onPress={() => setDemoIA(!demoIA)}
                     />
                     <Text style={estilos.detalle}>
-                      Solo frases ficticias de horario y Potrero 1 o 2. No ingreses datos reales.
+                      Demo ficticia: consultas de horario, ayuda y resúmenes. No ingreses datos reales.
                     </Text>
                   </>
                 ) : (
@@ -257,7 +287,8 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
               onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
             >
               <Text style={chat.respuesta}>
-                Buscá una observación por descripción o las recibidas en los últimos 15 minutos.
+                Preguntame cómo usar SIGA, pedime un resumen del potrero actual o consultá tareas y
+                observaciones.
               </Text>
               {mensajes.map((mensaje, i) => (
                 <View key={i} style={chat.grupo}>
@@ -332,8 +363,33 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                               </View>
                             ))}
                           </>
+                        ) : fuente.campanaId ? (
+                          <>
+                            <Boton
+                              texto={
+                                fuente.tareaId
+                                  ? 'Ver tarea'
+                                  : fuente.etiqueta === 'Ver costos'
+                                    ? 'Ver costos'
+                                    : 'Ver campaña'
+                              }
+                              secundario
+                              ocupado={ocupado}
+                              onPress={() => abrirFuente(fuente)}
+                            />
+                            {detalleFuentes[fuente.ruta] && (
+                              <View style={chat.fuente}>
+                                <Text style={estilos.nombre}>{detalleFuentes[fuente.ruta].titulo}</Text>
+                                <Text>{detalleFuentes[fuente.ruta].detalle}</Text>
+                              </View>
+                            )}
+                          </>
                         ) : (
-                          <Text style={estilos.detalle}>Fuente: cuaderno de campaña</Text>
+                          <Text style={estilos.detalle}>
+                            {fuente.etiqueta
+                              ? fuente.etiqueta + ' · desde la web'
+                              : 'Fuente: cuaderno de campaña'}
+                          </Text>
                         )}
                       </View>
                     ))}
@@ -371,14 +427,20 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                 <Boton
                   texto="Mis tareas"
                   secundario
-                  ocupado={ocupado}
+                  ocupado={ocupado || cargandoContexto}
                   onPress={() => consultar('¿Qué tareas me quedan?')}
                 />
                 <Boton
                   texto="Observaciones"
                   secundario
-                  ocupado={ocupado}
+                  ocupado={ocupado || cargandoContexto}
                   onPress={() => consultar('¿Qué observaciones hay en este potrero?')}
+                />
+                <Boton
+                  texto="Resumen del potrero"
+                  secundario
+                  ocupado={ocupado || cargandoContexto}
+                  onPress={() => consultar('Resumime este potrero')}
                 />
               </View>
             )}
@@ -397,7 +459,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
               />
               <Boton
                 texto="Enviar"
-                ocupado={ocupado || !pregunta.trim()}
+                ocupado={ocupado || cargandoContexto || !pregunta.trim()}
                 onPress={() => consultar(pregunta)}
               />
             </View>

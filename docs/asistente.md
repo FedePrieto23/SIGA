@@ -1,6 +1,6 @@
 # Chat de SIGA
 
-El botón **Chat SIGA** abre un panel lateral en Blazor y una pantalla de chat en Expo. Ambos consultan la misma API autenticada y las mismas reglas de acceso del directorio y el cuaderno. La búsqueda por reglas de SIGA funciona sin proveedor externo. Existe además un intérprete Gemini opcional, desactivado por defecto y limitado a una base ficticia de demo. Todo el chat es de lectura.
+El botón **Chat SIGA** abre un panel lateral en Blazor y una pantalla de chat en Expo. Ambos consultan la misma API autenticada y las mismas reglas de acceso del directorio y el cuaderno. La búsqueda por reglas de SIGA funciona sin proveedor externo. Existe además un intérprete Gemini opcional, desactivado por defecto y limitado a una base ficticia de demo. Todo el chat es de lectura. Las instrucciones de uso proceden de la guía revisada con las pantallas actuales (`GuiaChat.cs`); Gemini puede clasificar temas, no redactar instrucciones arbitrarias ni producir datos de campo.
 
 - **¿Qué tareas me quedan?** / **¿Me llegó alguna tarea nueva?** Administración y agronomía consultan tareas vigentes que pueden gestionar. Operarios y contratistas consultan las asignadas a su cuenta.
 - **¿Te llegó la observación prueba ofline?** Busca por palabras de la descripción, sin distinguir mayúsculas ni tildes y tolerando errores de un carácter en palabras de al menos cuatro letras. Si encuentra más de un registro, pide elegir cuál mediante sus fuentes. Muestra potrero, campaña, fecha y hora de ocurrencia (**Registrada**) y confirmación del servidor (**Recibida por SIGA**) en Uruguay. Una coincidencia por descripción no confirma un envío concreto.
@@ -9,6 +9,33 @@ El botón **Chat SIGA** abre un panel lateral en Blazor y una pantalla de chat e
 - Si hay borradores coincidentes en el dispositivo, el chat los muestra en otra sección. Envía únicamente sus identificadores para comprobar recepciones propias. La cola solo se elimina mediante el mecanismo de sincronización después de recibir un identificador de registro confirmado. La consulta no modifica la cola. En web se lee la cola de campo del navegador y en Expo la de ese servidor y cuenta.
 
 - **¿Qué observaciones hubo hoy entre las 14 y las 16 en el Potrero 1?** / **Mostrame las observaciones que ocurrieron hoy de las dos a las cuatro de la tarde en el Potrero 1.** Las reglas interpretan ambas frases; el intervalo es [14:00, 16:00), según ocurrencia en Uruguay. Si la pregunta dice que llegaron, usa exclusivamente la recepción del servidor. También admite ayer. Un rango inválido pide corregirlo. Cuando el nombre de potrero coincide en más de un establecimiento autorizado, se pide seleccionar uno. Para una observación concreta, «¿Cuándo ocurrió…?» y «¿A qué hora llegó…?» muestran explícitamente el reloj solicitado.
+
+## Ayuda y resumen contextual
+
+- «¿Cómo le asigno una tarea a un operario?» explica Planificar tarea, los
+  campos del formulario y la cuenta autorizada. «¿Dónde veo cuánto costó
+  esta campaña?» explica Costos y devuelve los importes por moneda de esa
+  campaña si el rol tiene permiso. Los enlaces web llevan a las secciones
+  exactas del Cuaderno; en Expo, Ver campaña, Ver costos y Ver tarea abren
+  el detalle de lectura autorizado sin perder el chat.
+- «Resumime este potrero» / «¿Qué hay pendiente acá?» reúnen la superficie,
+  las campañas abiertas y cerradas, las tareas pendientes visibles para la
+  cuenta y las últimas observaciones activas. Los conteos se calculan en
+  SIGA; se muestran hasta 5 campañas, 7 tareas y 8 observaciones, ordenadas.
+  Las observaciones conservan sus dos horas y el acceso a la foto de demo.
+- Se toma el potrero o campaña de la pantalla si no hay selección explícita.
+  Se puede nombrar otro potrero autorizado; si hay dos homónimos, el chat
+  pide distinguirlos por establecimiento. El selector es opcional.
+- También hay guía de observaciones, jornadas, estado de tareas, revisiones,
+  campañas, potreros, mapa, sincronización y accesos. Las acciones que
+  cambian registros se realizan en la interfaz habitual, no desde el chat.
+  Si no hay una instrucción verificada, se dice explícitamente.
+- Si se consulta una franja sin resultados, se informa que no hay
+  coincidencias, sin hablar de un envío. La frase «No puedo confirmar ese
+  envío» se reserva para preguntas sobre un envío concreto.
+- El botón web aparece deshabilitado con Cargando chat hasta que el circuito
+  interactivo e historial estén listos. El primer clic habilitado abre el
+  panel y muestra la carga del contexto si es necesaria.
 
 Se muestran hasta 20 fuentes por respuesta. El enlace web lleva a la observación exacta dentro del cuaderno en la misma pestaña. En Expo, Ver observación consulta el detalle exacto autorizado dentro del chat. El chat conserva hasta 30 mensajes y su estado durante la navegación (sessionStorage por cuenta en Blazor y memoria de la sesión en Expo). Al salir de SIGA se limpia el historial del chat sin borrar pendientes de campo.
 
@@ -31,13 +58,14 @@ proyecto; una clave por sí sola no prueba el nivel gratuito.
   gratuito sin facturación y clave en el proceso del servidor. No hay
   cambio automático a un modelo pago ni conexión PostgreSQL con IA.
 - En el chat, **Consulta ficticia · usar Gemini** es optativa. Solo se
-  envían frases demo normalizadas de vocabulario acotado, con día hoy/ayer,
-  horario válido y Potrero 1 o 2. Si contienen otros términos o información
-  no reconocida, se consultan las reglas locales sin enviar la pregunta.
-  No se envía historial, registros, identificadores de cuenta, pendientes,
-  geolocalización, nombres reales, ni datos del directorio. El servicio
-  comprueba que el plan del modelo coincida con los filtros explícitos
-  validados; SIGA resuelve los potreros autorizados y consulta los datos.
+  envían frases demo normalizadas de vocabulario acotado. Para horarios,
+  día hoy/ayer, intervalo válido y Potrero 1 o 2; si hay términos residuales
+  no se llama a Gemini. Para ayuda y resumen solo se transmiten palabras
+  genéricas de una lista fija, sin números ni nombres; el modelo elige
+  entre temas de la guía compatibles con la pregunta y el servidor valida
+  su elección. No se envía historial, registros, identificadores de cuenta,
+  pendientes, geolocalización, nombres reales, costos ni datos del
+  directorio. SIGA resuelve los potreros autorizados y consulta los datos.
 - El texto de resultado, los enlaces y las confirmaciones de recepción son
   de SIGA, no del modelo. No hay SQL generado, herramientas ni acceso a
   escritura. Un error, timeout, respuesta inválida o cuota agotada conserva
@@ -74,12 +102,12 @@ prueba facturable, y que tenga cupo para este modelo. Si no tiene, no
 actives las variables. No uses la cuenta estudiantil ni envíes la clave al chat.
 
 Detené las ejecuciones de SIGA. Desde la raíz, usá tres PowerShell independientes.
-No uses la base existente. En la primera terminal (API), sustituí la IPv4
-ficticia por la de tu PC para Expo Go; para web solamente podés usar 127.0.0.1.
+No uses la base existente. En la primera terminal (API), ingresá la IPv4 de tu PC para Expo Go;
+para web solamente podés usar 127.0.0.1.
 
 ```powershell
 $demo = Join-Path (Get-Location) '.local\siga-demo-ia\siga-demo-ia.db'
-$ip = '192.168.1.20'
+$ip = Read-Host 'IPv4 de la PC o 127.0.0.1 para web'
 $urls = if ($ip -eq '127.0.0.1') { 'http://127.0.0.1:5188' } else { "http://127.0.0.1:5188;http://${ip}:5188" }
 $env:Siga__ExpoWebOrigin = 'http://127.0.0.1:8081'
 $env:Siga__Gemini__DemoHabilitada = 'true'
@@ -105,7 +133,8 @@ En la tercera (Expo), sin la clave:
 
 ```powershell
 cd src/Siga.Mobile
-$env:EXPO_PUBLIC_SIGA_API_URL = 'http://192.168.1.20:5188'
+$ip = Read-Host 'Misma IPv4 de la primera terminal'
+$env:EXPO_PUBLIC_SIGA_API_URL = "http://${ip}:5188"
 npm.cmd start -- --lan --port 8081
 ```
 
@@ -148,3 +177,14 @@ descripción e introdujo palabras de otro ejemplo, y «Borrá la observación
 del maíz» como consulta. Por eso no se incorpora al recorrido de SIGA ni se
 habilita un proveedor, aunque la inferencia local se ejecutó realmente.
 La búsqueda por reglas sigue activa. La nueva demo Gemini descrita arriba usa un contrato acotado validado por SIGA; la inferencia real todavía no se ensayó. Cualquier transferencia de datos reales requiere aprobación previa.
+
+
+## Ensayo del asistente de lectura
+
+`python tests/verify_chat_ayuda.py`, después de compilar y exportar Expo web,
+crea una base temporal y usa exclusivamente el transporte ficticio de
+Siga.Checks. Prueba ayuda y resumen con dos formulaciones, contexto, nombres
+duplicados, cuentas aisladas, costos por permiso, primer clic desde pestaña
+nueva, enlaces, intervalos vacíos, consultas de envío y fallo de Gemini en
+web y Expo. La integración real previa fue confirmada por el usuario; el
+ensayo de esta ampliación no dispone de la clave del usuario y es simulado.

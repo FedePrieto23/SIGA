@@ -543,6 +543,12 @@
     [SupplyParameterFromQuery(Name = "observacion")]
     public int? ObservacionDestino { get; set; }
 
+    [SupplyParameterFromQuery(Name = "seccion")]
+    public string? SeccionDestino { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tarea")]
+    public int? TareaDestino { get; set; }
+
     [SupplyParameterFromQuery(Name = "visita")]
     public string? Visita { get; set; }
 
@@ -608,6 +614,31 @@
             LimpiarTareas();
             Cancelar();
             await Cargar();
+        }
+
+        if (datos is not null && SeccionDestino is not null)
+        {
+            if (SeccionDestino == "costos" && datos.PuedeVerCostos)
+                seccion = "costos";
+            else if (SeccionDestino == "tareas")
+            {
+                seccion = "tareas";
+                LimpiarTareas();
+
+                if (TareaDestino is int tareaId)
+                {
+                    if (!datos.Tareas.Any(t => t.Id == tareaId))
+                        await Cargar();
+
+                    if (datos?.Tareas.Any(t => t.Id == tareaId) == true)
+                        tareaFiltro = tareaId;
+                }
+            }
+            else if (SeccionDestino == "observaciones")
+            {
+                seccion = "observaciones";
+                LimpiarObservaciones();
+            }
         }
 
         if (ObservacionDestino is int destino && datos is not null)

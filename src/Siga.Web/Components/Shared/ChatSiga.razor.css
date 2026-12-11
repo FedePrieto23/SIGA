@@ -129,3 +129,8 @@
 .siga-chat-foto p {
   margin: 0;
 }
+
+.siga-chat-boton:disabled {
+  opacity: 0.75;
+  cursor: wait;
+}

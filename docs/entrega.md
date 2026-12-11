@@ -181,6 +181,23 @@ No se registran preguntas, imágenes, respuestas ni claves en logs locales.
 La prueba física de Expo Go y la prueba con proveedor real quedan pendientes.
 Pasos en [Chat de SIGA](asistente.md#demo-gemini-35-flash-lite-opcional).
 
+## Chat: ayuda y resumen del potrero
+
+El asistente de lectura incorpora una guía de las pantallas actuales y
+resúmenes autorizados de campañas, tareas y observaciones. La ayuda de
+costos calcula los importes por moneda desde el Cuaderno y abre la sección
+correcta; en Expo se puede consultar el detalle de campaña o tarea.
+El contexto se obtiene de la pantalla, sin exigir selector. Si falta
+contexto o un nombre es ambiguo se pregunta cuál. El primer clic habilitado
+del botón web abre el panel; una franja sin observaciones no se interpreta
+como consulta de confirmación de envío.
+
+La prueba `tests/verify_chat_ayuda.py` utiliza un transporte Gemini
+ficticio y una base temporal. Se conserva la integración gratuita opcional
+y la foto sintética autorizada. No se mandaron datos a Google en esta tanda;
+la nueva clasificación con proveedor real queda por probar con la clave
+del proyecto gratuito que el usuario ya verificó en la tanda anterior.
+
 ## Ensayo en Windows
 
 1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-la-demo-en-windows) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.

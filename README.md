@@ -20,13 +20,14 @@ Elegí la red que comparte el celular si hay varias. El script usa `.local/siga-
 
 ### Respaldo manual con tres terminales
 
-Actualizá `avance/api-independiente` y abrí terminales PowerShell desde la carpeta de `SIGA.slnx`. Para probar en iPhone, ejecutá `ipconfig` y reemplazá `192.168.1.20` por la IPv4 de tu PC. Usá casos ficticios en la base de demo.
+Actualizá `avance/api-independiente` y abrí terminales PowerShell desde la carpeta de `SIGA.slnx`. Para probar en iPhone, ejecutá `ipconfig` e ingresá la IPv4 de tu PC cuando se solicite. Usá casos ficticios en la base de demo.
 
 1. **API.** Ejecutá el comando y esperá a que escuche en el puerto 5188.
 
    ```powershell
    $baseDemo = "$PWD/.local/siga-demo-movil/siga.db"
-   dotnet run --project src/Siga.Api --launch-profile Siga.Api -- --Siga:DatabasePath "$baseDemo" --urls "http://127.0.0.1:5188;http://192.168.1.20:5188"
+   $ip = Read-Host 'IPv4 de la PC'
+   dotnet run --project src/Siga.Api --launch-profile Siga.Api -- --Siga:DatabasePath "$baseDemo" --urls "http://127.0.0.1:5188;http://${ip}:5188"
    ```
 
 2. **Blazor.** En otra terminal usá la misma ruta de base. Abrí `http://127.0.0.1:5186` e ingresá como `admin@siga.demo` con la contraseña de demo que aparece en el ingreso. Para trabajar solo con Web y API desde Visual Studio también podés abrir el perfil de solución **SIGA Web + API**.
@@ -41,7 +42,8 @@ Actualizá `avance/api-independiente` y abrí terminales PowerShell desde la car
    ```powershell
    cd src/Siga.Mobile
    npm.cmd ci
-   $env:EXPO_PUBLIC_SIGA_API_URL = "http://192.168.1.20:5188"
+   $ip = Read-Host 'Misma IPv4 de la PC'
+   $env:EXPO_PUBLIC_SIGA_API_URL = "http://${ip}:5188"
    npm.cmd start -- --lan --port 8081
    ```
 
@@ -103,3 +105,5 @@ horas de Uruguay, costos, permisos y enlaces del chat. Esta prueba crea su propi
 base temporal en los puertos 5237 y 5238; no necesita iniciar Expo.
 
 Con los mismos requisitos, `python tests/verify_gemini_demo.py` comprueba la demo IA con transporte simulado (no requiere clave ni consumo). Los pasos para una prueba real exclusivamente gratis están en [la guía del chat](docs/asistente.md#activar-para-una-prueba-real-exclusivamente-gratis-pendiente).
+
+Para la ayuda de uso y el resumen contextual: `python tests/verify_chat_ayuda.py` con las mismas dependencias y Expo web exportado; no requiere clave real.

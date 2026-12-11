@@ -585,7 +585,7 @@ function Directorio() {
           key={`chat-${sesion.id}`}
           sesion={sesion}
           potreroId={!enCampo ? potrero?.id : null}
-          campanaId={enCampo ? preparada?.id : null}
+          campanaId={enCampo ? (destino?.campanaId ?? preparada?.id) : null}
           Boton={Boton}
           estilos={estilos}
         />
