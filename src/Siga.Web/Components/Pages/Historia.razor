@@ -6,25 +6,75 @@
 
 <PageTitle>Historial de cambios · SIGA</PageTitle>
 <a class="breadcrumb" href="@($"/empresas/{EmpresaId}")">← Volver a la empresa</a>
-<p class="eyebrow">TRAZABILIDAD</p><h1>Historial de cambios</h1><p class="muted">Últimos 100 cambios registrados. Cada corrección conserva la información anterior.</p>
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
-@if (cambios is not null) {
-    <section class="panel">@if (cambios.Count == 0) { <div class="empty-state">Todavía no hay cambios registrados.</div> }
-    @foreach (var c in cambios) { <article class="history-entry"><div class="history-dot"></div><div class="history-content"><div class="history-title"><h3>@c.Accion · @c.Entidad #@c.RegistroId</h3><time>@c.FechaUtc.ToString("dd/MM/yyyy HH:mm") UTC</time></div><p>@c.Motivo</p><small>@c.Usuario</small>
-        <details><summary>Ver información conservada</summary><div class="history-values">
-            <div><h4>Antes</h4>@if (c.AntesJson is null) { <p>Registro inicial: no existía información anterior.</p> }
-                else { <dl>@foreach (var valor in Valores(c.AntesJson)) { <dt>@valor.Key</dt><dd>@valor.Value</dd> }</dl> }</div>
-            <div><h4>Después</h4><dl>@foreach (var valor in Valores(c.DespuesJson)) { <dt>@valor.Key</dt><dd>@valor.Value</dd> }</dl></div>
-        </div></details>
-    </div></article> }</section>
+<p class="eyebrow">TRAZABILIDAD</p>
+<h1>Historial de cambios</h1>
+<p class="muted">Últimos 100 cambios registrados. Cada corrección conserva la información anterior.</p>
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
 }
-@code {
+@if (cambios is not null)
+{
+    <section class="panel">
+        @if (cambios.Count == 0)
+        {
+            <div class="empty-state">Todavía no hay cambios registrados.</div>
+        }
+        @foreach (var c in cambios)
+        {
+            <article class="history-entry">
+                <div class="history-dot"></div>
+                <div class="history-content">
+                    <div class="history-title">
+                        <h3>@c.Accion · @c.Entidad #@c.RegistroId</h3><time>@c.FechaUtc.ToString("dd/MM/yyyy HH:mm") UTC</time>
+                    </div>
+                    <p>@c.Motivo</p><small>@c.Usuario</small>
+                    <details>
+                        <summary>Ver información conservada</summary>
+                        <div class="history-values">
+                            <div>
+                                <h4>Antes</h4>
+                                @if (c.AntesJson is null)
+                                {
+                                    <p>Registro inicial: no existía información anterior.</p>
+                                }
+                                else
+                                {
+                                    <dl>
+                                        @foreach (var valor in Valores(c.AntesJson))
+                                        {
+                                            <dt>@valor.Key</dt>
+                                            <dd>@valor.Value</dd>
+                                        }
+                                    </dl>
+                                }
+                            </div>
+                            <div>
+                                <h4>Después</h4>
+                                <dl>
+                                    @foreach (var valor in Valores(c.DespuesJson))
+                                    {
+                                        <dt>@valor.Key</dt>
+                                        <dd>@valor.Value</dd>
+                                    }
+                                </dl>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+            </article>
+        }
+    </section>
+}
+
+@code
+{
     [Parameter]
     public int EmpresaId
     {
         get; set;
     }
-    private List<CambioAuditoria>? cambios; 
+    private List<CambioAuditoria>? cambios;
 
     private string? error;
 
@@ -32,6 +82,7 @@
     {
         cambios = null;
         error = null;
+
         try
         {
             cambios = await Catalogo.Historia((await Auth.GetAuthenticationStateAsync()).User, EmpresaId);
@@ -94,6 +145,7 @@
         {
             if (!etiquetas.TryGetValue(campo.Name, out var etiqueta))
                 continue;
+
             var valor = campo.Value.ValueKind switch
             {
                 System.Text.Json.JsonValueKind.Null => "Sin dato",
@@ -110,6 +162,7 @@
         }
         if (resultado.Count == 0)
             resultado.Add(new("Información", "Preparación de datos de demostración."));
+
         return resultado;
     }
 }

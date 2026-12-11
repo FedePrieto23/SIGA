@@ -24,6 +24,7 @@ public class PotrerosController(IPotrerosService potreros) : ControllerBase
     public async Task<IActionResult> Crear(int establecimientoId, PotreroInput input)
     {
         var id = await potreros.GuardarPotrero(User, establecimientoId, null, input);
+
         return Created($"/api/establecimientos/{establecimientoId}/potreros", new
         {
             id

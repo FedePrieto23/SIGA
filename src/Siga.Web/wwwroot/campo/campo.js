@@ -4,10 +4,12 @@ const $ = (id) => document.getElementById(id),
 const valor = (name) => form.elements.namedItem(name).value;
 const hoy = () => {
   const d = new Date();
+
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 const ahoraLocal = () => {
   const d = new Date();
+
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 const msg = (text) => {
@@ -16,7 +18,9 @@ const msg = (text) => {
 const texto = (tag, value, cls) => {
   const el = document.createElement(tag);
   el.textContent = value;
+
   if (cls) el.className = cls;
+
   return el;
 };
 let uid = localStorage.getItem('siga.campo.cuenta'),
@@ -35,8 +39,10 @@ class ErrorApi extends Error {
     this.status = status;
   }
 }
+
 async function api(url, options = {}) {
   let r;
+
   try {
     r = await fetch(url, { credentials: 'same-origin', ...options });
   } catch {
@@ -44,11 +50,17 @@ async function api(url, options = {}) {
   }
   if (!r.ok) {
     if ([502, 503, 504].includes(r.status))
-      throw new ErrorApi(r.status, 'No se pudo conectar con la API de SIGA. Los pendientes siguen en este dispositivo.');
+      throw new ErrorApi(
+        r.status,
+        'No se pudo conectar con la API de SIGA. Los pendientes siguen en este dispositivo.',
+      );
+
     let d;
+
     try {
       d = await r.json();
     } catch {}
+
     throw new ErrorApi(
       r.status,
       r.status === 401
@@ -60,10 +72,13 @@ async function api(url, options = {}) {
           'No se pudo completar el envío.',
     );
   }
+
   return r.status === 204 ? null : r.json();
 }
+
 const cuaderno = () =>
   catalogo?.campos.find((x) => String(x.cuaderno.campana.id) === $('campaign').value)?.cuaderno;
+
 function conexion() {
   const online = navigator.onLine;
   $('connection').textContent = online
@@ -71,13 +86,16 @@ function conexion() {
     : 'Sin red · podés seguir guardando en este dispositivo';
   $('connection').className = online ? 'online-mark' : 'offline-mark';
 }
+
 async function actualizarCatalogo(cambiarCuenta = false) {
   const actual = await api('/api/campo');
+
   if (!cambiarCuenta && uid && actual.usuarioId !== uid)
     throw new ErrorApi(
       403,
       'La sesión es de otra cuenta. Ingresá con la cuenta que guardó estos pendientes.',
     );
+
   uid = actual.usuarioId;
   catalogo = actual;
   await guardar('meta', { key: 'catalogo:' + uid, data: actual });
@@ -85,6 +103,7 @@ async function actualizarCatalogo(cambiarCuenta = false) {
   $('login').hidden = true;
   await mostrar();
 }
+
 async function mostrar() {
   if (!catalogo) {
     $('work').hidden = true;
@@ -92,6 +111,7 @@ async function mostrar() {
       'Iniciá sesión y prepará los datos con conexión antes de la primera recorrida.';
     return;
   }
+
   $('account').textContent = 'Cuenta de trabajo: ' + catalogo.usuario;
   $('prepared').textContent =
     'Datos guardados el ' +
@@ -100,6 +120,7 @@ async function mostrar() {
   const anterior = $('campaign').value;
   cola = (await listar()).filter((o) => o.usuarioId === uid).sort((a, b) => a.creado.localeCompare(b.creado));
   $('campaign').replaceChildren();
+
   for (const x of catalogo.campos.filter((x) => !x.cuaderno.campana.fechaCierre)) {
     $('campaign').add(
       new Option(
@@ -109,18 +130,23 @@ async function mostrar() {
     );
   }
   if ([...$('campaign').options].some((o) => o.value === anterior)) $('campaign').value = anterior;
+
   $('work').hidden = !$('campaign').options.length;
   await llenarOpciones();
   await mostrarCola();
 }
+
 async function llenarOpciones() {
   const c = cuaderno();
+
   if (!c) return;
+
   $('tab-evento').hidden = !c.puedeRegistrar;
   $('tab-tarea').hidden = !c.puedeGestionar;
   $('day-costs').hidden = !c.puedeVerCostos;
   const elegida = $('task').value;
   $('task').replaceChildren(new Option('Elegí una tarea', ''));
+
   for (const t of c.tareas.filter(
     (t) => (c.puedeGestionar || t.asignadoUsuarioId === uid) && ['Pendiente', 'En curso'].includes(t.estado),
   ))
@@ -134,7 +160,9 @@ async function llenarOpciones() {
   ))
     $('task').add(new Option(o.body.tipo + ' · guardada en este dispositivo', 'local:' + o.id));
   if ([...$('task').options].some((o) => o.value === elegida)) $('task').value = elegida;
+
   $('origin').replaceChildren(new Option('Trabajo sin evento previo', ''));
+
   for (const e of c.eventos.filter((e) => e.activo))
     $('origin').add(new Option('#' + e.id + ' · ' + e.tipo, e.id));
   for (const o of cola.filter(
@@ -142,14 +170,19 @@ async function llenarOpciones() {
       o.tipo === 'Evento' && o.campanaId === c.campana.id && !c.eventos.some((e) => e.id === o.servidorId),
   ))
     $('origin').add(new Option(o.body.tipo + ' · guardado en este dispositivo', 'local:' + o.id));
+
   $('assigned').replaceChildren(new Option('Registra administración o agronomía', ''));
+
   for (const u of c.usuarios) $('assigned').add(new Option(u.nombre + ' · ' + u.rol, u.id));
   if (!c.puedeRegistrar && modo === 'evento') modo = 'jornada';
   if (!c.puedeGestionar && modo === 'tarea') modo = c.puedeRegistrar ? 'evento' : 'jornada';
+
   cambiarModo(modo);
 }
+
 function cambiarModo(nuevo) {
   modo = nuevo;
+
   for (const [key, id] of [
     ['evento', 'event-form'],
     ['tarea', 'task-form'],
@@ -162,27 +195,34 @@ function cambiarModo(nuevo) {
       .forEach((e) => (e.disabled = !visible));
     $('tab-' + key).setAttribute('aria-pressed', String(visible));
   }
+
   $('day-costs')
     .querySelectorAll('input,select')
     .forEach((e) => (e.disabled = modo !== 'jornada' || !cuaderno()?.puedeVerCostos));
   dibujarRecursos();
 }
+
 for (const tipo of ['evento', 'tarea', 'jornada']) $('tab-' + tipo).onclick = () => cambiarModo(tipo);
+
 $('campaign').onchange = () => {
   fotos = [];
   recursos = [];
   dibujarFotos();
   llenarOpciones();
 };
+
 function restablecer() {
   form.reset();
   form.elements.namedItem('occurred').value = ahoraLocal();
+
   for (const name of ['planned', 'day']) form.elements.namedItem(name).value = hoy();
+
   fotos = [];
   recursos = [];
   dibujarFotos();
   llenarOpciones();
 }
+
 function campoFoto(legend, value, type = 'text') {
   const label = texto('label', legend);
   const input = document.createElement('input');
@@ -191,8 +231,10 @@ function campoFoto(legend, value, type = 'text') {
   label.append(input);
   return { label, input };
 }
+
 function dibujarFotos() {
   $('photos').replaceChildren();
+
   for (const f of fotos) {
     const box = document.createElement('fieldset');
     box.append(texto('legend', 'Captura · ' + f.nombre));
@@ -200,6 +242,7 @@ function dibujarFotos() {
     preview.src = 'data:' + f.mime + ';base64,' + f.base64;
     preview.alt = 'Foto pendiente: ' + f.nombre;
     box.append(preview);
+
     for (const [label, key, type] of [
       ['Autor de captura', 'autorCaptura', 'text'],
       ['Fecha de captura, si se conoce', 'fechaLocal', 'datetime-local'],
@@ -208,10 +251,13 @@ function dibujarFotos() {
       ['Origen de los datos', 'origenDatos', 'text'],
     ]) {
       const e = campoFoto(label, f[key], type);
+
       if (type === 'number') e.input.step = 'any';
+
       e.input.oninput = () => (f[key] = e.input.value);
       box.append(e.label);
     }
+
     const quitar = texto('button', 'Quitar del borrador sin guardar', 'text-button');
     quitar.type = 'button';
     quitar.onclick = () => {
@@ -222,13 +268,17 @@ function dibujarFotos() {
     $('photos').append(box);
   }
 }
+
 async function agregarFotos(files, camara) {
   try {
     if (fotos.length + files.length > 3) throw Error('Adjuntá hasta tres fotos.');
+
     const nuevas = [];
+
     for (const file of files) {
       if (file.size > 5_000_000 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
         throw Error('Usá JPEG, PNG o WebP de hasta 5 MB.');
+
       const base64 = await new Promise((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => resolve(r.result.split(',')[1]);
@@ -250,12 +300,14 @@ async function agregarFotos(files, camara) {
           : 'Galería; datos declarados manualmente',
       });
     }
+
     fotos.push(...nuevas);
     dibujarFotos();
   } catch (e) {
     msg(e.message);
   }
 }
+
 $('camera').onchange = (e) => agregarFotos([...e.target.files], true);
 $('gallery').onchange = (e) => agregarFotos([...e.target.files], false);
 $('gps').onclick = () => {
@@ -263,6 +315,7 @@ $('gps').onclick = () => {
     msg('Este navegador no permite ubicación. Podés ingresarla manualmente.');
     return;
   }
+
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       ultimaUbicacion = { latitud: pos.coords.latitude, longitud: pos.coords.longitude, hora: Date.now() };
@@ -274,19 +327,24 @@ $('gps').onclick = () => {
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
   );
 };
+
 function dibujarRecursos() {
   $('resources').replaceChildren();
+
   for (const r of recursos) {
     const box = document.createElement('fieldset');
     box.disabled = modo !== 'jornada';
     box.append(texto('legend', 'Recurso utilizado'));
     const clase = document.createElement('select');
+
     for (const item of ['Insumo', 'Maquinaria']) clase.add(new Option(item, item));
+
     clase.value = r.clase;
     clase.onchange = () => (r.clase = clase.value);
     const label = texto('label', 'Clase');
     label.append(clase);
     box.append(label);
+
     for (const [title, key, type] of [
       ['Nombre o identificación', 'nombre', 'text'],
       ['Cantidad', 'cantidad', 'number'],
@@ -294,15 +352,19 @@ function dibujarRecursos() {
       ['Costo por unidad', 'costoUnitario', 'number'],
     ]) {
       if (key === 'costoUnitario' && !cuaderno()?.puedeVerCostos) continue;
+
       const e = campoFoto(title, r[key], type);
       e.input.required = true;
+
       if (type === 'number') {
         e.input.step = '0.0001';
         e.input.min = key === 'cantidad' ? '0.0001' : '0';
       }
+
       e.input.oninput = () => (r[key] = type === 'number' ? Number(e.input.value) : e.input.value);
       box.append(e.label);
     }
+
     const quitar = texto('button', 'Quitar del borrador', 'text-button');
     quitar.type = 'button';
     quitar.onclick = () => {
@@ -313,31 +375,40 @@ function dibujarRecursos() {
     $('resources').append(box);
   }
 }
+
 $('add-resource').onclick = () => {
   recursos.push({ clase: 'Insumo', nombre: '', cantidad: 1, unidad: '', costoUnitario: 0 });
   dibujarRecursos();
 };
 form.onsubmit = async (e) => {
   e.preventDefault();
+
   if (guardando || !catalogo) return;
+
   guardando = true;
   $('save').disabled = true;
+
   try {
     const c = cuaderno();
+
     if (!c) throw Error('Elegí una campaña.');
+
     const id = crypto.randomUUID();
     let body,
       path,
       tipo,
       origenOperacionId = null,
       tareaOperacionId = null;
+
     if (modo === 'evento') {
       tipo = 'Evento';
       path = '/api/campanas/' + c.campana.id + '/eventos';
       const lat = valor('lat'),
         lon = valor('lon');
+
       if (Boolean(lat) !== Boolean(lon))
         throw Error('Ingresá las dos coordenadas del evento o dejalas vacías.');
+
       body = {
         operacionId: id,
         tipo: valor('eventType').trim(),
@@ -374,7 +445,9 @@ form.onsubmit = async (e) => {
       const selected = $('task').value;
       tareaOperacionId = selected.startsWith('local:') ? selected.slice(6) : null;
       const t = c.tareas.find((t) => String(t.id) === selected);
+
       if (!t && !tareaOperacionId) throw Error('Elegí una tarea.');
+
       path = t ? '/api/tareas/' + t.id + '/jornadas' : null;
       body = {
         operacionId: id,
@@ -387,6 +460,7 @@ form.onsubmit = async (e) => {
         recursos: recursos.map((r) => ({ ...r, costoUnitario: c.puedeVerCostos ? r.costoUnitario : 0 })),
       };
     }
+
     await guardar('operaciones', {
       id,
       usuarioId: uid,
@@ -413,11 +487,13 @@ form.onsubmit = async (e) => {
     $('save').disabled = false;
   }
 };
+
 async function mostrarCola() {
   cola = (await listar()).filter((o) => o.usuarioId === uid).sort((a, b) => a.creado.localeCompare(b.creado));
   const pendientes = cola.filter((o) => o.estado !== 'enviado');
   $('pending-count').textContent = pendientes.length + ' sin confirmar';
   $('queue').replaceChildren();
+
   if (!cola.length) $('queue').append(texto('p', 'Todavía no guardaste registros en este dispositivo.'));
   for (const o of [...cola].reverse()) {
     const item = document.createElement('article');
@@ -436,10 +512,13 @@ async function mostrarCola() {
       texto('p', o.body.descripcion || o.body.trabajoRealizado),
       texto('small', o.potrero + ' · guardado ' + new Date(o.creado).toLocaleString('es-UY')),
     );
+
     if (o.error) item.append(texto('p', o.error));
     if (o.servidorId) item.append(texto('small', 'Registro confirmado #' + o.servidorId));
+
     const details = document.createElement('details');
     details.append(texto('summary', 'Ver lo conservado en el dispositivo'));
+
     if (o.body.fechaOcurrencia)
       details.append(texto('p', 'Ocurrencia: ' + new Date(o.body.fechaOcurrencia).toLocaleString('es-UY')));
     if (o.body.fecha)
@@ -465,18 +544,23 @@ async function mostrarCola() {
         ),
       );
     }
+
     item.append(details);
+
     if (o.estado === 'conflicto' && o.tipo === 'Jornada') {
       const btn = texto('button', 'Revisar con la tarea actual', 'button secondary');
       btn.onclick = () => revisarJornada(o);
       item.append(btn);
     }
+
     $('queue').append(item);
   }
 }
+
 async function revisarJornada(o) {
   try {
     const recibida = await api('/api/operaciones/' + o.id);
+
     if (recibida.recibida) {
       o.servidorId = idConfirmado(recibida);
       o.estado = 'enviado';
@@ -485,9 +569,11 @@ async function revisarJornada(o) {
       await mostrarCola();
       return;
     }
+
     const c = await api('/api/campanas/' + o.campanaId + '/cuaderno');
     const id = Number(o.path?.split('/')[3]);
     const t = c.tareas.find((t) => t.id === id);
+
     if (!t || c.campana.fechaCierre || !['Pendiente', 'En curso'].includes(t.estado))
       throw Error(
         'La campaña o la tarea no admite ejecución. El registro local se conserva; revisá el caso con el responsable.',
@@ -504,6 +590,7 @@ async function revisarJornada(o) {
       )
     )
       return;
+
     o.revisiones = [
       ...(o.revisiones || []),
       { fecha: new Date().toISOString(), versionAnterior: o.body.versionTarea, versionNueva: t.version },
@@ -518,30 +605,41 @@ async function revisarJornada(o) {
     msg(e.message);
   }
 }
+
 function idConfirmado(respuesta) {
   if (!Number.isInteger(respuesta?.id) || respuesta.id <= 0)
-    throw new ErrorApi(0, 'SIGA no confirmó el identificador del registro. Se conserva el pendiente; reintentá la sincronización.');
+    throw new ErrorApi(
+      0,
+      'SIGA no confirmó el identificador del registro. Se conserva el pendiente; reintentá la sincronización.',
+    );
+
   return respuesta.id;
 }
 
 async function sincronizar() {
   if (ocupado || !uid) return;
+
   ocupado = true;
   $('sync').disabled = true;
+
   try {
     const sesion = await api('/api/campo');
+
     if (sesion.usuarioId !== uid)
       throw new ErrorApi(
         403,
         'Los pendientes pertenecen a otra cuenta. Ingresá con la cuenta que los guardó.',
       );
+
     const token = (await api('/api/csrf')).token;
     const pendientes = (await listar())
       .filter((o) => o.usuarioId === uid && o.estado === 'pendiente')
       .sort((a, b) => a.creado.localeCompare(b.creado));
+
     for (const o of pendientes) {
       try {
         const recibido = await api('/api/operaciones/' + o.id);
+
         if (recibido.recibida) {
           o.servidorId = idConfirmado(recibido);
           o.estado = 'enviado';
@@ -551,26 +649,33 @@ async function sincronizar() {
         }
         if (o.origenOperacionId) {
           const origen = await leer('operaciones', o.origenOperacionId);
+
           if (origen?.estado !== 'enviado') {
             o.error = 'Primero debe confirmarse el evento de origen.';
             await guardar('operaciones', o);
             continue;
           }
+
           o.body.eventoId = origen.servidorId;
         }
         if (o.tareaOperacionId && !o.path) {
           const padre = await leer('operaciones', o.tareaOperacionId);
+
           if (padre?.estado !== 'enviado') {
             o.error = 'Primero debe confirmarse la tarea guardada en este dispositivo.';
             await guardar('operaciones', o);
             continue;
           }
+
           const c = await api('/api/campanas/' + o.campanaId + '/cuaderno');
           const t = c.tareas.find((t) => t.id === padre.servidorId);
+
           if (!t) throw new ErrorApi(404, 'La tarea ya no está en tus accesos.');
+
           o.path = '/api/tareas/' + t.id + '/jornadas';
           o.body.versionTarea = t.version;
         }
+
         o.intentos++;
         await guardar('operaciones', o);
         const result = await api(o.path, {
@@ -586,19 +691,25 @@ async function sincronizar() {
         o.error = e.message;
         o.estado = [400, 403, 404, 409, 413].includes(e.status) ? 'conflicto' : 'pendiente';
         await guardar('operaciones', o);
+
         if (!e.status || e.status === 401) break;
       }
     }
     try {
       await actualizarCatalogo();
     } catch {}
+
     await mostrarCola();
     const restantes = cola.filter((o) => o.estado !== 'enviado').length;
-    msg(restantes
-      ? restantes + ' registro(s) sin confirmar. Revisá el motivo en Tu registro de envíos. Los datos siguen guardados en este dispositivo.'
-      : 'No quedan registros sin confirmar. Los recibidos ya están disponibles en SIGA.');
+    msg(
+      restantes
+        ? restantes +
+            ' registro(s) sin confirmar. Revisá el motivo en Tu registro de envíos. Los datos siguen guardados en este dispositivo.'
+        : 'No quedan registros sin confirmar. Los recibidos ya están disponibles en SIGA.',
+    );
   } catch (e) {
     if (e.status === 401) $('login').hidden = false;
+
     msg(e.message);
   } finally {
     ocupado = false;
@@ -606,12 +717,14 @@ async function sincronizar() {
     conexion();
   }
 }
+
 $('prepare').onclick = async () => {
   try {
     await actualizarCatalogo(true);
     msg('Datos de la cuenta actual guardados para la recorrida.');
   } catch (e) {
     if (e.status === 401) $('login').hidden = false;
+
     msg(e.message);
   }
 };
@@ -621,8 +734,10 @@ window.addEventListener('online', () => {
   conexion();
   sincronizar();
 });
+
 async function iniciar() {
   conexion();
+
   if (!('serviceWorker' in navigator) || !window.isSecureContext) {
     msg(
       'La apertura sin conexión requiere HTTPS o localhost. El guardado se habilita al preparar una dirección compatible.',
@@ -638,6 +753,7 @@ async function iniciar() {
         mostrar();
       })
       .catch(() => {});
+
     if (uid) {
       const local = await leer('meta', 'catalogo:' + uid);
       catalogo = local?.data || null;
@@ -652,11 +768,14 @@ async function iniciar() {
         $('login').hidden = false;
         msg(e.message);
       } else msg(e.message);
+
       await mostrar();
     }
+
     restablecer();
   } catch (e) {
     msg('No se pudo preparar el almacenamiento: ' + e.message);
   }
 }
+
 iniciar();

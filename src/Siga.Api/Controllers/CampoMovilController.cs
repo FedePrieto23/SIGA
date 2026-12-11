@@ -25,7 +25,7 @@ public class CampoMovilController(CatalogoService catalogo) : ControllerBase
     [HttpGet("tareas/asignadas")]
     public async Task<IActionResult> TareasAsignadas() => Ok(await catalogo.AvisosTareas(User));
 
-    // Esta ruta usa solo Bearer. El cuaderno web conserva la sesión por cookie y su token CSRF.
+
     [HttpPost("campanas/{id:int}/observaciones"), RequestSizeLimit(25_000_000)]
     public async Task<IActionResult> Observar(int id, EventoInput input) =>
         Ok(new
@@ -52,6 +52,7 @@ public class CampoMovilController(CatalogoService catalogo) : ControllerBase
             {
                 mensaje = "Consultá la versión actual antes de confirmar el reenvío."
             });
+
         return Ok(new
         {
             id = await catalogo.GuardarJornada(User, id, null, input.Jornada, input.VersionConfirmada)

@@ -32,3 +32,14 @@ indent_size = 4
 
 [**/Migrations/**]
 generated_code = true
+
+[**/MigrationsPostgres/**]
+generated_code = true
+
+[*.ps1]
+indent_style = space
+indent_size = 4
+
+[*.sh]
+indent_style = space
+indent_size = 4

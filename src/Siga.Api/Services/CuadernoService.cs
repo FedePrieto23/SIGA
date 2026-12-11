@@ -14,6 +14,7 @@ public partial class CatalogoService
     {
         await using var db = await factory.CreateDbContextAsync();
         var o = await db.OperacionesCampo.FindAsync(UsuarioId(actor), id);
+
         return new
         {
             recibida = o is not null,
@@ -27,6 +28,7 @@ public partial class CatalogoService
     private static async Task<RolEmpresa> RolEnCampo(ApplicationDbContext db, ClaimsPrincipal actor, int establecimientoId)
     {
         var e = await AccesoEstablecimiento(db, actor, establecimientoId);
+
         return (await AccesoEmpresa(db, actor, e.EmpresaId)).Rol;
     }
 
@@ -40,14 +42,17 @@ public partial class CatalogoService
 
         if (gestionar && !Gestiona(rol))
             throw new ReglaException("Esta operación corresponde a administración o agronomía.", 403);
+
         var e = await db.Establecimientos.SingleAsync(e => e.Id == p.EstablecimientoId);
 
         if (abierta)
         {
             await ComprobarTerritorioActivo(db, p);
+
             if (c.FechaCierre.HasValue)
                 throw new ReglaException("La campaña está cerrada. El pendiente se conserva para su revisión.", 409);
         }
+
         return (c, p, rol, e.EmpresaId);
     }
 
@@ -55,19 +60,23 @@ public partial class CatalogoService
     {
         if (id == Guid.Empty)
             throw new ReglaException("Falta el identificador estable de la operación.");
+
         var usuario = UsuarioId(actor);
+
         if (db.Database.IsNpgsql())
         {
-            // Dos envíos simultáneos del mismo pendiente deben confirmar la misma operación.
+
             var clave = usuario + ":" + id;
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({clave}, 0))");
         }
+
         var o = await db.OperacionesCampo.FindAsync(usuario, id);
 
         if (o is null)
             return null;
         if (o.Tipo != tipo || o.Huella != Huella(input))
             throw new ReglaException("El identificador ya se usó con otros datos. Revisá el pendiente antes de crear uno nuevo.", 409);
+
         return o.RegistroId;
     }
 
@@ -136,6 +145,7 @@ public partial class CatalogoService
         var usuarios = gestion ? await db.PertenenciasEmpresa.Where(m => m.EmpresaId == e.EmpresaId && m.Activa &&
             (m.Rol == RolEmpresa.Administrador || db.AsignacionesEstablecimiento.Any(a => a.UsuarioId == m.UsuarioId && a.EstablecimientoId == e.Id)))
             .Select(m => new UsuarioAsignable(m.UsuarioId, m.Usuario.Email ?? m.UsuarioId, m.Rol.ToString())).ToListAsync() : [];
+
         return new(Vista(c), Vista(p), Vista(e, gestion), rol.ToString(), gestion, rol != RolEmpresa.Contratista, gestion,
             eventos.OrderByDescending(x => x.FechaOcurrencia).Select(x => Vista(x, fotos.Where(f => f.EventoId == x.Id).Select(f => f.Vista).ToList())).ToList(), vistas, usuarios, costos);
     }
@@ -154,6 +164,7 @@ public partial class CatalogoService
             .Select(t => new TareaCampoVista(t.Id, t.Tipo, t.Descripcion, t.Version))
             .ToListAsync();
         TareaNoDisponibleVista? noDisponible = null;
+
         if (tareaAbiertaId is int id && !tareas.Any(t => t.Id == id))
         {
             var anterior = await db.Tareas.AsNoTracking()
@@ -161,6 +172,7 @@ public partial class CatalogoService
                 .Select(t => new { t.Estado, t.AsignadoUsuarioId })
                 .SingleOrDefaultAsync();
             var motivo = "La tarea dejó de estar disponible para tu cuenta.";
+
             if (anterior is not null)
             {
                 if (!gestiona && anterior.AsignadoUsuarioId != usuario)
@@ -168,8 +180,10 @@ public partial class CatalogoService
                 else if (anterior.Estado is "Finalizada" or "Cancelada")
                     motivo = $"La tarea está {anterior.Estado.ToLowerInvariant()}.";
             }
+
             noDisponible = new(id, motivo);
         }
+
         return new(campana.Id, campana.Nombre, potrero.Nombre, establecimiento.Nombre,
             rol != RolEmpresa.Contratista, tareas, noDisponible, potrero.Id);
     }
@@ -182,8 +196,10 @@ public partial class CatalogoService
         await using var db = await factory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
         var (c, _, rol, empresa) = await AccesoCampana(db, actor, campanaId);
+
         if (rol == RolEmpresa.Contratista)
             throw new ReglaException("El contratista registra jornadas de las tareas asignadas.", 403);
+
         var operacion = new
         {
             campanaId,
@@ -193,10 +209,13 @@ public partial class CatalogoService
 
         if (!id.HasValue && await Reintento(db, actor, input.OperacionId, "Evento", operacion) is int anterior)
             return anterior;
+
         await AccesoCampana(db, actor, campanaId, abierta: true);
         var ahora = DateTimeOffset.UtcNow;
+
         if (!FechaOperativa.OcurrenciaValida(input.FechaOcurrencia, ahora))
             throw new ReglaException("La fecha de ocurrencia debe ser válida y no futura.");
+
         FechaEnCampana(FechaOperativa.Dia(input.FechaOcurrencia), c, ahora);
         var e = id.HasValue ? await db.Eventos.SingleOrDefaultAsync(e => e.Id == id && e.CampanaId == campanaId)
             ?? throw new ReglaException("No se encontró el evento.", 404) : new Evento { CampanaId = campanaId, AutorId = UsuarioId(actor), Autor = actor.Identity!.Name! };
@@ -205,10 +224,13 @@ public partial class CatalogoService
         {
             if (!Gestiona(rol) && e.AutorId != UsuarioId(actor))
                 throw new ReglaException("Solo podés corregir tus observaciones.", 403);
+
             VersionActual(e.Version, input.Version);
+
             if (!e.Activo)
                 throw new ReglaException("El evento está inactivo.");
         }
+
         var motivo = id.HasValue ? Motivo(input.Motivo) : "Observación registrada";
         var antes = id.HasValue ? JsonSerializer.Serialize(Vista(e)) : null;
         var nuevasFotos = PrepararFotos(actor, input.Fotos);
@@ -218,20 +240,28 @@ public partial class CatalogoService
         e.Latitud = input.Latitud;
         e.Longitud = input.Longitud;
         e.Version = Guid.NewGuid();
+
         if (!id.HasValue)
             db.Eventos.Add(e);
+
         await db.SaveChangesAsync();
+
         foreach (var foto in nuevasFotos)
         {
             foto.EventoId = e.Id;
             db.Fotografias.Add(foto);
         }
+
         await db.SaveChangesAsync();
+
         if (!id.HasValue)
             RegistrarOperacion(db, actor, input.OperacionId, "Evento", operacion, e.Id);
+
         await RegistrarCambio(db, actor, empresa, "Evento", e.Id, id.HasValue ? "Rectificación" : "Alta", antes, Vista(e), motivo);
+
         foreach (var foto in nuevasFotos)
             await RegistrarCambio(db, actor, empresa, "Fotografía", foto.Id, "Captura conservada", null, Vista(foto), "Archivo original y metadatos recibidos; no se reemplaza evidencia anterior");
+
         await tx.CommitAsync();
         return e.Id;
     }
@@ -240,6 +270,7 @@ public partial class CatalogoService
     {
         if (fotos is null || fotos.Count > 3)
             throw new ReglaException("Adjuntá hasta tres fotos por envío.");
+
         List<Fotografia> resultado = [];
         long total = 0;
 
@@ -248,24 +279,32 @@ public partial class CatalogoService
             Validar(f);
             Texto(f.AutorCaptura, "el autor de captura");
             Texto(f.OrigenDatos, "el origen de los datos de captura");
+
             if (f.FechaCaptura == default(DateTimeOffset) || f.FechaCaptura > DateTimeOffset.UtcNow.AddMinutes(5))
                 throw new ReglaException("Revisá la fecha de captura de la foto.");
             if ((f.Base64?.Length ?? 0) > 7_000_000)
                 throw new ReglaException("Cada foto puede ocupar hasta 5 MB.");
+
             byte[] bytes;
+
             try
             {
                 bytes = Convert.FromBase64String(f.Base64 ?? "");
             }
             catch (FormatException) { throw new ReglaException("La foto no tiene un formato válido."); }
+
             total += bytes.Length;
+
             if (bytes.Length < 12 || bytes.Length > 5_000_000 || total > 12_000_000)
                 throw new ReglaException("Fotos de hasta 5 MB cada una y 12 MB por envío.");
+
             var tipo = bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff ? "image/jpeg"
                 : bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ? "image/png"
                 : Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF" && Encoding.ASCII.GetString(bytes, 8, 4) == "WEBP" ? "image/webp" : null;
+
             if (tipo is null)
                 throw new ReglaException("Usá fotos JPEG, PNG o WebP. No se aceptan SVG ni archivos ejecutables.");
+
             resultado.Add(new()
             {
                 Contenido = bytes,
@@ -279,6 +318,7 @@ public partial class CatalogoService
                 CargadaPor = actor.Identity!.Name!
             });
         }
+
         return resultado;
     }
 
@@ -288,8 +328,10 @@ public partial class CatalogoService
         var f = await db.Fotografias.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id) ?? throw new ReglaException("No se encontró la foto.", 404);
         var e = await db.Eventos.SingleAsync(e => e.Id == f.EventoId);
         var (_, _, rol, _) = await AccesoCampana(db, actor, e.CampanaId);
+
         if (rol == RolEmpresa.Contratista && !await db.Tareas.AnyAsync(t => t.EventoId == e.Id && t.AsignadoUsuarioId == UsuarioId(actor)))
             throw new ReglaException("No se encontró la foto.", 404);
+
         return f;
     }
 

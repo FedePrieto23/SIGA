@@ -79,6 +79,7 @@ public class CuadernoController(CatalogoService catalogo) : ControllerBase
                             empresa = empresa.Nombre,
                             cuaderno = await catalogo.Cuaderno(User, c.Id)
                         });
+
         Response.Headers.CacheControl = "no-store";
         return Ok(new
         {

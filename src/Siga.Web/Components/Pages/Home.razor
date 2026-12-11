@@ -6,18 +6,27 @@
 
 <PageTitle>Tu territorio · SIGA</PageTitle>
 <section class="territory-hero">
-    <div class="hero-copy"><p class="eyebrow"><span class="tiny-cross" aria-hidden="true">✳</span> CUADERNO DE CAMPO DIGITAL</p>
+    <div class="hero-copy">
+        <p class="eyebrow"><span class="tiny-cross" aria-hidden="true">✳</span> CUADERNO DE CAMPO DIGITAL</p>
         <h1>Conocé tu campo.<br /><em>Cuidá su historia.</em></h1>
         <p class="hero-description">Cada establecimiento, cada potrero, cada decisión. Empezá por el lugar donde todo sucede.</p>
         <a class="hero-link" href="#empresas">Recorrer mi territorio <span>↓</span></a>
     </div>
-    <div class="hero-landscape"><span class="plate-label">EL CAMPO, EN PERSPECTIVA</span><PaisajeCampo /></div>
+    <div class="hero-landscape"><span class="plate-label">EL CAMPO, EN PERSPECTIVA</span>
+        <PaisajeCampo /></div>
 </section>
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
-@if (Creada == true && error is null) { <p class="message success" role="status">Empresa creada. Ya podés agregar sus establecimientos.</p> }
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
+}
+@if (Creada == true && error is null)
+{
+    <p class="message success" role="status">Empresa creada. Ya podés agregar sus establecimientos.</p>
+}
 <DirectorioEmpresas Empresas="empresas" PuedeCrear="@(perfil?.AdministradorPlataforma == true)" @rendermode="InteractiveServer" />
 
-@code {
+@code
+{
     [CascadingParameter] private HttpContext Contexto { get; set; } = default!;
     [SupplyParameterFromQuery]
     private bool? Creada
@@ -34,7 +43,7 @@
         {
             if (string.IsNullOrWhiteSpace(Configuracion["Siga:ApiUrl"]))
             {
-                // Compatibilidad con el perfil local que ejecuta un solo proceso.
+
                 perfil = await Catalogo.Perfil(Contexto.User);
                 empresas = await Catalogo.Empresas(Contexto.User);
             }

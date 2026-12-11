@@ -640,19 +640,25 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 descripcion="Observación en la noche uruguaya",
                 fechaOcurrencia=(hoy - timedelta(days=1)).isoformat() + "T21:43:00-03:00",
             )
-            noche["fechaOcurrencia"] = datetime.fromisoformat(noche["fechaOcurrencia"]).astimezone(
-                ZoneInfo("UTC")
-            ).isoformat()
+            noche["fechaOcurrencia"] = (
+                datetime.fromisoformat(noche["fechaOcurrencia"]).astimezone(ZoneInfo("UTC")).isoformat()
+            )
             guardada_noche = movil.request(entrada_movil, "POST", noche, bearer=token_campo)
             check(
                 guardada_noche[0] == 200
                 and movil.request(entrada_movil, "POST", noche, bearer=token_campo)[:2] == guardada_noche[:2]
-                and sum(e["descripcion"] == noche["descripcion"] for e in admin.request(cuadernoRuta)[1]["eventos"])
+                and sum(
+                    e["descripcion"] == noche["descripcion"]
+                    for e in admin.request(cuadernoRuta)[1]["eventos"]
+                )
                 == 1,
                 "El día UTC siguiente conserva una sola observación de la noche de Uruguay",
             )
-            futura = dict(noche, operacionId=str(uuid4()), fechaOcurrencia=
-                (datetime.now(ZoneInfo("UTC")) + timedelta(hours=2)).isoformat())
+            futura = dict(
+                noche,
+                operacionId=str(uuid4()),
+                fechaOcurrencia=(datetime.now(ZoneInfo("UTC")) + timedelta(hours=2)).isoformat(),
+            )
             check(
                 movil.request(entrada_movil, "POST", futura, bearer=token_campo)[0] == 400,
                 "Se rechaza un instante de ocurrencia realmente futuro",
@@ -710,9 +716,15 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             ruta_chat = "/api/chat/consulta"
             consulta_tareas = {"pregunta": "¿Qué tareas me quedan?"}
             sin_asignar = tecnico.request(
-                tareaRuta, "POST",
-                dict(tarea, operacionId=str(uuid4()), asignadoUsuarioId=None,
-                     tipo="Tarea exclusiva de administración", descripcion="Trabajo todavía sin asignación"),
+                tareaRuta,
+                "POST",
+                dict(
+                    tarea,
+                    operacionId=str(uuid4()),
+                    asignadoUsuarioId=None,
+                    tipo="Tarea exclusiva de administración",
+                    descripcion="Trabajo todavía sin asignación",
+                ),
                 tecnicocsrf,
             )
             check(sin_asignar[0] == 200, "Se prepara otra tarea para comprobar el alcance del chat")
@@ -727,14 +739,23 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 and any("Trabajo asignado para móvil" in f["detalle"] for f in chat_operario[1]["fuentes"]),
                 "El chat de tareas requiere CSRF web o Bearer y consulta datos reales por rol",
             )
-            nuevas = movil.request(ruta_chat, "POST", {"pregunta": "¿Me llegó alguna tarea nueva?"}, bearer=token_campo)
-            check(nuevas[0] == 200 and nuevas[1]["fuentes"] == chat_operario[1]["fuentes"]
-                  and "tareas vigentes" in nuevas[1]["texto"],
-                  "La consulta natural de tarea nueva muestra solamente las tareas asignadas")
-            consulta_obs = {"pregunta": "¿Qué observaciones hay en este potrero?", "campanaId": operativo["id"]}
+            nuevas = movil.request(
+                ruta_chat, "POST", {"pregunta": "¿Me llegó alguna tarea nueva?"}, bearer=token_campo
+            )
+            check(
+                nuevas[0] == 200
+                and nuevas[1]["fuentes"] == chat_operario[1]["fuentes"]
+                and "tareas vigentes" in nuevas[1]["texto"],
+                "La consulta natural de tarea nueva muestra solamente las tareas asignadas",
+            )
+            consulta_obs = {
+                "pregunta": "¿Qué observaciones hay en este potrero?",
+                "campanaId": operativo["id"],
+            }
             chat_obs = movil.request(ruta_chat, "POST", consulta_obs, bearer=token_campo)
             check(
-                chat_obs[0] == 200 and any("Observación móvil" in f["titulo"] for f in chat_obs[1]["fuentes"])
+                chat_obs[0] == 200
+                and any("Observación móvil" in f["titulo"] for f in chat_obs[1]["fuentes"])
                 and all("#observacion-" in f["ruta"] for f in chat_obs[1]["fuentes"])
                 and otro.request(ruta_chat, "POST", consulta_obs, otrocsrf)[0] == 404,
                 "El chat cita la observación exacta y rechaza una campaña ajena",
@@ -742,9 +763,10 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             check(
                 movil.request("/api/chat/potreros", bearer=token_campo)[0] == 200
                 and movil.request(ruta_chat, bearer=token_campo)[0] == 405
-                and "Análisis de fotos no disponible" in movil.request(
-                    ruta_chat, "POST", {"pregunta": "analizar foto"}, bearer=token_campo
-                )[1]["texto"],
+                and "Análisis de fotos no disponible"
+                in movil.request(ruta_chat, "POST", {"pregunta": "analizar foto"}, bearer=token_campo)[1][
+                    "texto"
+                ],
                 "Se deshabilita GET de preguntas y el chat declara que no analiza fotos",
             )
             prueba1 = dict(noche, operacionId=str(uuid4()), descripcion="Prueba Offline 1")
@@ -755,78 +777,128 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
             query = {"pregunta": "te llegó la observación PRUEBA OFLINE"}
             ambigua = movil.request(ruta_chat, "POST", query, bearer=token_campo)[1]
             check(
-                len(ambigua["fuentes"]) == 2 and "¿Cuál" in ambigua["texto"]
+                len(ambigua["fuentes"]) == 2
+                and "¿Cuál" in ambigua["texto"]
                 and all(f["registrada"].endswith("21:43:00") and f["recibida"] for f in ambigua["fuentes"])
                 and {f["ruta"].split("#")[-1] for f in ambigua["fuentes"]}
-                    == {f"observacion-{primera[1]['id']}", f"observacion-{segunda[1]['id']}"},
+                == {f"observacion-{primera[1]['id']}", f"observacion-{segunda[1]['id']}"},
                 "El chat distingue coincidencias por descripción, fecha, hora y enlace exacto",
             )
-            unica = movil.request(ruta_chat, "POST", {
-                "pregunta": "te llegó la observación prueba ofline 1", "pendientes": [prueba1["operacionId"], str(uuid4())]
-            }, bearer=token_campo)[1]
+            unica = movil.request(
+                ruta_chat,
+                "POST",
+                {
+                    "pregunta": "te llegó la observación prueba ofline 1",
+                    "pendientes": [prueba1["operacionId"], str(uuid4())],
+                },
+                bearer=token_campo,
+            )[1]
             check(
-                len(unica["fuentes"]) == 1 and unica["recibidas"] == [prueba1["operacionId"]]
+                len(unica["fuentes"]) == 1
+                and unica["recibidas"] == [prueba1["operacionId"]]
                 and "no identifica por sí sola" in unica["texto"],
                 "Solo el identificador propio confirma el envío y la descripción filtra un registro",
             )
-            tecnica = tecnico.request(ruta_chat, "POST", dict(query, pendientes=[prueba1["operacionId"]]), tecnicocsrf)[1]
-            check(len(tecnica["fuentes"]) == 2 and not tecnica["recibidas"],
-                  "El técnico ve observaciones autorizadas pero no confirma un UUID ajeno")
-            reciente = admin.request(ruta_chat, "POST", {"pregunta": "¿qué observaciones te llegaron en estos minutos?"}, csrf)[1]
+            tecnica = tecnico.request(
+                ruta_chat, "POST", dict(query, pendientes=[prueba1["operacionId"]]), tecnicocsrf
+            )[1]
             check(
-                "15 minutos" in reciente["texto"] and any("Prueba Offline 1" in f["titulo"] for f in reciente["fuentes"]),
+                len(tecnica["fuentes"]) == 2 and not tecnica["recibidas"],
+                "El técnico ve observaciones autorizadas pero no confirma un UUID ajeno",
+            )
+            reciente = admin.request(
+                ruta_chat, "POST", {"pregunta": "¿qué observaciones te llegaron en estos minutos?"}, csrf
+            )[1]
+            check(
+                "15 minutos" in reciente["texto"]
+                and any("Prueba Offline 1" in f["titulo"] for f in reciente["fuentes"]),
                 "La consulta reciente usa recepción del servidor y no exige elegir potrero",
             )
             if "--postgres" not in sys.argv:
                 # Solo ajustamos fechas de recepción en la SQLite temporal de este ensayo.
                 import sqlite3
                 from datetime import timezone
+
                 ids = (primera[1]["id"], segunda[1]["id"])
                 with sqlite3.connect(Path(temp) / "checks.db") as db:
-                    anteriores = db.execute(
-                        'SELECT Id, FechaRecepcionUtc FROM Eventos'
-                    ).fetchall()
+                    anteriores = db.execute("SELECT Id, FechaRecepcionUtc FROM Eventos").fetchall()
                     ahora_prueba = datetime.now(timezone.utc).replace(tzinfo=None)
-                    db.execute('UPDATE Eventos SET FechaRecepcionUtc = ?',
-                               ((ahora_prueba - timedelta(minutes=30)).isoformat(sep=" "),))
+                    db.execute(
+                        "UPDATE Eventos SET FechaRecepcionUtc = ?",
+                        ((ahora_prueba - timedelta(minutes=30)).isoformat(sep=" "),),
+                    )
                     for registro, minutos in zip(ids, (3, 10)):
-                        db.execute('UPDATE Eventos SET FechaRecepcionUtc = ? WHERE Id = ?',
-                                   ((ahora_prueba - timedelta(minutes=minutos)).isoformat(sep=" "), registro))
+                        db.execute(
+                            "UPDATE Eventos SET FechaRecepcionUtc = ? WHERE Id = ?",
+                            ((ahora_prueba - timedelta(minutes=minutos)).isoformat(sep=" "), registro),
+                        )
                 try:
-                    cinco = movil.request(ruta_chat, "POST", {
-                        "pregunta": "¿Qué observaciones te llegaron hace 5 minutos?"
-                    }, bearer=token_campo)[1]
-                    recien = movil.request(ruta_chat, "POST", {
-                        "pregunta": "¿Qué observaciones te llegaron recién?"
-                    }, bearer=token_campo)[1]
+                    cinco = movil.request(
+                        ruta_chat,
+                        "POST",
+                        {"pregunta": "¿Qué observaciones te llegaron hace 5 minutos?"},
+                        bearer=token_campo,
+                    )[1]
+                    recien = movil.request(
+                        ruta_chat,
+                        "POST",
+                        {"pregunta": "¿Qué observaciones te llegaron recién?"},
+                        bearer=token_campo,
+                    )[1]
                     rutas_cinco = {f["ruta"].split("#")[-1] for f in cinco["fuentes"]}
                     rutas_recien = {f["ruta"].split("#")[-1] for f in recien["fuentes"]}
-                    check("5 minutos" in cinco["texto"] and rutas_cinco == {f"observacion-{ids[0]}"},
-                          "Hace 5 minutos: incluye recepción de hace 3, excluye la de hace 10")
-                    check("15 minutos" in recien["texto"] and
-                          rutas_recien == {f"observacion-{i}" for i in ids},
-                          "Recién conserva 15 minutos y encuentra ambas recepciones ficticias")
+                    check(
+                        "5 minutos" in cinco["texto"] and rutas_cinco == {f"observacion-{ids[0]}"},
+                        "Hace 5 minutos: incluye recepción de hace 3, excluye la de hace 10",
+                    )
+                    check(
+                        "15 minutos" in recien["texto"] and rutas_recien == {f"observacion-{i}" for i in ids},
+                        "Recién conserva 15 minutos y encuentra ambas recepciones ficticias",
+                    )
                 finally:
                     with sqlite3.connect(Path(temp) / "checks.db") as db:
-                        db.executemany('UPDATE Eventos SET FechaRecepcionUtc = ? WHERE Id = ?',
-                                       [(fecha, i) for i, fecha in anteriores])
-            check(movil.request(ruta_chat, "POST", {
-                "pregunta": "observaciones hace 0 minutos"
-            }, bearer=token_campo)[0] == 400, "La ventana explícita inválida no se amplía silenciosamente")
+                        db.executemany(
+                            "UPDATE Eventos SET FechaRecepcionUtc = ? WHERE Id = ?",
+                            [(fecha, i) for i, fecha in anteriores],
+                        )
+            check(
+                movil.request(
+                    ruta_chat, "POST", {"pregunta": "observaciones hace 0 minutos"}, bearer=token_campo
+                )[0]
+                == 400,
+                "La ventana explícita inválida no se amplía silenciosamente",
+            )
             secreto = "te llegó la observación PRIVADOCONSULTA" + str(uuid4()).replace("-", "")
             inexistente = movil.request(ruta_chat, "POST", {"pregunta": secreto}, bearer=token_campo)[1]
-            check(not inexistente["fuentes"] and "No puedo confirmar" in inexistente["texto"],
-                  "Si no hay evidencia no confirma el envío")
+            check(
+                not inexistente["fuentes"] and "No puedo confirmar" in inexistente["texto"],
+                "Si no hay evidencia no confirma el envío",
+            )
             log_actual = logpath.read_text(encoding="utf-8")
-            check("PRIVADOCONSULTA" not in log_actual and inexistente["texto"] not in log_actual
-                  and "Prueba Offline 1" not in log_actual, "Las preguntas y respuestas no aparecen en logs del servidor o proxy")
+            check(
+                "PRIVADOCONSULTA" not in log_actual
+                and inexistente["texto"] not in log_actual
+                and "Prueba Offline 1" not in log_actual,
+                "Las preguntas y respuestas no aparecen en logs del servidor o proxy",
+            )
             sin_asignar_id = sin_asignar[1]["id"]
-            sin_asignar_v = next(x for x in admin.request(cuadernoRuta)[1]["tareas"] if x["id"] == sin_asignar_id)
-            check(tecnico.request(
-                f"/api/tareas/{sin_asignar_id}/estado", "POST",
-                {"version": sin_asignar_v["version"], "estado": "Cancelada", "motivo": "Terminar prueba de chat"},
-                tecnicocsrf,
-            )[0] == 204, "Se cierra la tarea de prueba de permisos del chat")
+            sin_asignar_v = next(
+                x for x in admin.request(cuadernoRuta)[1]["tareas"] if x["id"] == sin_asignar_id
+            )
+            check(
+                tecnico.request(
+                    f"/api/tareas/{sin_asignar_id}/estado",
+                    "POST",
+                    {
+                        "version": sin_asignar_v["version"],
+                        "estado": "Cancelada",
+                        "motivo": "Terminar prueba de chat",
+                    },
+                    tecnicocsrf,
+                )[0]
+                == 204,
+                "Se cierra la tarea de prueba de permisos del chat",
+            )
             lista_movil = movil.request(captura, bearer=token_campo)[1]["tareas"]
             tarea_para_movil = next(t for t in lista_movil if t["id"] == movil_tarea["id"])
             ruta_jornada = f"/api/movil/tareas/{movil_tarea['id']}/jornadas"
@@ -930,9 +1002,10 @@ with tempfile.TemporaryDirectory(prefix="siga-http-") as temp:
                 "Actualizar explica el cierre y retira la tarea del listado disponible",
             )
             check(
-                all(a["id"] != movil_tarea["id"] for a in movil.request(
-                    "/api/movil/tareas/asignadas", bearer=token_campo
-                )[1]),
+                all(
+                    a["id"] != movil_tarea["id"]
+                    for a in movil.request("/api/movil/tareas/asignadas", bearer=token_campo)[1]
+                ),
                 "Una tarea finalizada deja de aparecer como aviso disponible",
             )
             otra_cuenta = movil.request(

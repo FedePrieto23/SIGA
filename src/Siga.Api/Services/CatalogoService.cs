@@ -8,7 +8,7 @@ using Siga.Web.Models;
 
 namespace Siga.Web.Services;
 
-// Web y API llaman a este mismo servicio: las reglas se comprueban siempre en el servidor.
+
 public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> factory,
     IEmpresasRepository empresasRepository, IPotrerosRepository potrerosRepository) : IEmpresasService, IPotrerosService
 {
@@ -25,6 +25,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
             throw new ReglaException("No se encontró la empresa en tus accesos.", 404);
         if (editar && permiso.Rol != RolEmpresa.Administrador)
             throw new ReglaException("Tu acceso es de consulta. La modificación corresponde al administrador de la empresa.", 403);
+
         return permiso;
     }
 
@@ -37,6 +38,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         if (permiso.Rol != RolEmpresa.Administrador &&
             !await db.AsignacionesEstablecimiento.AnyAsync(a => a.UsuarioId == permiso.UsuarioId && a.EstablecimientoId == id))
             throw new ReglaException("No se encontró el establecimiento en tus accesos.", 404);
+
         return e;
     }
 
@@ -66,6 +68,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
 
         if (valor.Length < 5 || valor.Length > 300)
             throw new ReglaException("Explicá el motivo del cambio en entre 5 y 300 caracteres.");
+
         return valor;
     }
 
@@ -100,6 +103,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         await using var db = await factory.CreateDbContextAsync();
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == UsuarioId(actor))
             ?? throw new ReglaException("La cuenta no está disponible.", 401);
+
         return new(user.Email ?? "", user.AdministradorPlataforma);
     }
 
@@ -111,6 +115,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         await using var db = await factory.CreateDbContextAsync();
         var permiso = await AccesoEmpresa(db, actor, id);
         var e = await db.Empresas.SingleAsync(e => e.Id == id);
+
         return Vista(e, permiso.Rol == RolEmpresa.Administrador);
     }
 
@@ -122,6 +127,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
 
         if (!await db.Users.AnyAsync(u => u.Id == userId && u.AdministradorPlataforma))
             throw new ReglaException("Solo el administrador de plataforma puede crear empresas.", 403);
+
         await using var transaccion = await db.Database.BeginTransactionAsync();
         var e = new Empresa { Nombre = input.Nombre.Trim() };
         db.Empresas.Add(e);
@@ -146,8 +152,10 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         await using var tx = await db.Database.BeginTransactionAsync();
         var e = await db.Empresas.SingleAsync(e => e.Id == id);
         VersionActual(e.Version, input.Version);
+
         if (!e.Activa)
             throw new ReglaException("Reactivá la empresa antes de editarla.");
+
         var antes = JsonSerializer.Serialize(Vista(e, true));
         e.Nombre = input.Nombre.Trim();
         e.Version = Guid.NewGuid();
@@ -163,6 +171,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
 
         if (permiso.Rol != RolEmpresa.Administrador)
             consulta = consulta.Where(e => db.AsignacionesEstablecimiento.Any(a => a.UsuarioId == permiso.UsuarioId && a.EstablecimientoId == e.Id));
+
         return await consulta.OrderBy(e => e.Nombre).Select(e => new EstablecimientoVista(e.Id, e.EmpresaId,
             e.Nombre, e.Ubicacion, e.Responsable, e.SuperficieHectareas, e.Activo, e.Version,
             permiso.Rol == RolEmpresa.Administrador, e.Latitud, e.Longitud)).ToListAsync();
@@ -173,6 +182,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         await using var db = await factory.CreateDbContextAsync();
         var e = await AccesoEstablecimiento(db, actor, id);
         var permiso = await AccesoEmpresa(db, actor, e.EmpresaId);
+
         return Vista(e, permiso.Rol == RolEmpresa.Administrador);
     }
 
@@ -186,6 +196,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
 
         if (!await db.Empresas.AnyAsync(e => e.Id == empresaId && e.Activa))
             throw new ReglaException("Reactivá la empresa antes de guardar establecimientos.");
+
         var e = id.HasValue
             ? await AccesoEstablecimiento(db, actor, id.Value, true)
             : new Establecimiento { EmpresaId = empresaId };
@@ -195,22 +206,25 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         if (id.HasValue)
         {
             VersionActual(e.Version, input.Version);
+
             if (!e.Activo)
                 throw new ReglaException("Reactivá el establecimiento antes de editarlo.");
         }
+
         var antes = id.HasValue ? JsonSerializer.Serialize(Vista(e, true)) : null;
         var nombre = input.Nombre.Trim();
         var normalizado = nombre.ToUpperInvariant();
 
         if (await db.Establecimientos.AnyAsync(x => x.EmpresaId == empresaId && x.NombreNormalizado == normalizado && x.Id != (id ?? 0)))
             throw new ReglaException("Ya hay un establecimiento con ese nombre, incluso entre los inactivos.", 409);
+
         e.Nombre = nombre;
         e.NombreNormalizado = normalizado;
         e.Ubicacion = input.Ubicacion.Trim();
         e.Responsable = input.Responsable.Trim();
         e.SuperficieHectareas = input.SuperficieHectareas;
         e.Version = Guid.NewGuid();
-        // Los clientes anteriores pueden editar sin enviar coordenadas; solo un par explícito reemplaza el punto.
+
         if (input.CoordenadasIncluidas)
         {
             e.Latitud = input.Latitud;
@@ -219,6 +233,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
 
         if (!id.HasValue)
             db.Establecimientos.Add(e);
+
         await db.SaveChangesAsync();
         await RegistrarCambio(db, actor, empresaId, "Establecimiento", e.Id,
             id.HasValue ? "Edición" : "Alta", antes, Vista(e, true), motivo);
@@ -242,8 +257,10 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
             var e = await db.Empresas.SingleAsync(e => e.Id == id);
             VersionActual(e.Version, input.Version);
             activo = !e.Activa;
+
             if (!activo && await db.Establecimientos.AnyAsync(x => x.EmpresaId == id && x.Activo))
                 throw new ReglaException("Inactivá primero los establecimientos activos de esta empresa.");
+
             antes = JsonSerializer.Serialize(Vista(e, true));
             e.Activa = activo;
             e.Version = Guid.NewGuid();
@@ -255,10 +272,12 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
             var e = await AccesoEstablecimiento(db, actor, id, true);
             VersionActual(e.Version, input.Version);
             activo = !e.Activo;
+
             if (!activo && await potrerosRepository.HayActivos(db, id))
                 throw new ReglaException("Inactivá primero los potreros activos de este establecimiento.");
             if (activo && !await db.Empresas.AnyAsync(x => x.Id == e.EmpresaId && x.Activa))
                 throw new ReglaException("Reactivá primero la empresa.");
+
             antes = JsonSerializer.Serialize(Vista(e, true));
             e.Activo = activo;
             e.Version = Guid.NewGuid();
@@ -272,10 +291,12 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
             var e = await AccesoEstablecimiento(db, actor, p.EstablecimientoId, true);
             VersionActual(p.Version, input.Version);
             activo = !p.Activo;
+
             if (!activo && await db.Campanas.AnyAsync(c => c.PotreroId == id && c.FechaCierre == null))
                 throw new ReglaException("Cerrá primero las campañas abiertas de este potrero.");
             if (activo && (!e.Activo || !await db.Empresas.AnyAsync(x => x.Id == e.EmpresaId && x.Activa)))
                 throw new ReglaException("Reactivá primero la empresa y el establecimiento.");
+
             antes = JsonSerializer.Serialize(Vista(p));
             p.Activo = activo;
             p.Version = Guid.NewGuid();
@@ -284,6 +305,7 @@ public partial class CatalogoService(IDbContextFactory<ApplicationDbContext> fac
         }
         else
             throw new ReglaException("Tipo de registro inexistente.", 404);
+
         await RegistrarCambio(db, actor, empresaId, entidad, id, activo ? "Reactivación" : "Inactivación", antes, despues, motivo);
         await tx.CommitAsync();
     }

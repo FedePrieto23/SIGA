@@ -29,10 +29,11 @@ self.addEventListener('activate', (event) =>
       .then(() => self.clients.claim()),
   ),
 );
-// Solo se guarda la pantalla pública. Nunca se almacenan sesiones, API ni fotos ajenas en la caché común.
 self.addEventListener('fetch', (event) => {
   const u = new URL(event.request.url);
+
   if (event.request.method !== 'GET' || u.origin !== location.origin || !SHELL.includes(u.pathname)) return;
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
@@ -40,6 +41,7 @@ self.addEventListener('fetch', (event) => {
           const copy = response.clone();
           event.waitUntil(caches.open(CACHE).then((c) => c.put(event.request, copy)));
         }
+
         return response;
       })
       .catch(() => caches.match(event.request).then((r) => r || caches.match('/campo/'))),

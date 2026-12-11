@@ -4,6 +4,7 @@ Requiere compilar Siga.Web (Debug) y exportar Expo web con
 EXPO_PUBLIC_SIGA_API_URL=http://127.0.0.1:5238.
 Instalar Playwright para Python y Chromium (o indicar SIGA_TEST_CHROMIUM).
 """
+
 import datetime
 import json
 import os
@@ -53,10 +54,18 @@ def cola_campo(pagina):
 
 def probar_campo_y_avisos(browser, admin, pagina, post, usuario, cid, iniciar_api, servidor_api, hoy):
     correo_otro = "otro.operario@prueba.local"
-    post("/api/empresas/1/usuarios", {
-        "email": correo_otro, "claveInicial": "Siga.Demo2026!", "rol": 2,
-        "activa": True, "establecimientos": [1], "motivo": "Segundo operario de prueba",
-    }, 204)
+    post(
+        "/api/empresas/1/usuarios",
+        {
+            "email": correo_otro,
+            "claveInicial": "Siga.Demo2026!",
+            "rol": 2,
+            "activa": True,
+            "establecimientos": [1],
+            "motivo": "Segundo operario de prueba",
+        },
+        204,
+    )
 
     campo = admin.context.new_page()
     campo.goto(WEB + "/campo/")
@@ -109,11 +118,16 @@ def probar_campo_y_avisos(browser, admin, pagina, post, usuario, cid, iniciar_ap
     tareas = [t for t in vista["tareas"] if t["tipo"].startswith("Tarea local ")]
     assert len(tareas) == 2
     primera = next(t for t in tareas if t["tipo"] == "Tarea local uno")
-    assert len(primera["jornadas"]) == 1 and primera["jornadas"][0]["trabajoRealizado"] == "Jornada local dependiente de la tarea"
+    assert (
+        len(primera["jornadas"]) == 1
+        and primera["jornadas"][0]["trabajoRealizado"] == "Jornada local dependiente de la tarea"
+    )
     print("OK Campo: sincroniza dos tareas y su jornada una sola vez; segundo envío no duplica", flush=True)
 
     tarea_local("Tarea con respuesta incompleta", usuario["usuarioId"])
-    incompleta = next(o for o in cola_campo(campo) if o["body"].get("tipo") == "Tarea con respuesta incompleta")
+    incompleta = next(
+        o for o in cola_campo(campo) if o["body"].get("tipo") == "Tarea con respuesta incompleta"
+    )
     ruta = "**/api/campanas/*/tareas"
 
     def sin_confirmacion(route):
@@ -132,14 +146,22 @@ def probar_campo_y_avisos(browser, admin, pagina, post, usuario, cid, iniciar_ap
     expect(campo.locator("#pending-count")).to_have_text("0 sin confirmar")
     tareas = admin.request.get(WEB + f"/api/campanas/{cid}/cuaderno").json()["tareas"]
     assert sum(t["tipo"] == "Tarea con respuesta incompleta" for t in tareas) == 1
-    print("OK Campo: respuesta sin identificador conserva el pendiente y recupera el recibo sin duplicar", flush=True)
+    print(
+        "OK Campo: respuesta sin identificador conserva el pendiente y recupera el recibo sin duplicar",
+        flush=True,
+    )
 
     otro = browser.new_page(viewport={"width": 390, "height": 844})
     otro.goto(EXPO)
     otro.get_by_label("Correo electrónico").fill(correo_otro)
     otro.get_by_label("Contraseña").fill("Siga.Demo2026!")
-    for nombre in ("Ingresar", "Agro Norte · ejemplo", "La Esperanza",
-                   "Campañas de Potrero 1", "Preparar Soja navegador"):
+    for nombre in (
+        "Ingresar",
+        "Agro Norte · ejemplo",
+        "La Esperanza",
+        "Campañas de Potrero 1",
+        "Preparar Soja navegador",
+    ):
         otro.get_by_role("button", name=nombre, exact=True).click(timeout=15000)
     pagina.get_by_role("button", name="Actualizar tareas", exact=True).click()
     expect(pagina.get_by_role("button", name="Registrar jornada: Tarea local uno")).to_be_visible()
@@ -154,8 +176,12 @@ def probar_campo_y_avisos(browser, admin, pagina, post, usuario, cid, iniciar_ap
     admin.get_by_label("Cuenta que podrá registrar las jornadas").select_option(usuario["usuarioId"])
     admin.get_by_role("button", name="Guardar tarea", exact=True).click()
     expect(admin.get_by_text("Tarea guardada. La ejecución se registra en jornadas.")).to_be_visible()
-    expect(pagina.get_by_text("Nueva tarea: Tarea directa de cuaderno", exact=True)).to_be_visible(timeout=25000)
-    with otro.expect_response(lambda r: "/api/movil/tareas/asignadas" in r.url and r.ok, timeout=25000) as respuesta:
+    expect(pagina.get_by_text("Nueva tarea: Tarea directa de cuaderno", exact=True)).to_be_visible(
+        timeout=25000
+    )
+    with otro.expect_response(
+        lambda r: "/api/movil/tareas/asignadas" in r.url and r.ok, timeout=25000
+    ) as respuesta:
         pass
     assert all(t["tipo"] != "Tarea directa de cuaderno" for t in respuesta.value.json())
     expect(otro.get_by_text("Nueva tarea: Tarea directa de cuaderno", exact=True)).to_have_count(0)
@@ -179,8 +205,7 @@ def verificar():
     dist = ROOT / "src/Siga.Mobile/dist"
     with tempfile.TemporaryDirectory(prefix="siga-jornada-browser-") as temp:
         env = {
-            k: v for k, v in os.environ.items()
-            if not k.lower().startswith(("siga__", "connectionstrings__"))
+            k: v for k, v in os.environ.items() if not k.lower().startswith(("siga__", "connectionstrings__"))
         }
         env.update(
             ASPNETCORE_ENVIRONMENT="Development",
@@ -191,6 +216,7 @@ def verificar():
         )
         procesos = []
         with (Path(temp) / "servidores.log").open("w", encoding="utf-8") as log:
+
             def iniciar(cmd, cwd, salud):
                 proceso = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=log, stderr=log)
                 procesos.append(proceso)
@@ -200,22 +226,35 @@ def verificar():
             def iniciar_api():
                 return iniciar(
                     ["dotnet", str(api / "bin/Debug/net10.0/Siga.Api.dll"), "--urls", API],
-                    api, API + "/healthz",
+                    api,
+                    API + "/healthz",
                 )
 
             try:
                 iniciar(
-                    ["dotnet", str(web / "bin/Debug/net10.0/Siga.Web.dll"), "--urls", WEB,
-                     "--contentRoot", str(web)],
-                    web, WEB + "/healthz",
+                    [
+                        "dotnet",
+                        str(web / "bin/Debug/net10.0/Siga.Web.dll"),
+                        "--urls",
+                        WEB,
+                        "--contentRoot",
+                        str(web),
+                    ],
+                    web,
+                    WEB + "/healthz",
                 )
                 servidor_api = iniciar_api()
                 iniciar(
                     [sys.executable, "-m", "http.server", "5239", "--bind", "127.0.0.1"],
-                    dist, EXPO,
+                    dist,
+                    EXPO,
                 )
                 with sync_playwright() as pw:
-                    opciones = {"executable_path": os.environ["SIGA_TEST_CHROMIUM"]} if os.environ.get("SIGA_TEST_CHROMIUM") else {}
+                    opciones = (
+                        {"executable_path": os.environ["SIGA_TEST_CHROMIUM"]}
+                        if os.environ.get("SIGA_TEST_CHROMIUM")
+                        else {}
+                    )
                     browser = pw.chromium.launch(**opciones)
                     admin = browser.new_context().new_page()
                     admin.goto(WEB + "/Account/Login")
@@ -232,22 +271,42 @@ def verificar():
                         return r.json() if r.status != 204 else None
 
                     hoy = datetime.datetime.now(ZoneInfo("America/Montevideo")).date()
-                    campana = post("/api/potreros/1/campanas", {
-                        "nombre": "Soja navegador", "cultivo": "Soja",
-                        "fechaInicio": (hoy - datetime.timedelta(days=2)).isoformat(),
-                    }, 201)
-                    post("/api/empresas/1/usuarios", {
-                        "email": CORREO, "claveInicial": "Siga.Demo2026!", "rol": 2,
-                        "activa": True, "establecimientos": [1], "motivo": "Prueba de jornada en navegador",
-                    }, 204)
+                    campana = post(
+                        "/api/potreros/1/campanas",
+                        {
+                            "nombre": "Soja navegador",
+                            "cultivo": "Soja",
+                            "fechaInicio": (hoy - datetime.timedelta(days=2)).isoformat(),
+                        },
+                        201,
+                    )
+                    post(
+                        "/api/empresas/1/usuarios",
+                        {
+                            "email": CORREO,
+                            "claveInicial": "Siga.Demo2026!",
+                            "rol": 2,
+                            "activa": True,
+                            "establecimientos": [1],
+                            "motivo": "Prueba de jornada en navegador",
+                        },
+                        204,
+                    )
                     usuarios = admin.request.get(WEB + "/api/empresas/1/usuarios").json()
                     usuario = next(u for u in usuarios if u["email"] == CORREO)
                     cid = campana["id"]
-                    tarea = post(f"/api/campanas/{cid}/tareas", {
-                        "operacionId": str(uuid4()), "tipo": "Recorrida", "descripcion": "Revisar el cultivo",
-                        "responsable": "Operario navegador", "asignadoUsuarioId": usuario["usuarioId"],
-                        "fechaPrevista": hoy.isoformat(),
-                    }, 200)
+                    tarea = post(
+                        f"/api/campanas/{cid}/tareas",
+                        {
+                            "operacionId": str(uuid4()),
+                            "tipo": "Recorrida",
+                            "descripcion": "Revisar el cultivo",
+                            "responsable": "Operario navegador",
+                            "asignadoUsuarioId": usuario["usuarioId"],
+                            "fechaPrevista": hoy.isoformat(),
+                        },
+                        200,
+                    )
                     contexto = browser.new_context(viewport={"width": 390, "height": 844})
                     pagina = contexto.new_page()
                     pagina.goto(EXPO)
@@ -257,8 +316,13 @@ def verificar():
                     def boton(nombre):
                         return pagina.get_by_role("button", name=nombre, exact=True)
 
-                    for nombre in ("Ingresar", "Agro Norte · ejemplo", "La Esperanza",
-                                   "Campañas de Potrero 1", "Preparar Soja navegador"):
+                    for nombre in (
+                        "Ingresar",
+                        "Agro Norte · ejemplo",
+                        "La Esperanza",
+                        "Campañas de Potrero 1",
+                        "Preparar Soja navegador",
+                    ):
                         boton(nombre).click(timeout=15000)
                     boton("Marcar como leído").click()
                     expect(boton("Registrar jornada: Recorrida")).to_be_enabled()
@@ -285,7 +349,9 @@ def verificar():
                     durante = guardar.bounding_box()
                     pagina.mouse.up()
                     assert durante is not None and abs(durante["y"] - caja["y"]) < 1, (
-                        "Guardar se desplazó al desenfocar", caja, durante
+                        "Guardar se desplazó al desenfocar",
+                        caja,
+                        durante,
                     )
 
                     # No alcanza que el texto siga visible: tiene que existir un registro duradero.
@@ -317,7 +383,9 @@ def verificar():
                         "() => !Object.keys(localStorage).some(k => k.includes('.pendiente.'))",
                         timeout=30000,
                     )
-                    expect(pagina.get_by_text("Enviado · pendiente sincronizado y confirmado por SIGA")).to_be_visible()
+                    expect(
+                        pagina.get_by_text("Enviado · pendiente sincronizado y confirmado por SIGA")
+                    ).to_be_visible()
                     pagina.reload()
                     expect(pagina.get_by_text("Sin pendientes", exact=True)).to_be_visible(timeout=15000)
                     vista = admin.request.get(WEB + f"/api/campanas/{cid}/cuaderno")
@@ -326,7 +394,9 @@ def verificar():
                     assert len(jornadas) == 1 and jornadas[0]["trabajoRealizado"] == TRABAJO, jornadas
                     assert cola(pagina) == []
                     print("OK reconexión y segunda recarga: una sola jornada en SIGA, cola vacía", flush=True)
-                    probar_campo_y_avisos(browser, admin, pagina, post, usuario, cid, iniciar_api, servidor_api, hoy)
+                    probar_campo_y_avisos(
+                        browser, admin, pagina, post, usuario, cid, iniciar_api, servidor_api, hoy
+                    )
                     browser.close()
             except Exception:
                 log.flush()

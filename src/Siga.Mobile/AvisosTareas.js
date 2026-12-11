@@ -12,15 +12,19 @@ export default function AvisosTareas({ sesion, Boton, estilos }) {
 
   useEffect(() => {
     let vigente = true;
+
     async function consultar() {
       if (leyendo.current || AppState.currentState === 'background') return;
+
       leyendo.current = true;
+
       try {
         if (leidos.current === null) leidos.current = await leerAvisosLeidos(sesion.id);
+
         const tareas = await pedir('/api/movil/tareas/asignadas', { token: sesion.token });
+
         if (vigente) setAvisos(tareas.filter((tarea) => !leidos.current.includes(tarea.id)));
       } catch {
-        // Se vuelve a consultar al recuperar acceso a SIGA.
       } finally {
         leyendo.current = false;
       }
@@ -31,6 +35,7 @@ export default function AvisosTareas({ sesion, Boton, estilos }) {
     const escucha = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') consultar();
     });
+
     return () => {
       vigente = false;
       clearInterval(intervalo);
@@ -40,7 +45,9 @@ export default function AvisosTareas({ sesion, Boton, estilos }) {
 
   async function marcarLeido(id) {
     if (marcando.current) return;
+
     marcando.current = true;
+
     try {
       const ids = [...new Set([...leidos.current, id])];
       await guardarAvisosLeidos(sesion.id, ids);
@@ -55,14 +62,23 @@ export default function AvisosTareas({ sesion, Boton, estilos }) {
   }
 
   if (!avisos.length) return null;
+
   return (
     <View style={estilos.formulario}>
-      <Text accessibilityRole="header" style={estilos.subtitulo}>Tareas asignadas a vos</Text>
+      <Text accessibilityRole="header" style={estilos.subtitulo}>
+        Tareas asignadas a vos
+      </Text>
       {avisos.map((aviso) => (
         <View key={aviso.id} style={estilos.tarjeta}>
-          <Text accessibilityLiveRegion="polite" style={estilos.nombre}>Nueva tarea: {aviso.tipo}</Text>
-          <Text style={estilos.detalle}>{aviso.establecimiento} · {aviso.potrero} · {aviso.campana}</Text>
-          <Text style={estilos.detalle}>Entrá a esta campaña y tocá Actualizar tareas para ver la asignación.</Text>
+          <Text accessibilityLiveRegion="polite" style={estilos.nombre}>
+            Nueva tarea: {aviso.tipo}
+          </Text>
+          <Text style={estilos.detalle}>
+            {aviso.establecimiento} · {aviso.potrero} · {aviso.campana}
+          </Text>
+          <Text style={estilos.detalle}>
+            Entrá a esta campaña y tocá Actualizar tareas para ver la asignación.
+          </Text>
           <Boton texto="Marcar como leído" secundario onPress={() => marcarLeido(aviso.id)} />
         </View>
       ))}

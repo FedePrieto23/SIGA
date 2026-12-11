@@ -15,10 +15,12 @@ public static class ApiProgram
         var databasePath = Path.GetFullPath(configuredPath, builder.Environment.ContentRootPath);
         var render = builder.Configuration.GetValue<bool>("Siga:Render");
         var postgres = builder.Configuration.GetConnectionString("SigaPostgres");
+
         if (string.IsNullOrWhiteSpace(postgres))
             Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
         if (render && string.IsNullOrWhiteSpace(postgres))
             throw new InvalidOperationException("Render necesita la conexión PostgreSQL.");
+
         builder.Services.AddSigaBackend(databasePath, postgres, render);
 
         var origenExpo = builder.Environment.IsDevelopment() ? builder.Configuration["Siga:ExpoWebOrigin"] : null;
@@ -32,20 +34,22 @@ public static class ApiProgram
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedProto);
 
         var app = builder.Build();
-        // En Render la API recibe peticiones exclusivamente del proxy Web en loopback.
-        if (render) app.UseForwardedHeaders();
+
+        if (render)
+            app.UseForwardedHeaders();
 
         if (!app.Environment.IsDevelopment() && !render)
             app.UseHttpsRedirection();
         if (!string.IsNullOrWhiteSpace(origenExpo))
             app.UseCors();
+
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseSigaErrors();
         app.UseAntiforgery();
         app.MapSigaApi();
         app.MapGet("/healthz", () => Results.Ok(new { estado = "listo" }));
-        // La web crea los usuarios de ejemplo. Solo un proceso debe cargar esos datos.
+
         await DatosDemostracion.Inicializar(app.Services, demo: false);
         await app.RunAsync();
     }

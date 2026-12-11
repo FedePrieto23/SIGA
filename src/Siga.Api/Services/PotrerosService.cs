@@ -13,6 +13,7 @@ public partial class CatalogoService
         var establecimiento = await Establecimiento(actor, id);
         var empresa = await Empresa(actor, establecimiento.EmpresaId);
         var potreros = await Potreros(actor, id);
+
         return new(establecimiento, empresa, potreros);
     }
 
@@ -33,6 +34,7 @@ public partial class CatalogoService
 
         if (!establecimiento.Activo || !await db.Empresas.AnyAsync(e => e.Id == establecimiento.EmpresaId && e.Activa))
             throw new ReglaException("La empresa y el establecimiento deben estar activos para guardar potreros.");
+
         var p = id.HasValue
             ? await potrerosRepository.Buscar(db, id.Value, establecimientoId)
                 ?? throw new ReglaException("No se encontró el potrero.", 404)
@@ -41,26 +43,33 @@ public partial class CatalogoService
         if (id.HasValue)
         {
             VersionActual(p.Version, input.Version);
+
             if (!p.Activo)
                 throw new ReglaException("Reactivá el potrero antes de editarlo.");
         }
+
         var antes = id.HasValue ? JsonSerializer.Serialize(Vista(p)) : null;
         var normalizado = input.Nombre.Trim().ToUpperInvariant();
 
         if (await potrerosRepository.ExisteNombre(db, establecimientoId, normalizado, id))
             throw new ReglaException("Ya hay un potrero con ese nombre, incluso entre los inactivos.", 409);
+
         p.Nombre = input.Nombre.Trim();
         p.NombreNormalizado = normalizado;
         p.SuperficieHectareas = input.SuperficieHectareas;
         p.ReferenciaLimites = input.ReferenciaLimites.Trim();
+
         if (input.Latitud.HasValue && input.Longitud.HasValue)
         {
             p.Latitud = input.Latitud;
             p.Longitud = input.Longitud;
         }
+
         p.Version = Guid.NewGuid();
+
         if (!id.HasValue)
             potrerosRepository.Agregar(db, p);
+
         await db.SaveChangesAsync();
         await RegistrarCambio(db, actor, establecimiento.EmpresaId, "Potrero", p.Id,
             id.HasValue ? "Edición" : "Alta", antes, Vista(p), motivo);
@@ -80,6 +89,7 @@ public partial class CatalogoService
     public async Task<PotreroVista> Potrero(ClaimsPrincipal actor, int id)
     {
         await using var db = await factory.CreateDbContextAsync();
+
         return Vista(await AccesoPotrero(db, actor, id));
     }
 }

@@ -13,7 +13,6 @@ let registros = [],
 const mapa = L.map('map').setView([-33, -56], 7);
 L.control.scale({ imperial: false }).addTo(mapa);
 const capas = L.featureGroup().addTo(mapa);
-// Cuadrícula local: no pide mapas ni transmite coordenadas a otro servicio.
 const Cuadricula = L.GridLayer.extend({
   createTile(coords) {
     const tile = document.createElement('canvas');
@@ -29,38 +28,50 @@ const Cuadricula = L.GridLayer.extend({
   },
 });
 new Cuadricula({ attribution: 'Cuadrícula local · coordenadas WGS84' }).addTo(mapa);
+
 function nodo(tag, text) {
   const el = document.createElement(tag);
   el.textContent = text;
   return el;
 }
+
 function popup(titulo, detalle, url) {
   const box = document.createElement('div');
   box.append(nodo('b', titulo), nodo('p', detalle));
+
   if (url) {
     const a = nodo('a', 'Abrir registro ↗');
     a.href = url;
     box.append(a);
   }
+
   return box;
 }
+
 async function api(url, options = {}) {
   const r = await fetch(url, { credentials: 'same-origin', ...options });
+
   if (r.status === 401) throw Error('Ingresá a SIGA para ver tus registros.');
   if (!r.ok) {
     let data;
+
     try {
       data = await r.json();
     } catch {}
+
     throw Error(data?.mensaje || 'No se pudo completar la operación.');
   }
+
   return r.status === 204 ? null : r.json();
 }
+
 function elegido() {
   return registros.find((r) => String(r.potrero.id) === $('plot').value);
 }
+
 function mostrarEstablecimientos(seleccion) {
   const elegido = seleccion ? registros.find((r) => String(r.potrero.id) === seleccion) : null;
+
   for (const e of establecimientos) {
     if (elegido && elegido.potrero.establecimientoId !== e.id) continue;
 
@@ -84,15 +95,18 @@ function mostrarEstablecimientos(seleccion) {
     $('list').append(item);
   }
 }
+
 function mostrar() {
   capas.clearLayers();
   $('list').replaceChildren();
   const seleccion = $('plot').value;
   mostrarEstablecimientos(seleccion);
+
   for (const r of registros.filter((r) => !seleccion || String(r.potrero.id) === seleccion)) {
     const p = r.potrero;
     const item = document.createElement('article');
     item.append(nodo('h3', p.nombre), nodo('p', r.empresa + ' · ' + r.establecimiento));
+
     if (p.limitesGeoJson) {
       try {
         L.geoJSON(JSON.parse(p.limitesGeoJson), { style: { color: '#48553b', fillOpacity: 0.18 } })
@@ -108,9 +122,11 @@ function mostrar() {
         item.append(nodo('p', 'No se pudo leer el límite guardado.'));
       }
     }
+
     const accionesUbicacion = nodo('div', '');
     accionesUbicacion.className = 'acciones-ubicacion';
     const tienePunto = p.latitud !== null && p.longitud !== null;
+
     if (tienePunto) {
       L.circleMarker([p.latitud, p.longitud], { radius: 8, color: '#48553b', fillOpacity: 1 })
         .bindPopup(
@@ -128,7 +144,9 @@ function mostrar() {
     if (r.puedeEditarUbicacion) {
       const boton = nodo('button', tienePunto ? 'Editar ubicación' : 'Establecer ubicación');
       boton.type = 'button';
+
       if (tienePunto) boton.className = 'editar-ubicacion';
+
       boton.onclick = () => comenzarUbicacion(p, tienePunto);
       accionesUbicacion.append(boton);
     }
@@ -142,47 +160,61 @@ function mostrar() {
       btn.onclick = () => mapa.setView([e.latitud, e.longitud], 16);
       item.append(nodo('p', 'Campaña: ' + e.campana), btn);
     }
+
     $('list').append(item);
   }
+
   const r = elegido();
   $('editor').hidden = !r?.puedeEditar;
   $('geometry').value = r?.potrero.limitesGeoJson || '';
   $('reason').value = '';
   mostrarErrorMotivo('');
+
   if (!$('list').children.length)
     $('list').append(
       nodo('p', 'No hay establecimientos con coordenadas ni potreros autorizados para mostrar.'),
     );
 }
+
 function encuadrar() {
   const b = capas.getBounds();
+
   if (b.isValid()) mapa.fitBounds(b.pad(0.12), { maxZoom: 16 });
   else message('No hay ubicaciones en esta selección. La lista conserva todos los potreros.');
 }
+
 async function cargar() {
   const seleccion = $('plot').value;
   [registros, establecimientos] = await Promise.all([api('/api/mapa'), api('/api/mapa/establecimientos')]);
   $('plot').replaceChildren(new Option('Todo mi territorio', ''));
+
   for (const r of registros)
     $('plot').add(new Option(r.empresa + ' / ' + r.establecimiento + ' / ' + r.potrero.nombre, r.potrero.id));
+
   $('plot').value = seleccion;
   mostrar();
   message('Solo se muestran tus empresas y establecimientos autorizados.');
 }
+
 function cancelarDibujo() {
   dibujando = false;
   puntos = [];
+
   if (trazo) mapa.removeLayer(trazo);
+
   trazo = null;
   $('finish').disabled = true;
 }
+
 function cerrarUbicacion() {
   if (ubicacion?.marca) ubicacion.marca.remove();
+
   ubicacion = null;
   $('editor-ubicacion').hidden = true;
   $('editor').hidden = !elegido()?.puedeEditar;
   $('guardar-ubicacion').disabled = true;
 }
+
 function comenzarUbicacion(potrero, tienePunto) {
   if (ocupado) return;
 
@@ -196,6 +228,7 @@ function comenzarUbicacion(potrero, tienePunto) {
   $('editor').hidden = true;
   $('editor-ubicacion').scrollIntoView({ block: 'nearest' });
 }
+
 function previsualizarUbicacion(latlng) {
   const punto = latlng.wrap();
   ubicacion.punto = {
@@ -204,6 +237,7 @@ function previsualizarUbicacion(latlng) {
   };
 
   if (ubicacion.marca) ubicacion.marca.remove();
+
   const { latitud, longitud } = ubicacion.punto;
   ubicacion.marca = L.circleMarker([latitud, longitud], {
     radius: 11,
@@ -216,6 +250,7 @@ function previsualizarUbicacion(latlng) {
   $('punto-elegido').textContent = 'Punto elegido: ' + latitud.toFixed(5) + ', ' + longitud.toFixed(5);
   $('guardar-ubicacion').disabled = false;
 }
+
 $('cancelar-ubicacion').onclick = () => {
   cerrarUbicacion();
   message('Selección cancelada. Se conserva la ubicación guardada.');
@@ -283,8 +318,11 @@ mapa.on('click', (e) => {
     return;
   }
   if (!dibujando) return;
+
   puntos.push([Number(e.latlng.lng.toFixed(7)), Number(e.latlng.lat.toFixed(7))]);
+
   if (trazo) mapa.removeLayer(trazo);
+
   trazo = L.polyline(
     puntos.map((p) => [p[1], p[0]]),
     { color: '#ad4229' },
@@ -293,6 +331,7 @@ mapa.on('click', (e) => {
 });
 $('finish').onclick = () => {
   if (puntos.length < 3) return;
+
   $('geometry').value = JSON.stringify({ type: 'Polygon', coordinates: [[...puntos, puntos[0]]] });
   dibujando = false;
   message('Revisá el límite y completá el motivo antes de guardarlo.');
@@ -301,23 +340,29 @@ $('cancel-draw').onclick = () => {
   cancelarDibujo();
   message('Dibujo sin guardar cancelado.');
 };
+
 function mostrarErrorMotivo(texto) {
   $('reason').setAttribute('aria-invalid', String(Boolean(texto)));
   $('reason-error').textContent = texto;
   $('reason-error').hidden = !texto;
 }
+
 function motivoValido(motivo) {
   return motivo.length >= 5 && motivo.length <= 300;
 }
+
 $('reason').oninput = () => {
   if (motivoValido($('reason').value.trim())) mostrarErrorMotivo('');
 };
 $('save').onclick = async () => {
   if (ocupado || ubicacion) return;
+
   const r = elegido();
+
   if (!r) return;
 
   const motivo = $('reason').value.trim();
+
   if (!motivoValido(motivo)) {
     mostrarErrorMotivo('Explicá el motivo del cambio en entre 5 y 300 caracteres.');
     $('reason').focus();
@@ -327,6 +372,7 @@ $('save').onclick = async () => {
   mostrarErrorMotivo('');
   ocupado = true;
   $('save').disabled = true;
+
   try {
     const token = (await api('/api/csrf')).token;
     await api('/api/potreros/' + r.potrero.id + '/limites', {
@@ -352,6 +398,7 @@ cargar()
   .then(encuadrar)
   .catch((e) => {
     message(e.message);
+
     if (e.message.includes('Ingresá')) {
       const a = nodo('a', 'Ingresar a SIGA ↗');
       a.href = '/Account/Login?ReturnUrl=%2Fmapa%2F';

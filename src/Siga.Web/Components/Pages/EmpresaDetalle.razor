@@ -6,14 +6,18 @@
 
 <PageTitle>@(empresa?.Nombre ?? "Empresa") · SIGA</PageTitle>
 <a class="breadcrumb" href="/">← Tus empresas</a>
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
+}
 else if (empresa is not null)
 {
     <FichaEmpresa Empresa="empresa" Establecimientos="establecimientos" IncluirInactivos="@(Inactivos == "1")"
                  Confirmacion="@Confirmacion" @rendermode="InteractiveServer" />
 }
 
-@code {
+@code
+{
     [Parameter]
     public int Id
     {
@@ -45,6 +49,7 @@ else if (empresa is not null)
     {
         error = null;
         empresa = null;
+
         try
         {
             if (string.IsNullOrWhiteSpace(Configuracion["Siga:ApiUrl"]))

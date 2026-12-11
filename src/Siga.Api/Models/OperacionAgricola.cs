@@ -180,7 +180,7 @@ public class Evaluacion
     [ConcurrencyCheck] public Guid Version { get; set; } = Guid.NewGuid();
 }
 
-// La clave estable permite reconocer un reintento del celular sin duplicar el hecho.
+
 public class OperacionCampo
 {
     public string UsuarioId { get; set; } = "";

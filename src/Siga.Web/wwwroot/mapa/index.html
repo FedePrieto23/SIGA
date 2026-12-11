@@ -1,41 +1,41 @@
 <!doctype html>
-<html lang="es"
-  ><head
-    ><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title
-      >Mapa del territorio · SIGA</title
-    ><link rel="stylesheet" href="/app.css" /><link
-      rel="stylesheet"
-      href="/vendor/leaflet/leaflet.css" /><link rel="stylesheet" href="/mapa/mapa.css" /><script
-      src="/vendor/leaflet/leaflet.js"
-      defer
-    ></script
-    ><script src="/mapa/mapa.js" defer></script></head
-  ><body>
-    <header class="map-header"
-      ><a class="brand-name" href="/">SIGA<span>.</span></a
-      ><a href="/">← Volver al territorio</a><a href="/campo/">Pantalla de campo ↗</a></header
-    >
-    <main
-      ><p class="eyebrow">EL TERRITORIO, EN SUS COORDENADAS</p
-      ><h1>Un lugar para cada hecho<span class="heading-period">.</span></h1
-      ><p
-        >Establecimientos, potreros, límites guardados y observaciones con ubicación. Los registros sin
-        coordenadas siguen disponibles en la lista.</p
-      >
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mapa del territorio · SIGA</title>
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="/mapa/mapa.css" />
+    <script src="/vendor/leaflet/leaflet.js" defer></script>
+    <script src="/mapa/mapa.js" defer></script>
+  </head>
+  <body>
+    <header class="map-header">
+      <a class="brand-name" href="/">SIGA<span>.</span></a
+      ><a href="/">← Volver al territorio</a><a href="/campo/">Pantalla de campo ↗</a>
+    </header>
+    <main>
+      <p class="eyebrow">EL TERRITORIO, EN SUS COORDENADAS</p>
+      <h1>Un lugar para cada hecho<span class="heading-period">.</span></h1>
+      <p>
+        Establecimientos, potreros, límites guardados y observaciones con ubicación. Los registros sin
+        coordenadas siguen disponibles en la lista.
+      </p>
       <p id="message" role="status">Cargando tus accesos…</p>
-      <div class="map-tools"
-        ><label
-          >Potrero<select id="plot"
-            ><option value="">Todo mi territorio</option></select
-          ></label
+      <div class="map-tools">
+        <label
+          >Potrero<select id="plot">
+            <option value="">Todo mi territorio</option>
+          </select></label
         ><button id="fit" class="button secondary">Encuadrar registros</button
-        ><button id="base" class="button secondary">Cargar mapa base de OpenStreetMap</button></div
-      >
-      <p class="field-help"
-        >La cuadrícula usa coordenadas reales. El mapa base es opcional y requiere Internet: al cargarlo,
+        ><button id="base" class="button secondary">Cargar mapa base de OpenStreetMap</button>
+      </div>
+      <p class="field-help">
+        La cuadrícula usa coordenadas reales. El mapa base es opcional y requiere Internet: al cargarlo,
         OpenStreetMap recibe las solicitudes de la zona que estés mirando. No se envían nombres, fotos ni
-        descripciones.</p
-      >
+        descripciones.
+      </p>
       <section id="editor-ubicacion" class="panel form-panel" aria-labelledby="titulo-ubicacion" hidden>
         <h2 id="titulo-ubicacion"></h2>
         <p id="punto-elegido" role="status">Hacé clic en el mapa para elegir el punto.</p>
@@ -44,26 +44,29 @@
           <button type="button" id="cancelar-ubicacion" class="button secondary">Cancelar</button>
         </div>
       </section>
-      <div class="map-workspace"
-        ><div id="map" aria-label="Mapa geográfico con zoom y marcadores"></div
-        ><aside id="list" aria-label="Registros del mapa"></aside
-      ></div>
-      <section id="editor" class="panel form-panel" hidden
-        ><p class="eyebrow">LÍMITES DEL POTRERO SELECCIONADO</p><h2>Conservar su geometría</h2
-        ><p
-          >Podés dibujar vértices sobre el mapa o pegar un polígono GeoJSON con coordenadas [longitud,
-          latitud]. La superficie declarada en hectáreas se conserva aparte.</p
-        ><div class="row-actions"
-          ><button class="button secondary" id="draw">Empezar dibujo</button
+      <div class="map-workspace">
+        <div id="map" aria-label="Mapa geográfico con zoom y marcadores"></div>
+        <aside id="list" aria-label="Registros del mapa"></aside>
+      </div>
+      <section id="editor" class="panel form-panel" hidden>
+        <p class="eyebrow">LÍMITES DEL POTRERO SELECCIONADO</p>
+        <h2>Conservar su geometría</h2>
+        <p>
+          Podés dibujar vértices sobre el mapa o pegar un polígono GeoJSON con coordenadas [longitud,
+          latitud]. La superficie declarada en hectáreas se conserva aparte.
+        </p>
+        <div class="row-actions">
+          <button class="button secondary" id="draw">Empezar dibujo</button
           ><button class="button secondary" id="finish" disabled>Terminar dibujo</button
-          ><button class="button secondary" id="cancel-draw">Cancelar dibujo</button></div
-        ><label>Límite GeoJSON<textarea id="geometry" rows="5"></textarea></label
+          ><button class="button secondary" id="cancel-draw">Cancelar dibujo</button>
+        </div>
+        <label>Límite GeoJSON<textarea id="geometry" rows="5"></textarea></label
         ><label for="reason">Motivo del alta o corrección</label>
         <input id="reason" aria-invalid="false" aria-describedby="reason-help reason-error" />
         <p id="reason-help" class="field-help">Escribí entre 5 y 300 caracteres.</p>
         <p id="reason-error" class="validation-message" role="alert" hidden></p>
-        <button type="button" id="save" class="button">Guardar límite con historial</button></section
-      >
-    </main></body
-  ></html
->
+        <button type="button" id="save" class="button">Guardar límite con historial</button>
+      </section>
+    </main>
+  </body>
+</html>

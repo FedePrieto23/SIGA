@@ -7,6 +7,7 @@ function prefijo(cuenta) {
 
 export async function leerPreparada(cuenta) {
   const raw = await AsyncStorage.getItem(prefijo(cuenta) + 'campana');
+
   return raw ? JSON.parse(raw) : null;
 }
 
@@ -20,6 +21,7 @@ export async function leerPendientes(cuenta) {
   const pendientes = await Promise.all(
     claves.map(async (clave) => JSON.parse(await AsyncStorage.getItem(clave))),
   );
+
   return pendientes
     .filter(Boolean)
     .sort((a, b) => (a.creado ?? a.datos.fechaOcurrencia).localeCompare(b.creado ?? b.datos.fechaOcurrencia));
@@ -38,6 +40,7 @@ export function confirmarPendiente(cuenta, operacionId) {
 
 export async function leerAvisosLeidos(cuenta) {
   const raw = await AsyncStorage.getItem(prefijo(cuenta) + 'avisos-leidos');
+
   return raw ? JSON.parse(raw) : [];
 }
 

@@ -21,6 +21,7 @@ public class CatalogoController(CatalogoService catalogo) : ControllerBase
     public async Task<IActionResult> CrearEmpresa(EmpresaInput input)
     {
         var id = await catalogo.CrearEmpresa(User, input);
+
         return Created($"/api/empresas/{id}", new
         {
             id
@@ -45,6 +46,7 @@ public class CatalogoController(CatalogoService catalogo) : ControllerBase
     public async Task<IActionResult> CrearEstablecimiento(int empresaId, EstablecimientoInput input)
     {
         var id = await catalogo.GuardarEstablecimiento(User, empresaId, null, input);
+
         return Created($"/api/establecimientos/{id}", new
         {
             id
@@ -73,6 +75,7 @@ public class CatalogoController(CatalogoService catalogo) : ControllerBase
     public async Task<IActionResult> CrearCampana(int potreroId, CampanaInput input)
     {
         var id = await catalogo.GuardarCampana(User, potreroId, null, input);
+
         return Created($"/api/potreros/{potreroId}/campanas", new
         {
             id

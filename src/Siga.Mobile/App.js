@@ -14,7 +14,12 @@ function Boton({ texto, onPress, ocupado, secundario, ligero }) {
       accessibilityRole="button"
       disabled={ocupado}
       onPress={onPress}
-      style={[estilos.boton, secundario && estilos.secundario, ligero && estilos.ligero, ocupado && estilos.desactivado]}
+      style={[
+        estilos.boton,
+        secundario && estilos.secundario,
+        ligero && estilos.ligero,
+        ocupado && estilos.desactivado,
+      ]}
     >
       <Text style={secundario || ligero ? estilos.textoSecundario : estilos.textoBoton}>{texto}</Text>
     </Pressable>
@@ -81,11 +86,14 @@ function Directorio() {
     async function restaurar() {
       try {
         const anterior = await leerSesion();
+
         if (!anterior) return;
+
         const guardada = await leerPreparada(anterior.id);
         setPreparada(guardada);
         setEnCampo(!!guardada);
         setSesion(anterior);
+
         try {
           setEmpresas(await pedir('/api/empresas', { token: anterior.token }));
         } catch (e) {
@@ -97,6 +105,7 @@ function Directorio() {
         setIniciando(false);
       }
     }
+
     restaurar();
   }, []);
 
@@ -107,6 +116,7 @@ function Directorio() {
       setError('No se pudo borrar la sesión de este dispositivo. Volvé a intentar.');
       return;
     }
+
     peticionActualizacion.current = null;
     setActualizacion(null);
     setSesion(null);
@@ -125,12 +135,15 @@ function Directorio() {
 
   async function cargar(accion) {
     if (ocupado) return;
+
     setOcupado(true);
     setError('');
+
     try {
       await accion();
     } catch (e) {
       if (token && e.cause === 401) await salir(true);
+
       setError(e.message);
     } finally {
       setOcupado(false);
@@ -142,6 +155,7 @@ function Directorio() {
       setError('Ingresá tu correo y contraseña.');
       return;
     }
+
     cargar(async () => {
       const acceso = await pedir('/api/movil/sesion', { datos: { email: correo.trim(), password: clave } });
       const cuenta = await pedir('/api/movil/cuenta', { token: acceso.accessToken });
@@ -187,14 +201,18 @@ function Directorio() {
 
   async function actualizar(zona, ruta, aplicar, mensaje) {
     if (ocupado || peticionActualizacion.current) return;
+
     const peticion = {};
     peticionActualizacion.current = peticion;
     setActualizacion({ zona, pendiente: true });
 
     try {
       const datos = await pedir(ruta, { token });
+
       if (peticionActualizacion.current !== peticion) return;
+
       await aplicar(datos);
+
       if (peticionActualizacion.current === peticion) setActualizacion({ zona, mensaje });
     } catch (e) {
       if (peticionActualizacion.current !== peticion) return;
@@ -222,6 +240,7 @@ function Directorio() {
 
   function volver() {
     setError('');
+
     if (enCampo) setEnCampo(false);
     else if (potrero) setPotrero(null);
     else if (ficha) setFicha(null);
@@ -233,7 +252,9 @@ function Directorio() {
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
         <View style={estilos.cabecera}>
           <View style={estilos.identidad}>
-            <Text style={estilos.marca}>SIGA<Text style={estilos.punto}>.</Text></Text>
+            <Text style={estilos.marca}>
+              SIGA<Text style={estilos.punto}>.</Text>
+            </Text>
             <Text style={estilos.lema}>CUADERNO DE CAMPO</Text>
           </View>
           {token && <Boton texto="Salir" secundario ocupado={ocupado} onPress={() => salir()} />}
@@ -262,7 +283,9 @@ function Directorio() {
               empresa?.nombre ??
               (token ? 'Tus empresas' : 'Ingresar a SIGA'))}
         </Text>
-        {token && !enCampo && !empresa && <Text style={estilos.detalle}>Inicio · Tu actividad en el campo</Text>}
+        {token && !enCampo && !empresa && (
+          <Text style={estilos.detalle}>Inicio · Tu actividad en el campo</Text>
+        )}
         {!!error && (
           <Text accessibilityRole="alert" style={estilos.error}>
             {error}
@@ -270,7 +293,9 @@ function Directorio() {
         )}
         {(ocupado || iniciando) && <ActivityIndicator accessibilityLabel="Cargando" color="#244437" />}
         {token && !enCampo && !empresa && <ResumenCampo preparada={preparada} resumen={resumen} />}
-        {sesion && <AvisosTareas key={`avisos-${sesion.id}`} sesion={sesion} Boton={Boton} estilos={estilos} />}
+        {sesion && (
+          <AvisosTareas key={`avisos-${sesion.id}`} sesion={sesion} Boton={Boton} estilos={estilos} />
+        )}
         {sesion && (
           <Observacion
             key={sesion.id}
@@ -291,7 +316,9 @@ function Directorio() {
             <Text style={estilos.antetitulo}>{preparada ? 'CAMPAÑA PREPARADA' : 'TRABAJO DE CAMPO'}</Text>
             <Text style={estilos.subtitulo}>{preparada?.campana ?? 'Prepará tu próxima salida'}</Text>
             <Text style={estilos.detalle}>
-              {preparada ? `${preparada.establecimiento} · ${preparada.potrero}` : 'Elegí una empresa y un potrero para preparar una campaña.'}
+              {preparada
+                ? `${preparada.establecimiento} · ${preparada.potrero}`
+                : 'Elegí una empresa y un potrero para preparar una campaña.'}
             </Text>
             <Boton
               texto={preparada ? 'Continuar en campo' : 'Pendientes de campo'}
@@ -435,8 +462,14 @@ function Directorio() {
         )}
       </ScrollView>
       {sesion && (
-        <ChatSiga key={`chat-${sesion.id}`} sesion={sesion} potreroId={!enCampo ? potrero?.id : null}
-          campanaId={enCampo ? preparada?.id : null} Boton={Boton} estilos={estilos} />
+        <ChatSiga
+          key={`chat-${sesion.id}`}
+          sesion={sesion}
+          potreroId={!enCampo ? potrero?.id : null}
+          campanaId={enCampo ? preparada?.id : null}
+          Boton={Boton}
+          estilos={estilos}
+        />
       )}
     </SafeAreaView>
   );
@@ -453,7 +486,15 @@ export default function App() {
 const estilos = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: '#f3f1e6' },
   contenido: { padding: 18, gap: 14, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  cabecera: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#244437', borderRadius: 16, padding: 16, gap: 8 },
+  cabecera: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#244437',
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
+  },
   identidad: { flex: 1 },
   lema: { color: '#e2e7ce', fontSize: 10, fontWeight: '700', letterSpacing: 1.3 },
   marca: { color: '#fffdf3', fontSize: 34, fontWeight: '900' },
@@ -463,13 +504,35 @@ const estilos = StyleSheet.create({
   lista: { gap: 12 },
   formulario: { gap: 10 },
   resumen: { flexDirection: 'row', gap: 7 },
-  indicador: { flex: 1, backgroundColor: '#fffdf5', borderColor: '#d3d6c3', borderWidth: 1, borderRadius: 12, padding: 10, gap: 3 },
+  indicador: {
+    flex: 1,
+    backgroundColor: '#fffdf5',
+    borderColor: '#d3d6c3',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    gap: 3,
+  },
   indicadorNumero: { color: '#244437', fontSize: 25, fontWeight: '800' },
   indicadorNombre: { color: '#244437', fontSize: 13, fontWeight: '700' },
   indicadorDetalle: { color: '#465044', fontSize: 11 },
-  campanaCard: { backgroundColor: '#e3e9d9', borderColor: '#c3cdb7', borderWidth: 1, borderRadius: 16, padding: 15, gap: 10 },
+  campanaCard: {
+    backgroundColor: '#e3e9d9',
+    borderColor: '#c3cdb7',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 15,
+    gap: 10,
+  },
   antetitulo: { color: '#3b5a42', fontWeight: '800', fontSize: 11, letterSpacing: 1 },
-  panel: { backgroundColor: '#fffdf5', borderColor: '#d3d6c3', borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  panel: {
+    backgroundColor: '#fffdf5',
+    borderColor: '#d3d6c3',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+  },
   evidencia: { backgroundColor: '#edf0e3', borderRadius: 12, padding: 10, gap: 8 },
   fotoVista: { height: 136, width: '100%', borderRadius: 8 },
   ligero: { backgroundColor: 'transparent', borderWidth: 0, alignSelf: 'flex-start', paddingHorizontal: 4 },

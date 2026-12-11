@@ -24,7 +24,8 @@
     }
 </div>
 
-@code {
+@code
+{
     [Parameter]
     public double? Latitud
     {
@@ -57,6 +58,7 @@
         abierto = !abierto;
         baseActiva = false;
         aviso = null;
+
         if (!abierto)
             await LiberarMapa();
     }
@@ -74,12 +76,14 @@
             {
                 iniciando = true;
                 modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./selector-ubicacion.js");
+
                 if (!abierto || desmontado)
                     return;
 
                 referencia ??= DotNetObjectReference.Create(this);
                 puntoMostrado = (Latitud, Longitud);
                 selector = await modulo.InvokeAsync<IJSObjectReference>("crearSelector", contenedor, referencia, Latitud, Longitud);
+
                 if (!abierto || desmontado)
                     await LiberarMapa();
                 else
@@ -97,6 +101,7 @@
             aviso = "El mapa no está disponible. Podés ingresar las coordenadas manualmente.";
             abierto = false;
             await LiberarMapa();
+
             if (!desmontado)
                 StateHasChanged();
         }
@@ -146,9 +151,11 @@
     public async ValueTask DisposeAsync()
     {
         desmontado = true;
+
         try
         {
             await LiberarMapa();
+
             if (modulo is not null)
                 await modulo.DisposeAsync();
         }

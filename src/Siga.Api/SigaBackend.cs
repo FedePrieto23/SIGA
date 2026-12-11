@@ -26,7 +26,10 @@ public static class SigaBackend
             options.AccessDeniedPath = "/Account/AccessDenied";
             options.Cookie.Name = "SIGA.Session";
             options.Cookie.HttpOnly = true;
-            if (render) options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+
+            if (render)
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.SlidingExpiration = true;
         });
@@ -41,12 +44,14 @@ public static class SigaBackend
         services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 
         var keyProtection = services.AddDataProtection().SetApplicationName("SIGA");
+
         if (string.IsNullOrWhiteSpace(postgres))
         {
             keyProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(Path.GetDirectoryName(databasePath)!, "keys")));
 
             if (OperatingSystem.IsWindows())
                 keyProtection.ProtectKeysWithDpapi();
+
             services.AddDbContextFactory<ApplicationDbContext>(options =>
                 options.UseSqlite($"Data Source={databasePath};Foreign Keys=True"));
         }
@@ -85,6 +90,7 @@ public static class SigaBackend
             {
                 if (context.Response.HasStarted)
                     throw;
+
                 var status = ex is ReglaException r ? r.Estado : 409;
                 var message = ex is ReglaException ? ex.Message :
                     "El registro cambió o entra en conflicto con otro dato. Recargá la información y revisá el nombre.";

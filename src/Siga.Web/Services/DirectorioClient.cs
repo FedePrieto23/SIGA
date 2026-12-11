@@ -11,6 +11,7 @@ public class DirectorioClient(IHttpClientFactory clientes, IOptionsMonitor<Cooki
     public async Task<FichaEstablecimientoVista> Establecimiento(HttpContext contexto, int id)
     {
         using var http = CrearCliente(contexto);
+
         return await http.GetFromJsonAsync<FichaEstablecimientoVista>(
             $"api/establecimientos/{id}/ficha", contexto.RequestAborted)
             ?? throw new System.Text.Json.JsonException("La API devolvió una ficha vacía.");
@@ -18,7 +19,7 @@ public class DirectorioClient(IHttpClientFactory clientes, IOptionsMonitor<Cooki
 
     private HttpClient CrearCliente(HttpContext contexto)
     {
-        // El cliente pertenece a esta petición. Solo la API configurada recibe la sesión.
+
         var cookie = opciones.Get(IdentityConstants.ApplicationScheme);
         var nombre = cookie.Cookie.Name!;
         var sesion = cookie.CookieManager.GetRequestCookie(contexto, nombre);
@@ -39,6 +40,7 @@ public class DirectorioClient(IHttpClientFactory clientes, IOptionsMonitor<Cooki
 
         if (perfil is null || empresas is null)
             throw new System.Text.Json.JsonException("La API devolvió un directorio incompleto.");
+
         return (perfil, empresas);
     }
 
@@ -52,6 +54,7 @@ public class DirectorioClient(IHttpClientFactory clientes, IOptionsMonitor<Cooki
 
         if (empresa is null || establecimientos is null)
             throw new System.Text.Json.JsonException("La API devolvió una ficha incompleta.");
+
         return (empresa, establecimientos);
     }
 }

@@ -74,6 +74,7 @@ try
         Responsable = "Contacto",
         SuperficieHectareas = 200
     };
+
     var establecimiento = await servicio.GuardarEstablecimiento(admin, empresa, null, Campo("La prueba"));
     var noAsignado = await servicio.GuardarEstablecimiento(admin, empresa, null, Campo("Otro campo"));
     var campoPrivado = await servicio.GuardarEstablecimiento(otro, privada, null, Campo("La prueba"));
@@ -131,6 +132,7 @@ try
         SuperficieHectareas = 10.25m,
         ReferenciaLimites = "Camino al norte"
     };
+
     var conLatitud = Lote("GPS incompleto");
     conLatitud.Latitud = -33;
     await Rechaza(async () => { await servicio.GuardarPotrero(admin, establecimiento, null, conLatitud); }, 400, "No se admite una coordenada incompleta");
@@ -178,7 +180,7 @@ try
     Bien((await nuevoServicio.Potreros(admin, establecimiento)).Single().Activo, "Otro contexto recupera la información persistida y reactivada");
     await Rechaza(async () => await servicio.CambiarEstado(admin, "Potrero", potrero, new((await servicio.Potreros(admin, establecimiento)).Single().Version, "x")), 400, "Las correcciones requieren un motivo suficiente");
 
-    // Ciclo de campaña: fechas, aislamiento, cierre, concurrencia e historia persistida.
+
     var noche = DateTimeOffset.Parse("2026-12-10T00:43:00Z");
     var aperturaNoche = new DateOnly(2026, 12, 9);
     Bien(FechaOperativa.Dia(noche) == aperturaNoche &&
@@ -195,12 +197,14 @@ try
         !FechaOperativa.OcurrenciaValida(noche.AddHours(1), noche),
         "La fecha anterior a la apertura y un instante realmente futuro se rechazan");
     var hoy = FechaOperativa.Hoy;
+
     CampanaInput Ciclo(string nombre) => new()
     {
         Nombre = nombre,
         Cultivo = "Soja",
         FechaInicio = hoy.AddDays(-20)
     };
+
     var futura = Ciclo("Futura");
     futura.FechaInicio = hoy.AddDays(1);
     await Rechaza(async () => { await servicio.GuardarCampana(admin, potrero, null, futura); }, 400, "No se abre una campaña con fecha futura");
@@ -223,6 +227,7 @@ try
     await servicio.GuardarCampana(admin, potrero, campanaId, correccion);
     await Rechaza(async () => { await servicio.GuardarCampana(admin, potrero, campanaId, correccion); }, 409, "Una corrección antigua no sobrescribe la campaña");
     campana = (await servicio.Campanas(admin, potrero)).Single(c => c.Id == campanaId);
+
     CierreCampanaInput Cierre() => new()
     {
         Version = campana.Version,
@@ -231,6 +236,7 @@ try
         ProduccionKg = 4500.25m,
         Motivo = "Cosecha finalizada y pesada"
     };
+
     var cierreInvalido = Cierre();
     cierreInvalido.FechaCierre = hoy.AddDays(-21);
     await Rechaza(() => servicio.CerrarCampana(admin, potrero, campanaId, cierreInvalido), 400, "El cierre no puede preceder a la apertura");
@@ -385,6 +391,7 @@ try
 finally
 {
     Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+
     if (File.Exists(archivo))
         File.Delete(archivo);
     if (File.Exists(respaldo))

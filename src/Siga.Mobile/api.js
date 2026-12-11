@@ -4,13 +4,16 @@ export const claveServidor = encodeURIComponent(base ?? 'sin-servidor');
 
 export async function pedir(ruta, { token, datos } = {}) {
   if (!base) throw new Error('Configurá EXPO_PUBLIC_SIGA_API_URL para conectar con SIGA.');
+
   const headers = { Accept: 'application/json' };
+
   if (token) headers.Authorization = `Bearer ${token}`;
   if (datos) headers['Content-Type'] = 'application/json';
 
   const controlador = new AbortController();
-  const limite = setTimeout(() => controlador.abort(), base.startsWith("https://") ? 90000 : 15000);
+  const limite = setTimeout(() => controlador.abort(), base.startsWith('https://') ? 90000 : 15000);
   let respuesta;
+
   try {
     respuesta = await fetch(`${base}${ruta}`, {
       signal: controlador.signal,
@@ -19,6 +22,7 @@ export async function pedir(ruta, { token, datos } = {}) {
       method: datos ? 'POST' : 'GET',
       body: datos ? JSON.stringify(datos) : undefined,
     });
+
     if (respuesta.ok) return await respuesta.json();
   } catch {
     throw new Error('No se pudo conectar con SIGA. Revisá la conexión y que la API esté iniciada.', {

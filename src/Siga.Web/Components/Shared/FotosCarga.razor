@@ -1,30 +1,54 @@
 <div class="photo-upload">
-    <label>Fotos de la observación (hasta 3, JPEG/PNG/WebP, 5 MB cada una)<InputFile OnChange="Leer" accept="image/jpeg,image/png,image/webp" multiple /></label>
+    <label>Fotos de la observación (hasta 3, JPEG/PNG/WebP, 5 MB cada una)
+        <InputFile OnChange="Leer" accept="image/jpeg,image/png,image/webp" multiple /></label>
     <p class="field-help">Se conserva el archivo original. Completá los datos de captura que conozcas; dejá vacíos los que no puedas confirmar. La fecha de carga se registra aparte.</p>
-    @if (error is not null) { <p class="message error" role="alert">@error</p> }
-    @foreach (var foto in Fotos) {
+    @if (error is not null)
+    {
+        <p class="message error" role="alert">@error</p>
+    }
+    @foreach (var foto in Fotos)
+    {
         <fieldset><legend>Datos de captura · foto @(Fotos.IndexOf(foto)+1)</legend>
-            <label>Autor de captura<InputText @bind-Value="foto.AutorCaptura" /></label>
-            <label>Fecha y hora de captura (si se conocen)<InputDate @bind-Value="foto.FechaCaptura" Type="InputDateType.DateTimeLocal" /></label>
-            <div class="form-grid"><label>Latitud de captura<InputNumber @bind-Value="foto.Latitud" step="any" /></label><label>Longitud de captura<InputNumber @bind-Value="foto.Longitud" step="any" /></label></div>
-            <label>Origen de esos datos<InputText @bind-Value="foto.OrigenDatos" /></label>
+            <label>Autor de captura
+                <InputText @bind-Value="foto.AutorCaptura" />
+            </label>
+            <label>Fecha y hora de captura (si se conocen)
+                <InputDate @bind-Value="foto.FechaCaptura" Type="InputDateType.DateTimeLocal" />
+            </label>
+            <div class="form-grid">
+                <label>Latitud de captura
+                    <InputNumber @bind-Value="foto.Latitud" step="any" />
+                </label>
+                <label>Longitud de captura
+                    <InputNumber @bind-Value="foto.Longitud" step="any" />
+                </label>
+            </div>
+            <label>Origen de esos datos
+                <InputText @bind-Value="foto.OrigenDatos" />
+            </label>
             <button type="button" class="text-button" @onclick="() => Fotos.Remove(foto)">Quitar del envío sin guardar</button>
         </fieldset>
     }
 </div>
-@code {
+
+@code
+{
     [Parameter] public List<FotoInput> Fotos { get; set; } = [];
     private string? error;
 
     private async Task Leer(InputFileChangeEventArgs e)
     {
         error = null;
+
         try
         {
             var archivos = e.GetMultipleFiles(3);
+
             if (Fotos.Count + archivos.Count > 3)
                 throw new InvalidOperationException("Adjuntá hasta tres fotos por envío.");
+
             List<FotoInput> nuevas = [];
+
             foreach (var archivo in archivos)
             {
                 await using var stream = archivo.OpenReadStream(5_000_000);
@@ -35,6 +59,7 @@
                     Base64 = Convert.ToBase64String(memoria.ToArray())
                 });
             }
+
             Fotos.AddRange(nuevas);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException) { error = "No se cargaron las fotos: revisá cantidad y tamaño (hasta 3 de 5 MB)."; }

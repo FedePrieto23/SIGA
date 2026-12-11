@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { pedir } from './api';
@@ -34,8 +44,10 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
         document.removeEventListener('focusout', alSalir);
       };
     }
+
     const mostrar = Keyboard.addListener('keyboardDidShow', () => setTeclado(true));
     const ocultar = Keyboard.addListener('keyboardDidHide', () => setTeclado(false));
+
     return () => {
       mostrar.remove();
       ocultar.remove();
@@ -51,6 +63,7 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
   async function abrir() {
     setAbierto(true);
     setError('');
+
     try {
       setPotreros(await pedir('/api/chat/potreros', { token: sesion.token }));
     } catch (e) {
@@ -60,23 +73,40 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
 
   async function consultar(texto) {
     if (enviando.current || !texto.trim()) return;
+
     enviando.current = true;
     setOcupado(true);
     setError('');
     let pendientes = [];
+
     try {
       const id = seleccion?.id ?? potreroId;
       const lista = await leerPendientes(sesion.id);
-      pendientes = buscarPendientes(lista.filter((p) => !p.tareaId).map((p) => ({
-        id: p.datos.operacionId, descripcion: p.datos.descripcion, campana: p.campana,
-        campanaId: p.campanaId, potrero: p.potrero, potreroId: p.potreroId,
-        registrada: fechaUruguay(p.datos.fechaOcurrencia),
-      })), texto, id, campanaId, !!seleccion);
+      pendientes = buscarPendientes(
+        lista
+          .filter((p) => !p.tareaId)
+          .map((p) => ({
+            id: p.datos.operacionId,
+            descripcion: p.datos.descripcion,
+            campana: p.campana,
+            campanaId: p.campanaId,
+            potrero: p.potrero,
+            potreroId: p.potreroId,
+            registrada: fechaUruguay(p.datos.fechaOcurrencia),
+          })),
+        texto,
+        id,
+        campanaId,
+        !!seleccion,
+      );
       const respuesta = await pedir('/api/chat/consulta', {
         token: sesion.token,
         datos: {
-          pregunta: texto.trim(), potreroId: id ?? null, campanaId: id ? null : campanaId ?? null,
-          limitarPotrero: !!seleccion, pendientes: pendientes.map((p) => p.id),
+          pregunta: texto.trim(),
+          potreroId: id ?? null,
+          campanaId: id ? null : (campanaId ?? null),
+          limitarPotrero: !!seleccion,
+          pendientes: pendientes.map((p) => p.id),
         },
       });
       setMensajes((anteriores) => [...anteriores, { pregunta: texto, respuesta, pendientes }].slice(-30));
@@ -98,11 +128,10 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
       {!abierto && (!teclado || Platform.OS === 'web') && (
         <View style={chat.barra}>
           {teclado ? (
-            // En web, el desenfoque no debe mover el botón que el usuario está pulsando.
             <View style={chat.espacioBoton} />
           ) : (
             <Pressable accessibilityRole="button" style={chat.boton} onPress={abrir}>
-              <Text style={chat.botonTexto}>◌  Chat SIGA</Text>
+              <Text style={chat.botonTexto}>{'◌  Chat SIGA'}</Text>
             </Pressable>
           )}
         </View>
@@ -111,26 +140,56 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
         <SafeAreaView style={chat.pantalla}>
           <KeyboardAvoidingView style={chat.cuerpo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <View style={chat.cabecera}>
-              <View><Text style={estilos.subtitulo}>Chat SIGA</Text><Text style={estilos.detalle}>Consultas de tus registros</Text></View>
+              <View>
+                <Text style={estilos.subtitulo}>Chat SIGA</Text>
+                <Text style={estilos.detalle}>Consultas de tus registros</Text>
+              </View>
               <Boton texto="Cerrar chat" secundario onPress={cerrar} />
             </View>
-            {!compacto && <View style={chat.contexto}>
-              <Text style={estilos.detalle}>Potrero para las observaciones</Text>
-              <Boton texto={seleccion?.nombre ?? 'Usar potrero actual / elegir'} secundario onPress={() => setElegir(!elegir)} />
-              {elegir && (
-                <ScrollView style={chat.selector}>
-                  <Boton texto="Usar el potrero actual" secundario onPress={() => { setSeleccion(null); setElegir(false); }} />
-                  {potreros.map((p) => (
-                    <Boton key={p.id} texto={p.nombre + ' · ' + p.establecimiento + ' · ' + p.empresa}
-                      secundario onPress={() => { setSeleccion(p); setElegir(false); }} />
-                  ))}
-                </ScrollView>
-              )}
-              <Text style={estilos.detalle}>Análisis de fotos no disponible.</Text>
-            </View>}
-            <ScrollView ref={scroll} style={chat.mensajes} contentContainerStyle={chat.contenido}
-              keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
-              <Text style={chat.respuesta}>Buscá una observación por descripción o las recibidas en los últimos 15 minutos.</Text>
+            {!compacto && (
+              <View style={chat.contexto}>
+                <Text style={estilos.detalle}>Potrero para las observaciones</Text>
+                <Boton
+                  texto={seleccion?.nombre ?? 'Usar potrero actual / elegir'}
+                  secundario
+                  onPress={() => setElegir(!elegir)}
+                />
+                {elegir && (
+                  <ScrollView style={chat.selector}>
+                    <Boton
+                      texto="Usar el potrero actual"
+                      secundario
+                      onPress={() => {
+                        setSeleccion(null);
+                        setElegir(false);
+                      }}
+                    />
+                    {potreros.map((p) => (
+                      <Boton
+                        key={p.id}
+                        texto={p.nombre + ' · ' + p.establecimiento + ' · ' + p.empresa}
+                        secundario
+                        onPress={() => {
+                          setSeleccion(p);
+                          setElegir(false);
+                        }}
+                      />
+                    ))}
+                  </ScrollView>
+                )}
+                <Text style={estilos.detalle}>Análisis de fotos no disponible.</Text>
+              </View>
+            )}
+            <ScrollView
+              ref={scroll}
+              style={chat.mensajes}
+              contentContainerStyle={chat.contenido}
+              keyboardShouldPersistTaps="handled"
+              onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+            >
+              <Text style={chat.respuesta}>
+                Buscá una observación por descripción o las recibidas en los últimos 15 minutos.
+              </Text>
               {mensajes.map((mensaje, i) => (
                 <View key={i} style={chat.grupo}>
                   <Text style={chat.pregunta}>{mensaje.pregunta}</Text>
@@ -143,7 +202,9 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                         {!!fuente.registrada && (
                           <>
                             <Text style={estilos.detalle}>Registrada: {fuente.registrada} (Uruguay)</Text>
-                            <Text style={estilos.detalle}>Recibida por SIGA: {fuente.recibida} (Uruguay)</Text>
+                            <Text style={estilos.detalle}>
+                              Recibida por SIGA: {fuente.recibida} (Uruguay)
+                            </Text>
                           </>
                         )}
                         <Text style={estilos.detalle}>Fuente: cuaderno de campaña</Text>
@@ -155,7 +216,10 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                         {mensaje.pendientes.map((p) => (
                           <View key={p.id} style={chat.fuente}>
                             <Text style={estilos.nombre}>Pendiente · {p.descripcion}</Text>
-                            <Text style={estilos.detalle}>{p.potrero ? p.potrero + ' · ' : ''}{p.campana}</Text>
+                            <Text style={estilos.detalle}>
+                              {p.potrero ? p.potrero + ' · ' : ''}
+                              {p.campana}
+                            </Text>
                             <Text style={estilos.detalle}>Registrada: {p.registrada} (Uruguay)</Text>
                             <Text style={estilos.detalle}>
                               {mensaje.respuesta.recibidas?.includes(p.id)
@@ -169,17 +233,46 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
                   </View>
                 </View>
               ))}
-              {ocupado && <Text accessibilityLiveRegion="polite" style={chat.respuesta}>Consultando SIGA…</Text>}
+              {ocupado && (
+                <Text accessibilityLiveRegion="polite" style={chat.respuesta}>
+                  Consultando SIGA…
+                </Text>
+              )}
             </ScrollView>
-            {!compacto && <View style={chat.sugerencias}>
-              <Boton texto="Mis tareas" secundario ocupado={ocupado} onPress={() => consultar('¿Qué tareas me quedan?')} />
-              <Boton texto="Observaciones" secundario ocupado={ocupado} onPress={() => consultar('¿Qué observaciones hay en este potrero?')} />
-            </View>}
+            {!compacto && (
+              <View style={chat.sugerencias}>
+                <Boton
+                  texto="Mis tareas"
+                  secundario
+                  ocupado={ocupado}
+                  onPress={() => consultar('¿Qué tareas me quedan?')}
+                />
+                <Boton
+                  texto="Observaciones"
+                  secundario
+                  ocupado={ocupado}
+                  onPress={() => consultar('¿Qué observaciones hay en este potrero?')}
+                />
+              </View>
+            )}
             {!!error && <Text style={estilos.error}>{error}</Text>}
             <View style={chat.formulario}>
-              <TextInput accessibilityLabel="Escribí tu pregunta" placeholder="Escribí tu pregunta…" maxLength={300}
-                style={[estilos.campo, chat.entrada]} onFocus={() => setEscribiendo(true)} onBlur={() => setEscribiendo(false)} value={pregunta} onChangeText={setPregunta} onSubmitEditing={() => consultar(pregunta)} />
-              <Boton texto="Enviar" ocupado={ocupado || !pregunta.trim()} onPress={() => consultar(pregunta)} />
+              <TextInput
+                accessibilityLabel="Escribí tu pregunta"
+                placeholder="Escribí tu pregunta…"
+                maxLength={300}
+                style={[estilos.campo, chat.entrada]}
+                onFocus={() => setEscribiendo(true)}
+                onBlur={() => setEscribiendo(false)}
+                value={pregunta}
+                onChangeText={setPregunta}
+                onSubmitEditing={() => consultar(pregunta)}
+              />
+              <Boton
+                texto="Enviar"
+                ocupado={ocupado || !pregunta.trim()}
+                onPress={() => consultar(pregunta)}
+              />
             </View>
           </KeyboardAvoidingView>
         </SafeAreaView>
@@ -189,9 +282,22 @@ export default function ChatSiga({ sesion, potreroId, campanaId, Boton, estilos 
 }
 
 const chat = StyleSheet.create({
-  barra: { alignItems: 'flex-end', paddingHorizontal: 18, paddingVertical: 8, borderTopWidth: 1, borderColor: '#d3d3bf' },
+  barra: {
+    alignItems: 'flex-end',
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderColor: '#d3d3bf',
+  },
   espacioBoton: { height: 48 },
-  boton: { minHeight: 48, justifyContent: 'center', borderRadius: 40, backgroundColor: '#244437', paddingHorizontal: 16, elevation: 3 },
+  boton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderRadius: 40,
+    backgroundColor: '#244437',
+    paddingHorizontal: 16,
+    elevation: 3,
+  },
   botonTexto: { color: '#fff', fontWeight: 'bold' },
   pantalla: { flex: 1, backgroundColor: '#f5f3e8' },
   cuerpo: { flex: 1, padding: 12, gap: 8 },
@@ -201,7 +307,13 @@ const chat = StyleSheet.create({
   mensajes: { flex: 1, minHeight: 0 },
   contenido: { gap: 8, paddingVertical: 8 },
   grupo: { gap: 6 },
-  pregunta: { alignSelf: 'flex-end', backgroundColor: '#244437', color: '#fff', padding: 10, borderRadius: 10 },
+  pregunta: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#244437',
+    color: '#fff',
+    padding: 10,
+    borderRadius: 10,
+  },
   respuesta: { backgroundColor: '#fff', padding: 12, borderRadius: 10, color: '#244437' },
   fuente: { borderTopWidth: 1, borderColor: '#d3d3bf', marginTop: 8, paddingTop: 8 },
   sugerencias: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

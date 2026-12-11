@@ -5,13 +5,17 @@
 @inject IConfiguration Configuracion
 
 <PageTitle>@(ficha?.Establecimiento.Nombre ?? "Establecimiento") · SIGA</PageTitle>
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
+}
 else if (ficha is not null)
 {
     <RegistroPotreros @key="Id" Inicial="ficha" @rendermode="InteractiveServer" />
 }
 
-@code {
+@code
+{
     [Parameter]
     public int Id
     {
@@ -25,6 +29,7 @@ else if (ficha is not null)
     {
         ficha = null;
         error = null;
+
         try
         {
             ficha = string.IsNullOrWhiteSpace(Configuracion["Siga:ApiUrl"])

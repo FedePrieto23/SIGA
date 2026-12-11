@@ -65,6 +65,7 @@ export async function crearSelector(contenedor, referencia, latitud, longitud) {
 
     const punto = L.latLng(lat, lng);
     const anterior = marca?.getLatLng();
+
     if (!marca) {
       marca = L.circleMarker(punto, {
         radius: 9,

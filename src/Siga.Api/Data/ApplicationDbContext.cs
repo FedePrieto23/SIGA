@@ -32,7 +32,7 @@ public class ApplicationDbContext(DbContextOptions options)
         model.Entity<Potrero>().HasIndex(p => new { p.EstablecimientoId, p.NombreNormalizado }).IsUnique();
         model.Entity<Campana>().HasIndex(c => new { c.PotreroId, c.NombreNormalizado }).IsUnique();
         model.Entity<CambioAuditoria>().HasIndex(c => new { c.EmpresaId, c.FechaUtc });
-        // La historia se conserva: las relaciones no deben borrar registros en cascada.
+
         foreach (var relation in model.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys())
                      .Where(f => f.DeclaringEntityType.ClrType.Namespace == "Siga.Web.Models"))
             relation.DeleteBehavior = DeleteBehavior.Restrict;

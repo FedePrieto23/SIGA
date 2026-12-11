@@ -19,7 +19,7 @@ public class PostgresDbContext(DbContextOptions<PostgresDbContext> options)
     {
         base.OnModelCreating(model);
         model.HasDefaultSchema("siga");
-        // PostgreSQL conserva el instante en UTC. La fecha operativa se calcula en Uruguay.
+
         var utc = new ValueConverter<DateTimeOffset, DateTimeOffset>(valor => valor.ToUniversalTime(), valor => valor);
         model.Entity<Evento>().Property(e => e.FechaOcurrencia).HasConversion(utc);
         model.Entity<Fotografia>().Property(f => f.FechaCaptura).HasConversion(utc);
@@ -34,7 +34,7 @@ public class PostgresFactory(IDbContextFactory<PostgresDbContext> factory) : IDb
         await factory.CreateDbContextAsync(cancellationToken);
 }
 
-// EF puede generar migraciones sin abrir una conexión real ni leer la base SQLite.
+
 public class PostgresDesignFactory : IDesignTimeDbContextFactory<PostgresDbContext>
 {
     public PostgresDbContext CreateDbContext(string[] args)

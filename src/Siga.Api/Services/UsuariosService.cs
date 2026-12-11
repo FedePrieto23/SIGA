@@ -35,6 +35,7 @@ public class UsuariosService(ApplicationDbContext db, UserManager<ApplicationUse
         await Autorizar(actor, empresa);
         var lista = await db.PertenenciasEmpresa.AsNoTracking().Include(m => m.Usuario).Where(m => m.EmpresaId == empresa).ToListAsync();
         var asignaciones = await db.AsignacionesEstablecimiento.Where(a => a.Establecimiento.EmpresaId == empresa).ToListAsync();
+
         return lista.Select(m => new MiembroVista(m.UsuarioId, m.Usuario.Email ?? "", m.Rol, m.Activa, m.Version, asignaciones.Where(a => a.UsuarioId == m.UsuarioId).Select(a => a.EstablecimientoId).ToList())).ToList();
     }
 
@@ -53,15 +54,19 @@ public class UsuariosService(ApplicationDbContext db, UserManager<ApplicationUse
 
         if (!Validator.TryValidateObject(input, new(input), errores, true))
             throw new ReglaException(string.Join(" ", errores.Select(e => e.ErrorMessage)));
+
         await Autorizar(actor, empresa);
+
         if (!Enum.IsDefined(input.Rol))
             throw new ReglaException("Rol inválido.");
         if (input.Motivo.Trim().Length < 5)
             throw new ReglaException("Explicá el motivo del cambio de accesos.");
+
         var campos = input.Establecimientos?.Distinct().ToList() ?? [];
 
         if (campos.Count != await db.Establecimientos.CountAsync(e => e.EmpresaId == empresa && campos.Contains(e.Id)))
             throw new ReglaException("Todos los establecimientos asignados deben ser de esta empresa.");
+
         await using var tx = await db.Database.BeginTransactionAsync();
         var user = await usuarios.FindByEmailAsync(input.Email.Trim());
 
@@ -69,6 +74,7 @@ public class UsuariosService(ApplicationDbContext db, UserManager<ApplicationUse
         {
             if (input.ClaveInicial.Length < 10 || input.ClaveInicial.Length > 100)
                 throw new ReglaException("Para una cuenta nueva ingresá una clave inicial de entre 10 y 100 caracteres.");
+
             user = new()
             {
                 UserName = input.Email.Trim(),
@@ -76,11 +82,13 @@ public class UsuariosService(ApplicationDbContext db, UserManager<ApplicationUse
                 EmailConfirmed = true
             };
             var resultado = await usuarios.CreateAsync(user, input.ClaveInicial);
+
             if (!resultado.Succeeded)
                 throw new ReglaException(string.Join(" ", resultado.Errors.Select(e => e.Description)));
         }
         else if (!string.IsNullOrEmpty(input.ClaveInicial))
             throw new ReglaException("La cuenta ya existe. Dejá vacía la clave inicial; no se cambia su contraseña desde accesos.");
+
         var miembro = await db.PertenenciasEmpresa.SingleOrDefaultAsync(m => m.EmpresaId == empresa && m.UsuarioId == user.Id);
         var antes = miembro is null ? null : JsonSerializer.Serialize(new
         {
@@ -107,17 +115,20 @@ public class UsuariosService(ApplicationDbContext db, UserManager<ApplicationUse
             };
             db.PertenenciasEmpresa.Add(miembro);
         }
+
         miembro.Rol = input.Rol;
         miembro.Activa = input.Activa;
         miembro.Version = Guid.NewGuid();
         var actuales = await db.AsignacionesEstablecimiento.Where(a => a.UsuarioId == user.Id && a.Establecimiento.EmpresaId == empresa).ToListAsync();
         db.AsignacionesEstablecimiento.RemoveRange(actuales.Where(a => !campos.Contains(a.EstablecimientoId)));
+
         foreach (var id in campos.Where(id => !actuales.Any(a => a.EstablecimientoId == id)))
             db.AsignacionesEstablecimiento.Add(new()
             {
                 UsuarioId = user.Id,
                 EstablecimientoId = id
             });
+
         db.CambiosAuditoria.Add(new()
         {
             EmpresaId = empresa,

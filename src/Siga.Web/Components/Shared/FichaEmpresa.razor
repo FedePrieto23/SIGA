@@ -1,43 +1,156 @@
 @inject IJSRuntime JS
 @inject NavigationManager Navegacion
 
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
-@if (mensaje is not null) { <p class="message success" role="status">@mensaje</p> }
-<section class="page-heading"><div><p class="eyebrow">EMPRESA</p><h1>@Empresa.Nombre</h1><p class="muted">Establecimientos, responsables y superficies en un mismo lugar.</p></div>
-    <span class="badge @(Empresa.Activa ? "" : "inactive")">@(Empresa.Activa ? "Activa" : "Inactiva")</span></section>
-<div class="overview"><div><span class="metric">@Establecimientos.Count(e => e.Activo)</span><span>Establecimientos activos visibles</span></div><div><span class="metric">@Establecimientos.Where(e => e.Activo).Sum(e => e.SuperficieHectareas).ToString("N2") <small>ha</small></span><span>Superficie visible declarada</span></div><div class="overview-note"><p>Los registros inactivos se conservan. Podés incluirlos para consultar su información.</p></div></div>
-<div class="toolbar"><label class="checkbox"><input type="checkbox" @bind="verInactivos" /> Mostrar inactivos</label><div class="actions">@if (Empresa.PuedeEditar && Empresa.Activa) { <button class="button secondary" @onclick="EditarEmpresa">Editar empresa</button><button class="button" @onclick="NuevoEstablecimiento">+ Nuevo establecimiento</button> }</div></div>
-@if (editarEmpresa) {
-    <section class="panel form-panel"><h2>Editar empresa</h2><EditForm Model="empresaInput" OnValidSubmit="GuardarEmpresa" FormName="editar-empresa"><DataAnnotationsValidator /><ValidationSummary />
-        <label>Nombre<InputText @bind-Value="empresaInput.Nombre" /></label><label>Motivo de la corrección<InputText @bind-Value="empresaInput.Motivo" /></label>
-        <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar cambios</button><button type="button" class="button secondary" @onclick="() => editarEmpresa = false">Cancelar</button></div>
-    </EditForm></section>
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
 }
-@if (formulario) {
-    <section class="panel form-panel"><h2>@(editandoId.HasValue ? "Editar establecimiento" : "Nuevo establecimiento")</h2><EditForm Model="input" OnValidSubmit="Guardar" FormName="establecimiento"><DataAnnotationsValidator /><ValidationSummary />
-        <div class="form-grid"><label>Nombre<InputText @bind-Value="input.Nombre" /></label><label>Superficie (ha)<InputNumber @bind-Value="input.SuperficieHectareas" step="0.01" /></label>
-            <label>Ubicación<InputText @bind-Value="input.Ubicacion" /></label><label>Responsable de contacto<InputText @bind-Value="input.Responsable" /></label></div>
-        <div class="form-grid">
-            <label>Latitud (opcional)<InputNumber @bind-Value="input.Latitud" step="any" /></label>
-            <label>Longitud (opcional)<InputNumber @bind-Value="input.Longitud" step="any" /></label>
+@if (mensaje is not null)
+{
+    <p class="message success" role="status">@mensaje</p>
+}
+<section class="page-heading">
+    <div>
+        <p class="eyebrow">EMPRESA</p>
+        <h1>@Empresa.Nombre</h1>
+        <p class="muted">Establecimientos, responsables y superficies en un mismo lugar.</p>
+    </div>
+    <span class="badge @(Empresa.Activa ? "" : "inactive")">@(Empresa.Activa ? "Activa" : "Inactiva")</span>
+</section>
+<div class="overview">
+    <div><span class="metric">@Establecimientos.Count(e => e.Activo)</span><span>Establecimientos activos visibles</span></div>
+    <div><span class="metric">@Establecimientos.Where(e => e.Activo).Sum(e => e.SuperficieHectareas).ToString("N2") <small>ha</small></span><span>Superficie visible declarada</span></div>
+    <div class="overview-note">
+        <p>Los registros inactivos se conservan. Podés incluirlos para consultar su información.</p>
+    </div>
+</div>
+<div class="toolbar">
+    <label class="checkbox">
+        <input type="checkbox" @bind="verInactivos" /> Mostrar inactivos
+    </label>
+    <div class="actions">
+        @if (Empresa.PuedeEditar && Empresa.Activa)
+        {
+            <button class="button secondary" @onclick="EditarEmpresa">Editar empresa</button>
+            <button class="button" @onclick="NuevoEstablecimiento">+ Nuevo establecimiento</button>
+        }
+    </div>
+</div>
+@if (editarEmpresa)
+{
+    <section class="panel form-panel">
+        <h2>Editar empresa</h2>
+        <EditForm Model="empresaInput" OnValidSubmit="GuardarEmpresa" FormName="editar-empresa">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <label>Nombre
+                <InputText @bind-Value="empresaInput.Nombre" />
+            </label>
+            <label>Motivo de la corrección
+                <InputText @bind-Value="empresaInput.Motivo" />
+            </label>
+            <div class="form-actions">
+                <button class="button" disabled="@ocupado" type="submit">Guardar cambios</button>
+                <button type="button" class="button secondary" @onclick="() => editarEmpresa = false">Cancelar</button>
+            </div>
+        </EditForm>
+    </section>
+}
+@if (formulario)
+{
+    <section class="panel form-panel">
+        <h2>@(editandoId.HasValue ? "Editar establecimiento" : "Nuevo establecimiento")</h2>
+        <EditForm Model="input" OnValidSubmit="Guardar" FormName="establecimiento">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <div class="form-grid">
+                <label>Nombre
+                    <InputText @bind-Value="input.Nombre" />
+                </label>
+                <label>Superficie (ha)
+                    <InputNumber @bind-Value="input.SuperficieHectareas" step="0.01" />
+                </label>
+                <label>Ubicación
+                    <InputText @bind-Value="input.Ubicacion" />
+                </label>
+                <label>Responsable de contacto
+                    <InputText @bind-Value="input.Responsable" />
+                </label>
+            </div>
+            <div class="form-grid">
+                <label>Latitud (opcional)
+                    <InputNumber @bind-Value="input.Latitud" step="any" />
+                </label>
+                <label>Longitud (opcional)
+                    <InputNumber @bind-Value="input.Longitud" step="any" />
+                </label>
+            </div>
+            <SelectorUbicacion @key="input" Latitud="input.Latitud" Longitud="input.Longitud" CambiarPunto="CambiarPunto" />
+            @if (editandoId.HasValue)
+            {
+                <label>Motivo de la corrección
+                    <InputText @bind-Value="input.Motivo" />
+                </label>
+            }
+            <div class="form-actions">
+                <button class="button" disabled="@ocupado" type="submit">Guardar establecimiento</button>
+                <button type="button" class="button secondary" @onclick="() => formulario = false">Cancelar</button>
+            </div>
+        </EditForm>
+    </section>
+}
+<section class="panel">
+    <div class="panel-heading">
+        <h2>Establecimientos</h2><span class="muted">@Establecimientos.Count(e => verInactivos || e.Activo) visibles</span>
+    </div>
+    @if (!Establecimientos.Any(e => verInactivos || e.Activo))
+    {
+        <div class="empty-state">
+            <h3>No hay establecimientos para mostrar</h3>
+            <p>@(Empresa.PuedeEditar ? "Agregá el primer establecimiento de esta empresa." : "No tenés establecimientos asignados en esta vista.")</p>
         </div>
-        <SelectorUbicacion @key="input" Latitud="input.Latitud" Longitud="input.Longitud" CambiarPunto="CambiarPunto" />
-        @if (editandoId.HasValue) { <label>Motivo de la corrección<InputText @bind-Value="input.Motivo" /></label> }
-        <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar establecimiento</button><button type="button" class="button secondary" @onclick="() => formulario = false">Cancelar</button></div>
-    </EditForm></section>
-}
-<section class="panel"><div class="panel-heading"><h2>Establecimientos</h2><span class="muted">@Establecimientos.Count(e => verInactivos || e.Activo) visibles</span></div>
-    @if (!Establecimientos.Any(e => verInactivos || e.Activo)) { <div class="empty-state"><h3>No hay establecimientos para mostrar</h3><p>@(Empresa.PuedeEditar ? "Agregá el primer establecimiento de esta empresa." : "No tenés establecimientos asignados en esta vista.")</p></div> }
-    else { <div class="table-wrap"><table><thead><tr><th>Establecimiento</th><th>Responsable</th><th>Superficie</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-        @foreach (var e in Establecimientos.Where(e => verInactivos || e.Activo)) { <tr><td><a class="record-link" href="@($"/establecimientos/{e.Id}")">@e.Nombre →</a><small>@e.Ubicacion</small><small><a href="@($"/establecimientos/{e.Id}#potreros")">Ver potreros →</a></small></td><td>@e.Responsable</td><td class="number">@e.SuperficieHectareas.ToString("N2") ha</td><td><span class="badge @(e.Activo ? "" : "inactive")">@(e.Activo ? "Activo" : "Inactivo")</span></td><td>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Establecimiento</th>
+                        <th>Responsable</th>
+                        <th>Superficie</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Establecimientos.Where(e => verInactivos || e.Activo))
+                    {
+                        <tr>
+                            <td><a class="record-link" href="@($"/establecimientos/{e.Id}")">@e.Nombre →</a><small>@e.Ubicacion</small><small><a href="@($"/establecimientos/{e.Id}#potreros")">Ver potreros →</a></small></td>
+                            <td>@e.Responsable</td>
+                            <td class="number">@e.SuperficieHectareas.ToString("N2") ha</td>
+                            <td><span class="badge @(e.Activo ? "" : "inactive")">@(e.Activo ? "Activo" : "Inactivo")</span></td>
+                            <td>
             @if (Empresa.PuedeEditar) { <div class="row-actions">@if (e.Activo && Empresa.Activa) { <button class="text-button" @onclick="() => Editar(e)">Editar</button> }<CambioEstado @key="e.Version" Activo="e.Activo" Version="e.Version" OnConfirmar="s => EstadoEstablecimiento(e.Id, s)" /></div> }
             else { <span class="muted">Consulta</span> }
-        </td></tr> }
-    </tbody></table></div> }
+        </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </section>
 <div class="secondary-actions"><a href="@($"/empresas/{Id}/informes")">Problemas, resultados y costos ↗</a></div>
-@if (Empresa.PuedeEditar) { <div class="secondary-actions"><a href="@($"/empresas/{Id}/usuarios")">Administrar personas y accesos ↗</a><a href="@($"/empresas/{Id}/historia")">Ver historial de cambios →</a><CambioEstado @key="Empresa.Version" Activo="Empresa.Activa" Version="Empresa.Version" OnConfirmar="EstadoEmpresa" /></div> }
-@code {
+@if (Empresa.PuedeEditar)
+{
+    <div class="secondary-actions"><a href="@($"/empresas/{Id}/usuarios")">Administrar personas y accesos ↗</a><a href="@($"/empresas/{Id}/historia")">Ver historial de cambios →</a>
+        <CambioEstado @key="Empresa.Version" Activo="Empresa.Activa" Version="Empresa.Version" OnConfirmar="EstadoEmpresa" /></div>
+}
+
+@code
+{
     [Parameter, EditorRequired] public EmpresaVista Empresa { get; set; } = default!;
     [Parameter, EditorRequired] public List<EstablecimientoVista> Establecimientos { get; set; } = [];
     [Parameter]
@@ -114,12 +227,15 @@
     {
         if (ocupado)
             return;
+
         ocupado = true;
         error = mensaje = null;
+
         try
         {
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./empresas.js");
             error = await modulo.InvokeAsync<string?>("guardar", ruta, metodo, datos);
+
             if (error is null)
             {
                 var filtro = verInactivos ? "&inactivos=1" : "";
@@ -134,6 +250,7 @@
     private Task Guardar()
     {
         var ruta = $"/api/empresas/{Id}/establecimientos";
+
         return editandoId is int id
             ? GuardarCambio($"{ruta}/{id}", "PUT", input, "establecimiento")
             : GuardarCambio(ruta, "POST", input, "establecimiento");

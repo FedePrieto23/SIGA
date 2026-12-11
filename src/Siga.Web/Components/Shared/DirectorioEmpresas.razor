@@ -1,30 +1,73 @@
 @inject IJSRuntime JS
 @inject NavigationManager Navegacion
 
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
+}
 <section class="directory-section" id="empresas">
-    <div class="directory-heading"><div><p class="eyebrow">REGISTRO DEL TERRITORIO</p><h2>Tus empresas<span class="heading-period">.</span></h2></div>
-        <div class="directory-tools">@if (Empresas is not null) { <span class="directory-count">@Empresas.Count.ToString("00") <small>en tu acceso</small></span> }
-        @if (PuedeCrear) { <button class="button" @onclick="() => mostrarAlta = !mostrarAlta">+ Nueva empresa</button> }</div>
+    <div class="directory-heading">
+        <div>
+            <p class="eyebrow">REGISTRO DEL TERRITORIO</p>
+            <h2>Tus empresas<span class="heading-period">.</span></h2>
+        </div>
+        <div class="directory-tools">
+            @if (Empresas is not null)
+            {
+                <span class="directory-count">@Empresas.Count.ToString("00") <small>en tu acceso</small></span>
+            }
+            @if (PuedeCrear)
+            {
+                <button class="button" @onclick="() => mostrarAlta = !mostrarAlta">+ Nueva empresa</button>
+            }
+        </div>
     </div>
-    @if (mostrarAlta) { <section class="panel form-panel"><p class="eyebrow">AMPLIAR EL REGISTRO</p><h2>Nueva empresa</h2><EditForm Model="nueva" OnValidSubmit="Crear" FormName="empresa"><DataAnnotationsValidator /><ValidationSummary />
-        <label for="nombre-empresa">Nombre de la empresa</label><InputText id="nombre-empresa" @bind-Value="nueva.Nombre" />
-        <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar empresa</button><button type="button" class="button secondary" @onclick="() => mostrarAlta = false">Cancelar</button></div>
-    </EditForm></section> }
-    @if (Empresas?.Count == 0) { <div class="empty-state"><h3>Tu territorio empieza acá.</h3><p>Necesitás una empresa asignada para recorrer sus establecimientos.</p></div> }
-    else if (Empresas is not null) {
-        <div class="company-directory">@for (var i = 0; i < Empresas.Count; i++) { var e = Empresas[i];
-            <a class="company-entry @(e.Activa ? "" : "entry-inactive")" href="@($"/empresas/{e.Id}")">
+    @if (mostrarAlta)
+    {
+        <section class="panel form-panel">
+            <p class="eyebrow">AMPLIAR EL REGISTRO</p>
+            <h2>Nueva empresa</h2>
+            <EditForm Model="nueva" OnValidSubmit="Crear" FormName="empresa">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <label for="nombre-empresa">Nombre de la empresa</label>
+                <InputText id="nombre-empresa" @bind-Value="nueva.Nombre" />
+                <div class="form-actions">
+                    <button class="button" disabled="@ocupado" type="submit">Guardar empresa</button>
+                    <button type="button" class="button secondary" @onclick="() => mostrarAlta = false">Cancelar</button>
+                </div>
+            </EditForm>
+        </section>
+    }
+    @if (Empresas?.Count == 0)
+    {
+        <div class="empty-state">
+            <h3>Tu territorio empieza acá.</h3>
+            <p>Necesitás una empresa asignada para recorrer sus establecimientos.</p>
+        </div>
+    }
+    else if (Empresas is not null)
+    {
+        <div class="company-directory">
+            @for (var i = 0; i < Empresas.Count; i++)
+            {
+                var e = Empresas[i];
+                <a class="company-entry @(e.Activa ? "" : "entry-inactive")" href="@($"/empresas/{e.Id}")">
                 <span class="folio-number">@((i + 1).ToString("00"))<small>EMPRESA</small></span>
                 <span class="company-entry-name">@e.Nombre<small>@(e.PuedeEditar ? "Administración de empresa" : "Consulta de establecimientos asignados")</small></span>
                 <span class="badge @(e.Activa ? "" : "inactive")">@(e.Activa ? "Activa" : "Inactiva")</span>
                 <span class="entry-action">Explorar <b aria-hidden="true">↗</b></span>
             </a>
-        }</div>
+            }
+        </div>
     }
-    <div class="directory-footnote"><span>EMPRESA <i>→</i> ESTABLECIMIENTO <i>→</i> POTRERO</span><p>El cultivo cambia. El potrero conserva su historia.</p></div>
+    <div class="directory-footnote"><span>EMPRESA <i>→</i> ESTABLECIMIENTO <i>→</i> POTRERO</span>
+        <p>El cultivo cambia. El potrero conserva su historia.</p>
+    </div>
 </section>
-@code {
+
+@code
+{
     [Parameter]
     public List<EmpresaVista>? Empresas
     {
@@ -44,12 +87,15 @@
     {
         if (ocupado)
             return;
+
         ocupado = true;
         error = null;
+
         try
         {
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./empresas.js");
             error = await modulo.InvokeAsync<string?>("guardar", "/api/empresas", "POST", nueva);
+
             if (error is null)
                 Navegacion.NavigateTo("/?creada=true#empresas", forceLoad: true);
         }

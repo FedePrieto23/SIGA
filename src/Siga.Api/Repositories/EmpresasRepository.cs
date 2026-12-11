@@ -9,6 +9,7 @@ public class EmpresasRepository(IDbContextFactory<ApplicationDbContext> factory)
     public async Task<List<EmpresaVista>> ListarPorUsuario(string usuarioId)
     {
         await using var db = await factory.CreateDbContextAsync();
+
         return await db.PertenenciasEmpresa.AsNoTracking()
             .Where(p => p.UsuarioId == usuarioId && p.Activa)
             .OrderBy(p => p.Empresa.Nombre)

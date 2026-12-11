@@ -21,6 +21,7 @@ public class ChatController(CatalogoService catalogo, IAntiforgery antiforgery) 
     public async Task<IActionResult> Consulta([FromBody] ConsultaChatInput consulta)
     {
         var bearer = await HttpContext.AuthenticateAsync(IdentityConstants.BearerScheme);
+
         if (bearer.Succeeded && bearer.Principal is not null)
             return Ok(await catalogo.ConsultarChat(bearer.Principal, consulta));
 
@@ -30,8 +31,12 @@ public class ChatController(CatalogoService catalogo, IAntiforgery antiforgery) 
         }
         catch (AntiforgeryValidationException)
         {
-            return BadRequest(new { mensaje = "La consulta necesita una sesión web válida." });
+            return BadRequest(new
+            {
+                mensaje = "La consulta necesita una sesión web válida."
+            });
         }
+
         return Ok(await catalogo.ConsultarChat(User, consulta));
     }
 }

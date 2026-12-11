@@ -5,7 +5,7 @@
     {
       "files": "*.html",
       "options": {
-        "htmlWhitespaceSensitivity": "strict"
+        "htmlWhitespaceSensitivity": "css"
       }
     }
   ],

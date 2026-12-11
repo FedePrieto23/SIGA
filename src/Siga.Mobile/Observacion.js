@@ -20,6 +20,7 @@ const etiquetasEnvio = {
 
 function FotoPendiente({ base64, estilos }) {
   const [falloVista, setFalloVista] = useState(false);
+
   if (!base64) return <Text style={estilos.detalle}>Este pendiente no tiene una foto adjunta.</Text>;
 
   return (
@@ -76,9 +77,8 @@ export default function Observacion({
   const tareaRetirada = tareaAbierta && !tarea;
   const accesoRevocado = [400, 403, 404, 409].includes(estadoTareas?.codigo);
   const jornadaBloqueada = tareaRetirada || accesoRevocado;
-  const motivoRetiro = campana?.tareaNoDisponible?.id === tareaAbierta?.id
-    ? campana?.tareaNoDisponible?.motivo
-    : null;
+  const motivoRetiro =
+    campana?.tareaNoDisponible?.id === tareaAbierta?.id ? campana?.tareaNoDisponible?.motivo : null;
 
   function sincronizar() {
     if (!montado.current) return;
@@ -86,6 +86,7 @@ export default function Observacion({
       otraPasada.current = true;
       return;
     }
+
     clearTimeout(reintento.current);
     enviando.current = true;
     setSincronizando(true);
@@ -94,6 +95,7 @@ export default function Observacion({
       setPendientes(lista);
       setColaCargada(true);
       const enviables = lista.filter((pendiente) => !pendiente.revision);
+
       if (!enviables.length) {
         setEstadoEnvio((actual) =>
           lista.length ? 'revision' : ['sincronizado', 'enviado'].includes(actual) ? actual : 'vacio',
@@ -101,27 +103,32 @@ export default function Observacion({
         return;
       }
 
-      // La red local puede estar lista aunque el indicador del sistema todavía diga lo contrario.
       setEstadoEnvio('enviando');
       setAviso('');
       setError('');
       let enviados = 0;
       let jornadas = 0;
       let recuperados = 0;
+
       for (const pendiente of enviables) {
         if (!montado.current) return;
+
         const ruta = pendiente.tareaId
           ? `/api/movil/tareas/${pendiente.tareaId}/jornadas`
           : `/api/movil/campanas/${pendiente.campanaId}/observaciones`;
         const version = pendiente.versionConfirmada;
         const datos = version ? { jornada: pendiente.datos, versionConfirmada: version } : pendiente.datos;
+
         try {
           const respuesta = await pedir(version ? ruta + '/reenvio' : ruta, { token: sesion.token, datos });
+
           if (!Number.isInteger(respuesta?.id) || respuesta.id <= 0)
             throw new Error('SIGA todavía no confirmó el registro.', { cause: 0 });
         } catch (e) {
           nuevos.current.delete(pendiente.datos.operacionId);
+
           if (![400, 403, 404, 409].includes(e.cause)) throw e;
+
           const retenido = { ...pendiente, versionConfirmada: null, revision: e.message };
           await guardarPendiente(sesion.id, retenido);
           setPendientes((actuales) =>
@@ -129,16 +136,21 @@ export default function Observacion({
           );
           continue;
         }
+
         await confirmarPendiente(sesion.id, pendiente.datos.operacionId);
         enviados++;
         setEnviadosSesion((cantidad) => cantidad + 1);
+
         if (!nuevos.current.delete(pendiente.datos.operacionId)) recuperados++;
         if (pendiente.tareaId) jornadas++;
+
         setPendientes((actuales) =>
           actuales.filter((p) => p.datos.operacionId !== pendiente.datos.operacionId),
         );
       }
+
       setEstadoEnvio(enviados ? (recuperados ? 'sincronizado' : 'enviado') : 'revision');
+
       if (jornadas) setAviso('Actualizá las tareas antes de registrar otra jornada.');
     })()
       .catch((e) => {
@@ -156,8 +168,11 @@ export default function Observacion({
       })
       .finally(() => {
         enviando.current = false;
+
         if (!montado.current) return;
+
         setSincronizando(false);
+
         if (otraPasada.current) {
           otraPasada.current = false;
           sincronizar();
@@ -174,6 +189,7 @@ export default function Observacion({
     const alVolver = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') sincronizar();
     });
+
     return () => {
       montado.current = false;
       cancelar();
@@ -196,10 +212,12 @@ export default function Observacion({
 
   async function actuar(accion) {
     if (actuando.current) return;
+
     actuando.current = true;
     setOcupado(true);
     setError('');
     setAviso('');
+
     try {
       await accion();
     } catch (e) {
@@ -214,23 +232,32 @@ export default function Observacion({
   function tomarFoto() {
     actuar(async () => {
       const web = Platform.OS === 'web';
+
       if (!web) {
         const permiso = await ImagePicker.requestCameraPermissionsAsync();
+
         if (!permiso.granted) throw new Error('Habilitá la cámara para sacar la foto.');
       }
+
       const resultado = web
         ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] })
         : await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] });
+
       if (resultado.canceled) return;
+
       const fecha = new Date().toISOString();
       const imagen = resultado.assets[0];
       const editor = ImageManipulator.manipulate(imagen.uri);
+
       if (Math.max(imagen.width, imagen.height) > 1280)
         editor.resize(imagen.width > imagen.height ? { width: 1280 } : { height: 1280 });
+
       const render = await editor.renderAsync();
       const jpg = await render.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+
       if (!jpg.base64 || jpg.base64.length > 900000)
         throw new Error('La imagen supera el tamaño de guardado local. Elegí otra foto.');
+
       setFoto({ uri: jpg.uri, base64: jpg.base64, fechaCaptura: web ? null : fecha, camara: !web });
     });
   }
@@ -238,7 +265,9 @@ export default function Observacion({
   function tomarUbicacion() {
     actuar(async () => {
       const permiso = await Location.requestForegroundPermissionsAsync();
+
       if (!permiso.granted) throw new Error('Habilitá la ubicación para registrar el punto.');
+
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       setUbicacion({ latitud: pos.coords.latitude, longitud: pos.coords.longitude });
     });
@@ -248,6 +277,7 @@ export default function Observacion({
     actuar(async () => {
       if (!campana || descripcion.trim().length < 5 || !foto || !ubicacion)
         throw new Error('Completá la descripción, la foto y la ubicación.');
+
       const nuevo = {
         campanaId: campana.id,
         campana: campana.campana,
@@ -285,15 +315,22 @@ export default function Observacion({
 
   function guardarJornada() {
     if (estadoTareas?.pendiente || jornadaBloqueada) return;
+
     actuar(async () => {
       if (!campana || !tarea || trabajo.trim().length < 5)
         throw new Error('Describí el trabajo realizado en al menos cinco caracteres.');
+
       const actuales = await leerPendientes(sesion.id);
+
       if (actuales.some((p) => p.tareaId === tarea.id))
         throw new Error('Esta tarea ya tiene una jornada pendiente. Sincronizala antes de registrar otra.');
+
       const ahora = new Date();
       const partes = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/Montevideo', year: 'numeric', month: '2-digit', day: '2-digit',
+        timeZone: 'America/Montevideo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
       }).formatToParts(ahora);
       const parte = (tipo) => partes.find((p) => p.type === tipo).value;
       const fecha = `${parte('year')}-${parte('month')}-${parte('day')}`;
@@ -339,6 +376,7 @@ export default function Observacion({
       const estado = await pedir(`/api/movil/tareas/${pendiente.tareaId}/jornadas/pendientes/${operacion}`, {
         token: sesion.token,
       });
+
       if (estado.estado === 'Recibida') {
         await confirmarPendiente(sesion.id, operacion);
         setEnviadosSesion((cantidad) => cantidad + 1);
@@ -352,6 +390,7 @@ export default function Observacion({
         await guardarPendiente(sesion.id, retenido);
         setPendientes((actuales) => actuales.map((p) => (p.datos.operacionId === operacion ? retenido : p)));
       }
+
       setRevision({ operacion, ...estado });
     });
   }
@@ -359,6 +398,7 @@ export default function Observacion({
   function confirmarJornada(pendiente) {
     actuar(async () => {
       if (revision?.operacion !== pendiente.datos.operacionId || revision.estado !== 'Disponible') return;
+
       const reenvio = { ...pendiente, revision: null, versionConfirmada: revision.version };
       await guardarPendiente(sesion.id, reenvio);
       setRevision(null);
@@ -416,7 +456,9 @@ export default function Observacion({
                 resizeMode="contain"
               />
             )}
-            <Text style={estilos.detalle}>{ubicacion ? 'GPS listo para guardar' : 'Ubicación pendiente'}</Text>
+            <Text style={estilos.detalle}>
+              {ubicacion ? 'GPS listo para guardar' : 'Ubicación pendiente'}
+            </Text>
             <Boton texto="Usar mi ubicación" secundario ocupado={ocupado} onPress={tomarUbicacion} />
             {ubicacion && (
               <Text style={estilos.detalle}>
@@ -452,6 +494,7 @@ export default function Observacion({
               ocupado={ocupado || pendientes.some((p) => p.tareaId === t.id)}
               onPress={() => {
                 if (tareaAbierta?.id === t.id) return;
+
                 setTareaAbierta(t);
                 setTrabajo('');
               }}

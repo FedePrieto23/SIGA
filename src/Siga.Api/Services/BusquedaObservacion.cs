@@ -25,12 +25,15 @@ public static class BusquedaObservacion
     public static int? MinutosRecientes(string normalizado)
     {
         var explicito = Regex.Match(normalizado, @"\b(?:hace|ultimos?)\s+(\d+)\s+minutos?\b");
+
         if (explicito.Success)
         {
             if (!int.TryParse(explicito.Groups[1].Value, out var minutos) || minutos < 1 || minutos > 1440)
                 throw new ReglaException("Indicá una ventana de entre 1 y 1440 minutos.");
+
             return minutos;
         }
+
         return Reciente(normalizado) ? 15 : null;
     }
 
@@ -41,29 +44,45 @@ public static class BusquedaObservacion
     public static bool Coincide(string descripcion, string[] terminos)
     {
         var palabras = Palabras(descripcion);
+
         return terminos.All(t => palabras.Any(p => CoincidePalabra(t, p)));
     }
 
     private static bool CoincidePalabra(string a, string b)
     {
-        if (a == b) return true;
+        if (a == b)
+            return true;
         if (Math.Min(a.Length, b.Length) < 4 || Math.Abs(a.Length - b.Length) > 1)
             return false;
-        if (a.Length > b.Length) (a, b) = (b, a);
+        if (a.Length > b.Length)
+            (a, b) = (b, a);
 
         int i = 0, j = 0, diferencias = 0;
+
         while (i < a.Length && j < b.Length)
         {
-            if (a[i] == b[j]) { i++; j++; continue; }
-            if (++diferencias > 1) return false;
-            if (a.Length != b.Length) j++;
+            if (a[i] == b[j])
+            {
+                i++;
+                j++;
+                continue;
+            }
+            if (++diferencias > 1)
+                return false;
+            if (a.Length != b.Length)
+                j++;
             else if (i + 1 < a.Length && a[i] == b[j + 1] && a[i + 1] == b[j])
             {
                 i += 2;
                 j += 2;
             }
-            else { i++; j++; }
+            else
+            {
+                i++;
+                j++;
+            }
         }
+
         return diferencias + (b.Length - j) <= 1;
     }
 }
