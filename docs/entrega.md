@@ -2,6 +2,38 @@
 
 Usá datos ficticios y registrá el commit exacto del ensayo. La instalación limpia con Blazor, API separada, SQLite y Expo web se verificó en Linux. La ubicación de potreros se probó con Chromium. El equipo confirmó en Windows que **+ Nuevo potrero** aparece y funciona con la cuenta administradora y que el potrero permanece después de reiniciar SIGA. Quedan pendientes la repetición del mapa en Windows y parte del recorrido con iPhone físico.
 
+## Cierre de la entrega local (11/12/2026)
+
+La versión parte de `4cdaede` y solo cambia la presentación de las fechas
+del Cuaderno, la prueba de esa presentación y la documentación de entrega.
+Registro de tarea, fecha prevista, ocurrencia y recepción de observación,
+ejecución y recepción de jornada se muestran con rótulos separados y
+tipografía de cuerpo. Las conversiones a Uruguay y los valores no cambian.
+
+Comprobaciones en Linux desde una copia extraída de los archivos versionados,
+sin base ni dependencias instaladas:
+
+- Restauración de NuGet y compilación de la solución con .NET SDK 10.0.100:
+  0 advertencias y 0 errores; 89 comprobaciones de negocio y 158 HTTP en modo
+  local / 159 con API separada.
+- El Cuaderno en Chromium comprobó las fechas contra los datos de la API,
+  incluidos un registro que cruza la medianoche UTC, las fichas a 390 px
+  de ancho, pestañas, filtros, fotos, enlace al mapa, permisos, costos y enlaces del
+  chat que conservan el historial.
+- Instalación con `npm ci` y exportación Expo para web, Android e iOS.
+  Inicio separado de API, Web y Expo Metro con los puertos 5188, 5186 y 8081,
+  los perfiles locales y una base de demo nueva; ingreso como administrador y
+  visualización de la misma empresa en Blazor y Expo web, sin clave Gemini.
+
+No se ejecutó el lanzador Windows en la laptop ni se escaneó el QR desde
+un iPhone en esta tanda. Son ensayos físicos posteriores, no requisitos
+de construcción del ZIP. El equipo ya confirmó Gemini en su demo real;
+en este cierre no hubo llamadas al proveedor, ni cambios de IA o hosting.
+El archivo de entrega se genera solo desde el árbol Git, sin bases, claves
+privadas, archivos personales ni dependencias generadas. Las dudas de
+alcance se mantienen en el documento del obligatorio.
+
+
 ## Estado frente a la consigna
 
 | Pedido | Función y evidencia | Pendiente |
@@ -200,7 +232,7 @@ del proyecto gratuito que el usuario ya verificó en la tanda anterior.
 
 ## Ensayo en Windows
 
-1. Actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-la-demo-en-windows) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.
+1. Extraé el ZIP en una carpeta nueva o actualizá la rama `avance/api-independiente` con **Pull origin**. Para ensayar web y móvil juntos, ejecutá el lanzador del [README](../README.md#arrancar-web--api--expo-con-un-comando) y dejá Visual Studio abierto para consultar código. Para ensayar Web y API por separado de Expo, también podés usar el perfil de solución **SIGA Web + API**. Cerrá la ejecución anterior antes de iniciar otra.
 2. Ingresá como administrador de demo. En **Agro Norte → La Esperanza**, creá un potrero con nombre, superficie y referencia de límites. Si vas a probar un establecimiento nuevo, hacelo desde la ficha de empresa y comprobá que su propio punto aparezca incluso antes de crearle potreros.
 3. En **Mapa**, filtrá por el potrero nuevo. Tocá **Establecer ubicación**, hacé clic, confirmá el punto mostrado y guardá. Recargá y usá **Ubicar potrero** para centrarlo. Mové el punto con **Editar ubicación** y guardá. Volvé a editar, elegí otro punto y cancelá. La última ubicación guardada tiene que conservarse.
 4. En la ficha, editá el potrero dejando vacío el motivo. En el mapa, intentá guardar un límite con un motivo de cuatro caracteres. Verificá que el mensaje aparezca al lado del campo y que puedas corregir a cinco caracteres y guardar desde la misma pantalla. Probá también 300 y 301. Mantené el depurador activo. Si Visual Studio se detiene en una excepción, anotá la acción y la línea y pulsá **F5** para distinguir una pausa al lanzamiento de un error de la aplicación. La pausa del depurador queda pendiente de verificar en Windows.
@@ -209,7 +241,7 @@ del proyecto gratuito que el usuario ya verificó en la tanda anterior.
 
 ## Ensayo pendiente en iPhone físico
 
-1. En la misma Wi-Fi, levantá [API, Blazor y Expo](../README.md#arrancar-la-demo-en-windows). Usá la IPv4 de la PC como URL de API y mantené la misma cuenta durante el ensayo. Confirmá en Safari que la URL de SIGA responde. Una respuesta HTTP como 401 al visitar `/api/empresas` confirma que se llegó al servidor.
+1. En la misma Wi-Fi, levantá [API, Blazor y Expo](../README.md#arrancar-web--api--expo-con-un-comando). Usá la IPv4 de la PC como URL de API y mantené la misma cuenta durante el ensayo. Confirmá en Safari que la URL de SIGA responde. Una respuesta HTTP como 401 al visitar `/api/empresas` confirma que se llegó al servidor.
 2. En Blazor, abrí una campaña y asignale una tarea al operario de prueba. En Expo Go, ingresá como ese operario, prepará la campaña y tocá **Actualizar tareas**. Con la campaña guardada, cortá Wi-Fi y datos móviles. Tomá una foto con GPS, guardá la observación y la jornada y comprobá que queden en **Pendientes de campo**. Para la jornada, dejá el teclado abierto y el foco en **Trabajo realizado**: tocá **Guardar jornada** una sola vez y verificá que se cierre el formulario y aparezca un único pendiente.
 3. Reabrí la app y verificá que los dos borradores se conservan. Si Expo Go necesita Metro para abrir, volvé a conectar el teléfono y mantené solo la API detenida durante la reapertura. Revisá si aparece la miniatura o su aviso de vista previa.
 4. Restablecé la API en la misma URL. Probá primero el reintento automático con la app abierta y, en otro envío, tocá **Reintentar ahora**. La cola debe quedar vacía y el cuaderno de Blazor debe mostrar una observación con foto y coordenadas y una jornada por envío. Repetí cambiando o cancelando la tarea antes de sincronizar. La tarea vigente permite revisar y confirmar el reenvío. Para una cancelada, el borrador queda **Para revisar**.

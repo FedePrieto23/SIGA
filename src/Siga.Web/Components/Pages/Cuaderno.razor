@@ -306,10 +306,20 @@
                 <div class="operation-number">E / @e.Id.ToString("00")</div>
                 <div class="operation-content">
                     <div class="season-title">
-                        <h3>@e.Tipo</h3><time>@FechaOperativa.EnUruguay(e.FechaOcurrencia).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</time>
+                        <h3>@e.Tipo</h3>
                     </div>
                     <p class="preserve-lines">@e.Descripcion</p>
-                    <p class="field-help">Registró @e.Autor · recibido por SIGA @FechaOperativa.RecepcionEnUruguay(e.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay) · @(e.Activo?"Activo":"Inactivo")</p>
+                    <dl class="registro-fechas">
+                        <div>
+                            <dt>Registrada</dt>
+                            <dd><time>@FechaOperativa.EnUruguay(e.FechaOcurrencia).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</time></dd>
+                        </div>
+                        <div>
+                            <dt>Recibida por SIGA</dt>
+                            <dd><time>@FechaOperativa.RecepcionEnUruguay(e.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</time></dd>
+                        </div>
+                    </dl>
+                    <p>Registró @e.Autor · @(e.Activo?"Activo":"Inactivo")</p>
                     @if(e.Latitud.HasValue)
                     {
                         <p class="coordinates">@e.Latitud, @e.Longitud · <a href="/mapa/" data-enhance-nav="false">Ubicar en el mapa ↗</a></p>
@@ -396,8 +406,17 @@
                     </div><span class="badge">@t.Estado</span>
                 </div>
                 <p class="preserve-lines">@t.Descripcion</p>
-                <p>Responsable: <b>@t.Responsable</b> · previsto @t.FechaPrevista.ToString("dd/MM/yyyy") · @(t.EventoId.HasValue?$"Origen: evento #{t.EventoId}":"Planificada sin evento previo")</p>
-                <p class="field-help">Registro de la tarea: @FechaOperativa.RecepcionEnUruguay(t.FechaRegistroUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</p>
+                <p>Responsable: <b>@t.Responsable</b> · @(t.EventoId.HasValue?$"Origen: evento #{t.EventoId}":"Planificada sin evento previo")</p>
+                <dl class="registro-fechas">
+                    <div>
+                        <dt>Registro de la tarea</dt>
+                        <dd><time>@FechaOperativa.RecepcionEnUruguay(t.FechaRegistroUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</time></dd>
+                    </div>
+                    <div>
+                        <dt>Fecha prevista</dt>
+                        <dd><time>@t.FechaPrevista.ToString("dd/MM/yyyy")</time></dd>
+                    </div>
+                </dl>
                 @if(Abierta)
                 {
                     <div class="row-actions">
@@ -443,8 +462,20 @@
                         }
                         @foreach(var j in JornadasFiltradas(t))
                         {
-                            <div class="execution-entry @(!j.Activa?"faded":"")"><b>Ejecución: @j.Fecha.ToString("dd/MM/yyyy") · @j.Ejecutor @(!j.Activa?"· Inactiva":"")</b>
-                                <p class="preserve-lines">@j.TrabajoRealizado</p><small>Registró @j.Autor · Recepción de la jornada: @FechaOperativa.RecepcionEnUruguay(j.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</small>
+                            <div class="execution-entry @(!j.Activa?"faded":"")">
+                                <b>Ejecutor: @j.Ejecutor @(!j.Activa?"· Inactiva":"")</b>
+                                <p class="preserve-lines">@j.TrabajoRealizado</p>
+                                <dl class="registro-fechas">
+                                    <div>
+                                        <dt>Fecha de ejecución</dt>
+                                        <dd><time>@j.Fecha.ToString("dd/MM/yyyy")</time></dd>
+                                    </div>
+                                    <div>
+                                        <dt>Recepción de la jornada</dt>
+                                        <dd><time>@FechaOperativa.RecepcionEnUruguay(j.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</time></dd>
+                                    </div>
+                                </dl>
+                                <p>Registró @j.Autor</p>
                                 @foreach(var r in j.Recursos)
                                 {
                                     <p class="resource-line">@r.Clase · @r.Nombre: @r.Cantidad.ToString("N2") @r.Unidad @if(r.CostoUnitario.HasValue){<span> × @r.CostoUnitario.Value.ToString("N2") @j.Moneda</span>}</p>

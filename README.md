@@ -1,26 +1,98 @@
-# SIGA
+# SIGA — Sistema de Información y Gestión Agrícola
 
-SIGA reúne el trabajo agrícola en tres proyectos. `Siga.Web` es la aplicación Blazor, `Siga.Api` sirve los datos y las operaciones con EF Core, y `Siga.Mobile` es la app React Native con Expo. Web y API comparten SQLite en la demo local. La configuración de despliegue selecciona PostgreSQL para la demo compartida. Expo accede a ella mediante la API.
+Obligatorio de Diseño y Desarrollo de Aplicaciones y Dispositivos Móviles.
+Contiene tres proyectos: **Siga.Web** (Blazor/Razor), **Siga.Api**
+(ASP.NET Core y Entity Framework Core) y **Siga.Mobile** (React Native con
+Expo). La web utiliza la API y los mismos servicios de negocio; Expo
+consulta la API. La demo local comparte una base SQLite.
 
-## Requisitos
+## Requisitos para la entrega local
 
-- SDK de .NET 10 (probado con 10.0.405, runtime 10.0.16) según `global.json` y Visual Studio para trabajar con `SIGA.slnx` en Windows.
-- Node.js compatible con Expo SDK 58. Se probó con Node 24. Expo Go compatible en el iPhone para el ensayo físico.
-- Puertos 5186, 5188 y 8081 disponibles. Para iPhone, PC y teléfono en la misma Wi-Fi. Python 3 para las pruebas HTTP.
+- Windows con PowerShell, SDK de .NET 10 según `global.json` y Node.js 24 con npm.
+- Visual Studio con la carga de trabajo de ASP.NET y desarrollo web, opcional
+  para ejecutar, recomendado para abrir `SIGA.slnx` y revisar el código.
+- Internet para restaurar NuGet, instalar dependencias npm y usar el mapa en
+  línea. Expo Go compatible con Expo SDK 58 para probar en el celular.
+- Puertos 5186 (Web), 5188 (API) y 8081 (Expo) libres; computadora y teléfono en
+  la misma Wi-Fi.
 
-## Arrancar la demo en Windows
+## Arrancar Web + API + Expo con un comando
 
-Desde la carpeta de `SIGA.slnx`, actualizá la rama y cerrá las sesiones anteriores de Visual y PowerShell. Ejecutá:
+1. Extraé el ZIP en una carpeta nueva. Abrí PowerShell en la raíz, donde está
+   `SIGA.slnx`. Cerrá las ejecuciones anteriores de SIGA, si las hay.
+2. Ejecutá:
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Iniciar-SIGA.ps1
-```
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Iniciar-SIGA.ps1
+   ```
 
-Elegí la red que comparte el celular si hay varias. El script usa `.local/siga-demo-movil/siga.db`, la ruta de los ensayos previos. Si el archivo ya existe, lo reutiliza. Los procesos abiertos por el lanzador usan SQLite aunque la consola tenga variables de PostgreSQL. Muestra los puertos ocupados, espera API y Web y luego abre Expo con el QR. Para finalizar, usá Ctrl+C en cada terminal. Visual Studio puede quedar abierto para mostrar el código.
+3. Elegí la red que comparte el celular si hay varias. El script restaura
+   dependencias, inicia API y Web, abre el navegador y abre Expo en su propia
+   terminal. En **SIGA - Expo (QR)**, escaneá el QR con la cámara del iPhone
+   o con Expo Go en Android. Abrí el enlace en Expo Go. No cierres las
+   terminales mientras probás.
+
+Web: `http://127.0.0.1:5186`. La terminal muestra la dirección de API que usa
+Expo (IPv4 de esa PC, puerto 5188). No hace falta editar la IP en el código.
+La base de demo se crea en `.local/siga-demo-movil/siga.db` en el primer
+arranque y se reutiliza en los siguientes. El ZIP no incluye bases, claves
+privadas ni dependencias instaladas. Para detener SIGA, usá Ctrl+C en cada
+terminal. No mezcles F5 de Visual Studio con el lanzador en los mismos puertos.
+
+### Cuentas ficticias
+
+| Correo | Rol en la demo |
+| --- | --- |
+| `admin@siga.demo` | Administrador de plataforma / Agro Norte |
+| `tecnico@siga.demo` | Técnico de Agro Norte con alcance asignado |
+| `sur@siga.demo` | Administrador de la otra empresa |
+
+La contraseña común de estas cuentas ficticias aparece en **Cuentas para
+probar la demostración** en la pantalla de ingreso web. Son cuentas de
+desarrollo local, no credenciales para un servicio público. Para ensayar
+como operario, creá una cuenta ficticia en **Administrar personas y accesos**
+y asignale el establecimiento La Esperanza.
+
+## Recorrido corto de prueba
+
+1. En Web, ingresá como administrador, abrí Agro Norte → La Esperanza →
+   Potrero 1 → Recorrer sus campañas. Creá una campaña abierta si hace falta.
+2. En el Cuaderno, registrá una observación y planificá una tarea. Elegí la
+   cuenta operario que podrá registrar las jornadas.
+3. En Expo, ingresá como operario. Abrí **Tareas** desde Inicio y **Ver tarea**.
+   Prepará la campaña, registrá una jornada y una observación ficticia con
+   foto y ubicación. Si ensayás offline, restaurá la misma URL de la API y
+   comprobá que cada pendiente se confirme una sola vez.
+4. En el Cuaderno web, revisá Observaciones, Tareas y jornadas y Costos (según
+   permisos). Las fechas de ocurrencia/registro y de recepción se distinguen
+   de la fecha prevista y la fecha de ejecución, en horario de Uruguay.
+   Verificá que la foto y los registros sean los mismos en los dos clientes.
+
+## Chat SIGA y Gemini opcional
+
+SIGA funciona **sin clave de IA**: el chat usa búsqueda por reglas, consulta
+los datos autorizados y conserva sus enlaces. Gemini es una demo adicional,
+apagada por defecto. No se necesita para instalar, ejecutar ni defender el
+recorrido principal. Para probarla, seguí [la guía de activación con proyecto
+gratuito y base ficticia separada](docs/asistente.md#activar-para-una-prueba-real-exclusivamente-gratis-pendiente).
+La clave se ingresa en la terminal de la API y permanece fuera de Git, Expo
+y la entrega. No uses datos reales ni actives facturación.
+
+## Documentación
+
+- [Documento del obligatorio](docs/obligatorio.md): alcance, actores y
+  criterios de aceptación.
+- [Control de entrega](docs/entrega.md): evidencia y pendientes de prueba.
+- [Chat SIGA](docs/asistente.md): consultas y demo opcional.
+- [Ensayo HTTPS](docs/demo-compartida.md) y [plan Render + Supabase](docs/render-supabase.md):
+  antecedentes de despliegue aparte; no hace falta publicar para esta entrega.
+- Las dudas de alcance sobre la respuesta final del formulario de Móviles
+  (IA y alta de tareas nuevas desde el celular) se mantienen señaladas en
+  el documento del obligatorio. No se añaden funciones por suposición.
 
 ### Respaldo manual con tres terminales
 
-Actualizá `avance/api-independiente` y abrí terminales PowerShell desde la carpeta de `SIGA.slnx`. Para probar en iPhone, ejecutá `ipconfig` e ingresá la IPv4 de tu PC cuando se solicite. Usá casos ficticios en la base de demo.
+Desde la carpeta extraída que contiene `SIGA.slnx`, abrí tres terminales PowerShell. Para probar en iPhone, ejecutá `ipconfig` e ingresá la IPv4 de tu PC cuando se solicite. Usá casos ficticios en la base de demo.
 
 1. **API.** Ejecutá el comando y esperá a que escuche en el puerto 5188.
 
@@ -59,13 +131,6 @@ $env:CI = "1"
 npm.cmd run web -- --localhost --port 8081
 ```
 
-## Prueba de demo
-
-- En Blazor, abrí **Agro Norte → La Esperanza → Potrero 1 → Recorrer sus campañas** y creá una campaña abierta si hace falta. Para probar jornadas, creá una cuenta **Operario** asignada a La Esperanza en **Administrar personas y accesos**. En el cuaderno de la campaña, usá **Planificar tarea** y seleccioná esa cuenta.
-- En el Cuaderno web, elegí **Observaciones**, **Tareas y jornadas** o **Costos** (si tenés permiso). Las dos acciones de registro quedan arriba y las jornadas se despliegan por tarea. Para consultar varias campañas, entrá desde la empresa a **Problemas, resultados y costos** y filtrá por establecimiento, potrero y campaña.
-- En Expo, ingresá con la cuenta asignada. La tarjeta **Tareas** de Inicio muestra las tareas abiertas de todos tus potreros. Tocala para abrir **Mis tareas** y **Ver tarea** para ir a sus instrucciones y jornada. También podés llegar desde el aviso. La lista se actualiza cada 15 segundos con la app abierta; sin conexión se conserva la última consulta por cuenta. Con la API inaccesible, guardá una observación con foto y ubicación y una jornada. Los pendientes se conservan por cuenta y URL de API. Para recuperar uno anterior, usá la misma cuenta y URL, y tocá **Reintentar observación** si quedó retenido por el error de fecha.
-- Restablecé el acceso a la misma URL. Tanto Campo como Expo reintentan tras una pausa de 12 segundos si falta conexión o respuesta del servidor, mientras estén abiertos. **Reintentar ahora** es el respaldo manual. Los errores de datos o permisos quedan para revisar y conservan el pendiente. En Blazor debe quedar un registro por envío confirmado. Si la tarea cambió, usá **Consultar estado de la tarea → Confirmar reenvío**. Una tarea cancelada conserva el pendiente **Para revisar**.
-- La [matriz de entrega](docs/entrega.md) tiene los pasos de Windows, el ensayo físico y lo pendiente de confirmación sobre IA y alta de tareas offline. El [documento del obligatorio](docs/obligatorio.md) reúne requisitos y criterios de aceptación. El [ensayo HTTPS compartido](docs/demo-compartida.md) se puede preparar aparte. El [despliegue Render + Supabase](docs/render-supabase.md) describe la opción gratuita pendiente de autorización. El [chat de SIGA](docs/asistente.md) consulta registros con los permisos de la cuenta. La demo opcional Gemini permanece desactivada sin clave y confirmación del nivel gratuito; solo admite consultas e imagen ficticias.
 
 ## Pruebas locales
 

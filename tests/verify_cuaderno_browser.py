@@ -177,6 +177,31 @@ def preparar(admin):
     return cid, previa, otra, ajena, o["id"], clima["id"], inactiva["id"], tid, pendiente, vista, hoy, post
 
 
+def fecha_visible(contenedor, etiqueta, valor):
+    bloque = contenedor.locator("div:has(> dt)").filter(has=contenedor.page.get_by_text(etiqueta, exact=True))
+    expect(bloque).to_have_count(1)
+    expect(bloque.locator("dd time")).to_have_text(valor)
+    expect(bloque).to_be_visible()
+    return bloque
+
+
+def comprobar_fecha_responsive(bloques):
+    for bloque in bloques:
+        assert bloque.evaluate(
+            """element => {
+                const fecha = element.querySelector('time');
+                const estilo = getComputedStyle(fecha);
+                const cuerpo = getComputedStyle(document.body);
+                const rect = element.closest('.registro-fechas').getBoundingClientRect();
+                return estilo.fontFamily === cuerpo.fontFamily &&
+                    parseFloat(estilo.fontSize) >= 15 &&
+                    rect.left >= 0 && rect.right <= innerWidth + 1 &&
+                    fecha.getBoundingClientRect().right <= rect.right &&
+                    element.scrollWidth <= element.clientWidth + 1;
+            }"""
+        )
+
+
 def probar_cuaderno(admin, datos):
     cid, _, otra, _, oid, clima, inactiva, tid, pendiente, vista, hoy, post = datos
     ayer = hoy - datetime.timedelta(days=1)
@@ -192,6 +217,20 @@ def probar_cuaderno(admin, datos):
     expect(tabs.get_by_role("button", name="Observaciones")).to_have_attribute("aria-pressed", "true")
     expect(exacta).to_be_visible()
     expect(exacta.locator(".photo-gallery img")).to_be_visible()
+    evento = next(e for e in vista["eventos"] if e["id"] == oid)
+    recepcion_evento = (
+        datetime.datetime.fromisoformat(evento["fechaRecepcionUtc"])
+        .replace(tzinfo=datetime.timezone.utc)
+        .astimezone(ZONA)
+    )
+    fechas_obs = [
+        fecha_visible(exacta, "Registrada", f"{ayer:%d/%m/%Y} 23:30:00 (Uruguay)"),
+        fecha_visible(exacta, "Recibida por SIGA", f"{recepcion_evento:%d/%m/%Y %H:%M:%S} (Uruguay)"),
+    ]
+    admin.set_viewport_size({"width": 390, "height": 844})
+    comprobar_fecha_responsive(fechas_obs)
+    assert fechas_obs[1].bounding_box()["y"] > fechas_obs[0].bounding_box()["y"]
+    admin.set_viewport_size({"width": 1280, "height": 720})
     expect(exacta.get_by_role("link", name="Ubicar en el mapa ↗")).to_be_visible()
     expect(tareas).not_to_be_visible()
     expect(admin.locator(".cost-sheet")).not_to_be_visible()
@@ -227,10 +266,14 @@ def probar_cuaderno(admin, datos):
         .replace(tzinfo=datetime.timezone.utc)
         .astimezone(ZONA)
     )
-    expect(tarjeta.get_by_text("Registro de la tarea:", exact=False)).to_contain_text(
-        registro.strftime("%d/%m/%Y %H:%M:%S")
-    )
-    expect(tarjeta.get_by_text(f"previsto {ayer:%d/%m/%Y}", exact=False)).to_be_visible()
+    fechas_tarea = [
+        fecha_visible(
+            tarjeta.locator(":scope > .registro-fechas"),
+            "Registro de la tarea",
+            f"{registro:%d/%m/%Y %H:%M:%S} (Uruguay)",
+        ),
+        fecha_visible(tarjeta.locator(":scope > .registro-fechas"), "Fecha prevista", f"{ayer:%d/%m/%Y}"),
+    ]
     expect(tarjeta.get_by_text("Jornada para desplegar")).not_to_be_visible()
     tarjeta.locator(".jornadas-grupo > summary").click()
     expect(tarjeta.get_by_text("Jornada para desplegar")).to_be_visible()
@@ -240,10 +283,17 @@ def probar_cuaderno(admin, datos):
         .replace(tzinfo=datetime.timezone.utc)
         .astimezone(ZONA)
     )
-    expect(tarjeta.get_by_text("Recepción de la jornada:", exact=False).first).to_contain_text(
-        recepcion.strftime("%d/%m/%Y %H:%M:%S")
-    )
-    expect(tarjeta.get_by_text(f"Ejecución: {ayer:%d/%m/%Y}", exact=False)).to_be_visible()
+    jornada = tarjeta.locator(".execution-entry").filter(has_text="Jornada para desplegar")
+    fechas_jornada = [
+        fecha_visible(jornada, "Fecha de ejecución", f"{ayer:%d/%m/%Y}"),
+        fecha_visible(jornada, "Recepción de la jornada", f"{recepcion:%d/%m/%Y %H:%M:%S} (Uruguay)"),
+    ]
+    admin.set_viewport_size({"width": 390, "height": 844})
+    comprobar_fecha_responsive(fechas_tarea + fechas_jornada)
+    assert fechas_tarea[1].bounding_box()["y"] > fechas_tarea[0].bounding_box()["y"]
+    assert fechas_jornada[1].bounding_box()["y"] > fechas_jornada[0].bounding_box()["y"]
+    admin.set_viewport_size({"width": 1280, "height": 720})
+    print("OK fechas: valores, tipografía del cuerpo y lectura en una pantalla de 390 px")
 
     admin.locator("#cuaderno-tarea").select_option(str(pendiente))
     expect(tarjeta).to_have_count(0)
@@ -379,7 +429,7 @@ def probar_informes(browser, admin, datos):
         ".jornadas-grupo > summary"
     ).click()
     expect(operario.locator(".execution-entry").first).to_be_visible()
-    expect(operario.get_by_text("Recepción de la jornada:", exact=False).first).to_be_visible()
+    expect(operario.get_by_text("Recepción de la jornada", exact=True).first).to_be_visible()
     expect(operario.locator(".execution-entry").get_by_text("Total:", exact=False)).to_have_count(0)
     operario.goto(WEB + "/empresas/1/informes")
     expect(operario.locator(".report-campaign")).to_have_count(3)
