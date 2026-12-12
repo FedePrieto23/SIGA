@@ -136,3 +136,7 @@ window.sigaMostrarObservacion = (id) => {
     document.getElementById('observacion-' + id)?.scrollIntoView({ block: 'start' }),
   );
 };
+
+export function mostrarUltimoMensaje(historial) {
+  if (historial) historial.scrollTop = historial.scrollHeight;
+}

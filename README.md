@@ -172,3 +172,8 @@ base temporal en los puertos 5237 y 5238; no necesita iniciar Expo.
 Con los mismos requisitos, `python tests/verify_gemini_demo.py` comprueba la demo IA con transporte simulado (no requiere clave ni consumo). Los pasos para una prueba real exclusivamente gratis están en [la guía del chat](docs/asistente.md#activar-para-una-prueba-real-exclusivamente-gratis-pendiente).
 
 Para la ayuda de uso y el resumen contextual: `python tests/verify_chat_ayuda.py` con las mismas dependencias y Expo web exportado; no requiere clave real.
+
+Para comprobar la edición de potreros, las tarjetas de observación y el panel
+de chat en pantallas angostas o bajas, ejecutá `python tests/verify_web_pulido.py`
+después de compilar y preparar Playwright. Usa una base temporal y los mismos
+puertos locales de la prueba del Cuaderno; no necesita clave ni Expo.

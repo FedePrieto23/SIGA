@@ -302,14 +302,15 @@
         }
         @foreach(var e in EventosFiltrados)
         {
-            <article id="@($"observacion-{e.Id}")" class="operation-entry @(!e.Activo?"faded":"")">
+            <article id="@($"observacion-{e.Id}")" class="operation-entry observacion-ficha">
                 <div class="operation-number">E / @e.Id.ToString("00")</div>
                 <div class="operation-content">
                     <div class="season-title">
                         <h3>@e.Tipo</h3>
+                        <span class="badge @(!e.Activo ? "inactive" : "")">@(e.Activo ? "Activa" : "Inactiva")</span>
                     </div>
-                    <p class="preserve-lines">@e.Descripcion</p>
-                    <dl class="registro-fechas">
+                    <p class="preserve-lines observacion-descripcion">@e.Descripcion</p>
+                    <dl class="registro-fechas observacion-fechas">
                         <div>
                             <dt>Registrada</dt>
                             <dd><time>@FechaOperativa.EnUruguay(e.FechaOcurrencia).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</time></dd>
@@ -319,17 +320,55 @@
                             <dd><time>@FechaOperativa.RecepcionEnUruguay(e.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm:ss") (Uruguay)</time></dd>
                         </div>
                     </dl>
-                    <p>Registró @e.Autor · @(e.Activo?"Activo":"Inactivo")</p>
                     @if(e.Latitud.HasValue)
                     {
-                        <p class="coordinates">@e.Latitud, @e.Longitud · <a href="/mapa/" data-enhance-nav="false">Ubicar en el mapa ↗</a></p>
+                        <a class="button secondary small observacion-mapa" href="/mapa/" data-enhance-nav="false">Ver en el mapa ↗</a>
                     }
-                    <div class="photo-gallery">
+                    @if(e.Fotos.Count > 0)
+                    {
+                        <div class="photo-gallery observacion-fotos">
+                            @foreach(var f in e.Fotos)
+                            {
+                                <figure>
+                                    <a href="@($"/api/fotos/{f.Id}")" target="_blank" rel="noopener">
+                                        <img src="@($"/api/fotos/{f.Id}")" alt="@($"Evidencia de {e.Tipo}, fotografía {f.Id}")" loading="lazy" />
+                                        <span>Ampliar foto ↗</span>
+                                    </a>
+                                </figure>
+                            }
+                        </div>
+                    }
+                    <details class="observacion-detalles">
+                        <summary>Ver detalles</summary>
+                        <dl>
+                            <dt>Registró</dt>
+                            <dd>@e.Autor</dd>
+                            <dt>Coordenadas del evento</dt>
+                            <dd>@(e.Latitud.HasValue ? $"{e.Latitud}, {e.Longitud}" : "Ubicación no informada")</dd>
+                        </dl>
                         @foreach(var f in e.Fotos)
                         {
-                            <figure><a href="@($"/api/fotos/{f.Id}")" target="_blank" rel="noopener"><img src="@($"/api/fotos/{f.Id}")" alt="Evidencia de @e.Tipo, fotografía @f.Id" loading="lazy" /></a><figcaption>Captura: @f.AutorCaptura · @(f.FechaCaptura?.ToString("dd/MM/yyyy HH:mm zzz") ?? "Fecha no informada")<br/>@(f.Latitud.HasValue?$"GPS: {f.Latitud}, {f.Longitud}":"Ubicación de captura no informada")<br/>@f.OrigenDatos<br/>Cargó @f.CargadaPor · @f.FechaRecepcionUtc.ToString("dd/MM/yyyy HH:mm") UTC</figcaption></figure>
+                            <div class="observacion-metadatos">
+                                <h4>Fotografía @f.Id</h4>
+                                <dl>
+                                    <dt>Autor de captura</dt>
+                                    <dd>@f.AutorCaptura</dd>
+                                    <dt>Fecha de captura (original)</dt>
+                                    <dd>@(f.FechaCaptura?.ToString("dd/MM/yyyy HH:mm zzz") ?? "Fecha no informada")</dd>
+                                    <dt>Coordenadas de captura</dt>
+                                    <dd>@(f.Latitud.HasValue ? $"{f.Latitud}, {f.Longitud}" : "Ubicación de captura no informada")</dd>
+                                    <dt>Origen de los datos</dt>
+                                    <dd>@f.OrigenDatos</dd>
+                                    <dt>Cargó</dt>
+                                    <dd>@f.CargadaPor</dd>
+                                    <dt>Recepción de la foto</dt>
+                                    <dd>@FechaOperativa.RecepcionEnUruguay(f.FechaRecepcionUtc).ToString("dd/MM/yyyy HH:mm") (Uruguay)</dd>
+                                    <dt>Recepción original (UTC)</dt>
+                                    <dd>@f.FechaRecepcionUtc.ToString("dd/MM/yyyy HH:mm") UTC</dd>
+                                </dl>
+                            </div>
                         }
-                    </div>
+                    </details>
                     @if(Abierta)
                     {
                         <div class="row-actions">

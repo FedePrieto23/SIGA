@@ -231,7 +231,7 @@ def probar_cuaderno(admin, datos):
     comprobar_fecha_responsive(fechas_obs)
     assert fechas_obs[1].bounding_box()["y"] > fechas_obs[0].bounding_box()["y"]
     admin.set_viewport_size({"width": 1280, "height": 720})
-    expect(exacta.get_by_role("link", name="Ubicar en el mapa ↗")).to_be_visible()
+    expect(exacta.get_by_role("link", name="Ver en el mapa ↗")).to_be_visible()
     expect(tareas).not_to_be_visible()
     expect(admin.locator(".cost-sheet")).not_to_be_visible()
     expect(admin.get_by_role("button", name="+ Registrar observación")).to_be_visible()

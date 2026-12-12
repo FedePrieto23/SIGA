@@ -210,6 +210,7 @@ def verificar():
                     boton(inicio, "Chat SIGA").click()
                     r = preguntar(inicio, RESUMEN, "¿Cuál potrero querés consultar?")
                     assert not r["fuentes"]
+                    inicio.get_by_text("Filtros y atajos", exact=True).click()
                     inicio.locator("#chat-potrero").select_option("1")
                     preguntar(inicio, RESUMEN, "Campañas: 2")
                     preguntar(inicio, AMBIGUA, "Campañas: 2")

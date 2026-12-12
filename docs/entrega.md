@@ -2,6 +2,46 @@
 
 Usá datos ficticios y registrá el commit exacto del ensayo. La instalación limpia con Blazor, API separada, SQLite y Expo web se verificó en Linux. La ubicación de potreros se probó con Chromium. El equipo confirmó en Windows que **+ Nuevo potrero** aparece y funciona con la cuenta administradora y que el potrero permanece después de reiniciar SIGA. Quedan pendientes la repetición del mapa en Windows y parte del recorrido con iPhone físico.
 
+## Ajustes previos al hosting (12/12/2026)
+
+El equipo confirmó en la laptop de defensa y en el iPhone físico la recepción
+de tareas, el guardado de una jornada, la vuelta de la observación offline con
+foto y ubicación y una respuesta real de Gemini en web. Son pruebas
+informadas por el equipo, anteriores a los ajustes de esta tanda.
+
+- La edición de ficha reproducida en Chromium insertaba el formulario por
+  encima de la zona visible incluso con WebSocket conectado. Retener la
+  negociación de Blazor también reveló un botón activo durante el prerender
+  que no respondía al clic. La conexión observada en la laptop no basta para
+  atribuirle el error. Ahora las acciones esperan el componente interactivo y
+  el formulario recibe el foco. Se probó el primer clic, Atrás, la vista
+  lista, una desconexión/reconexión controlada, el guardado y recarga,
+  auditoría, geometría intacta y el rechazo de edición al técnico y operario.
+- Las observaciones muestran descripción, estado, horarios uruguayos, mapa y
+  fotos ampliables. Los metadatos originales se pueden consultar en
+  **Ver detalles**; allí la recepción local se distingue de la UTC.
+  Se verificaron los bytes de la imagen, las coordenadas y los autores,
+  y que consultar la tarjeta no altera sus registros.
+- El chat pliega filtros y atajos por defecto, muestra el estado de Gemini
+  en una línea y conserva la entrada abajo. El historial ocupó aproximadamente
+  64% a 1280 × 520, 69% a 1366 × 600 y 58% a 390 × 460, con reglas y varias
+  respuestas. Se comprobó el desplazamiento del historial, recarga y acceso
+  a las opciones. Pasaron también las pruebas del Cuaderno y de ayuda y
+  resumen, además de la regresión Gemini con transporte simulado (estado
+  activo visible, enlaces, historial y respaldo por reglas). No se enviaron
+  datos ni llamadas reales a Google en esta tanda.
+
+Compilación sin advertencias ni errores; 89 comprobaciones de negocio,
+158 HTTP locales y 159 con API separada. Se exportó Expo web para las
+pruebas de navegador.
+
+Para repetir en la laptop: ejecutar el lanzador del README, editar y guardar
+una ficha desde el establecimiento, abrir los detalles y ampliar una foto
+del Cuaderno, y hacer varias consultas al chat con Filtros y atajos plegados.
+El ZIP anterior se mantiene; esta revisión es otro paquete local. No se
+modifica ni publica el hosting.
+
+
 ## Cierre de la entrega local (11/12/2026)
 
 La versión parte de `4cdaede` y solo cambia la presentación de las fechas

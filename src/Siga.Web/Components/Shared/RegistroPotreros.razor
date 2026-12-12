@@ -24,30 +24,34 @@
     </section>
     <div class="field-register-line"><span><b>@potreros.Count(p => p.Activo).ToString("00")</b> potreros activos</span><span>RESPONSABLE <b>@establecimiento.Responsable</b></span><span>LOS LUGARES PERMANECEN. LAS CAMPAÑAS CAMBIAN.</span></div>
     <h2 id="potreros">Potreros del establecimiento</h2>
+    @if (!interactivo)
+    {
+        <p class="field-help" role="status">Preparando las acciones del potrero…</p>
+    }
     <div class="toolbar">
         <label class="plot-search">Buscar potrero
-            <input type="search" @bind="busqueda" @bind:event="oninput" placeholder="Nombre o referencia de límites" />
+            <input type="search" disabled="@(!interactivo)" @bind="busqueda" @bind:event="oninput" placeholder="Nombre o referencia de límites" />
         </label>
         <div class="view-controls">
             <div class="view-switch" role="group" aria-label="Presentación de los potreros">
-                <button type="button" class="@(!vistaLista ? "selected" : "")" aria-pressed="@(!vistaLista ? "true" : "false")" @onclick="() => vistaLista = false">Recorrido visual</button>
-                <button type="button" class="@(vistaLista ? "selected" : "")" aria-pressed="@(vistaLista ? "true" : "false")" @onclick="() => vistaLista = true">Vista lista</button>
+                <button type="button" class="@(!vistaLista ? "selected" : "")" aria-pressed="@(!vistaLista ? "true" : "false")" disabled="@(!interactivo)" @onclick="() => vistaLista = false">Recorrido visual</button>
+                <button type="button" class="@(vistaLista ? "selected" : "")" aria-pressed="@(vistaLista ? "true" : "false")" disabled="@(!interactivo)" @onclick="() => vistaLista = true">Vista lista</button>
             </div>
             <label class="checkbox">
-                <input type="checkbox" @bind="verInactivos" /> Incluir inactivos
+                <input type="checkbox" disabled="@(!interactivo)" @bind="verInactivos" /> Incluir inactivos
             </label>
         </div>
         @if (establecimiento.PuedeEditar && establecimiento.Activo && empresa.Activa)
         {
-            <button class="button" @onclick="Nuevo">+ Nuevo potrero</button>
+            <button type="button" class="button" disabled="@(!interactivo || ocupado)" @onclick="Nuevo">+ Nuevo potrero</button>
         }
     </div>
     @if (formulario)
     {
         <section class="panel form-panel">
             <p class="eyebrow">REGISTRO DEL POTRERO</p>
-            <h2>@(editandoId.HasValue ? "Editar potrero" : "Nuevo potrero")</h2>
-            <EditForm Model="input" OnSubmit="Guardar" FormName="potrero">
+            <h2 @ref="tituloFormulario" tabindex="-1">@(editandoId.HasValue ? "Editar potrero" : "Nuevo potrero")</h2>
+            <EditForm @key="input" Model="input" OnSubmit="Guardar" FormName="potrero">
                 <DataAnnotationsValidator />
                 <ValidationSummary />
                 <div class="form-grid">
@@ -103,7 +107,7 @@
                         @foreach (var p in PotrerosVisibles)
                         {
                             <button type="button" @key="p.Id" aria-label="@($"Seleccionar {p.Nombre}")" aria-pressed="@(PotreroSeleccionado?.Id == p.Id ? "true" : "false")"
-                            class="plot-cell @(PotreroSeleccionado?.Id == p.Id ? "plot-selected" : "") @(!p.Activo ? "plot-inactive" : "")" @onclick="() => seleccionadoId = p.Id">
+                            disabled="@(!interactivo)" class="plot-cell @(PotreroSeleccionado?.Id == p.Id ? "plot-selected" : "") @(!p.Activo ? "plot-inactive" : "")" @onclick="() => seleccionadoId = p.Id">
                             <span class="plot-index">P — @p.Id.ToString("00")</span>
                             <span class="plot-name">@p.Nombre</span><span class="plot-area">@p.SuperficieHectareas.ToString("N2") <small>ha</small></span>
                             <span class="plot-bottom">@(PotreroSeleccionado?.Id == p.Id ? "Ficha abierta" : "Abrir ficha") <b aria-hidden="true">↗</b></span>
@@ -120,7 +124,7 @@
                     <h2>@elegido.Nombre</h2><div class="file-area">@elegido.SuperficieHectareas.ToString("N2") <small>hectáreas</small></div>
                     <dl><dt>REFERENCIA DE LÍMITES</dt><dd>@elegido.ReferenciaLimites</dd><dt>COORDENADAS DE REFERENCIA</dt><dd class="coordinates">@(elegido.Latitud.HasValue && elegido.Longitud.HasValue ? $"{elegido.Latitud.Value.ToString("F5", CultureInfo.InvariantCulture)}, {elegido.Longitud.Value.ToString("F5", CultureInfo.InvariantCulture)}" : "Sin coordenadas guardadas.")</dd></dl>
                     @if (establecimiento.PuedeEditar) { <div class="file-actions">
-                        @if (elegido.Activo && establecimiento.Activo && empresa.Activa) { <button class="button secondary" @onclick="() => Editar(elegido)">Editar ficha ↗</button> }
+                        @if (elegido.Activo && establecimiento.Activo && empresa.Activa) { <button type="button" class="button secondary" disabled="@(!interactivo || ocupado)" @onclick="() => Editar(elegido)">Editar ficha ↗</button> }
                         <CambioEstado @key="elegido.Version" Activo="elegido.Activo" Version="elegido.Version" OnConfirmar="s => Estado(elegido.Id, s)" />
                     </div> } else { <p class="file-access">Tenés acceso de consulta a esta ficha.</p> }
                     <a class="button campaign-link" href="@($"/potreros/{elegido.Id}/campanas")">Recorrer sus campañas ↗</a>
@@ -167,7 +171,7 @@
                                     <td><span class="badge @(p.Activo ? "" : "inactive")">@(p.Activo ? "Activo" : "Inactivo")</span></td>
                                     <td>
                 <a class="text-button" href="@($"/potreros/{p.Id}/campanas")">Campañas ↗</a>
-                @if (establecimiento.PuedeEditar) { <div class="row-actions">@if (p.Activo && establecimiento.Activo && empresa.Activa) { <button class="text-button" @onclick="() => Editar(p)">Editar</button> }<CambioEstado @key="p.Version" Activo="p.Activo" Version="p.Version" OnConfirmar="s => Estado(p.Id, s)" /></div> } else { <span class="muted">Consulta</span> }
+                @if (establecimiento.PuedeEditar) { <div class="row-actions">@if (p.Activo && establecimiento.Activo && empresa.Activa) { <button type="button" class="text-button" disabled="@(!interactivo || ocupado)" @onclick="() => Editar(p)">Editar ficha</button> }<CambioEstado @key="p.Version" Activo="p.Activo" Version="p.Version" OnConfirmar="s => Estado(p.Id, s)" /></div> } else { <span class="muted">Consulta</span> }
                 </td>
                                 </tr>
                             }
@@ -192,7 +196,8 @@
 
     private record ResultadoGuardado(int? Id, string? Error);
 
-    private bool formulario, ocupado, verInactivos, vistaLista;
+    private bool formulario, ocupado, verInactivos, vistaLista, interactivo, enfocarFormulario;
+    private ElementReference tituloFormulario;
 
     private string? error, mensaje;
     private const string MensajeMotivo = "Explicá el motivo del cambio en entre 5 y 300 caracteres.";
@@ -205,12 +210,36 @@
 
     protected override void OnParametersSet() => ficha = Inicial;
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            interactivo = true;
+            StateHasChanged();
+        }
+
+        if (!formulario || !enfocarFormulario)
+            return;
+
+        enfocarFormulario = false;
+
+        try
+        {
+            await tituloFormulario.FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            enfocarFormulario = true;
+        }
+    }
+
     private void Nuevo()
     {
         errorMotivo = null;
         editandoId = null;
         input = new();
         formulario = true;
+        enfocarFormulario = true;
         error = null;
         mensaje = null;
     }
@@ -226,8 +255,11 @@
             ReferenciaLimites = p.ReferenciaLimites,
             Version = p.Version
         };
+        seleccionadoId = p.Id;
         formulario = true;
+        enfocarFormulario = true;
         error = null;
+        mensaje = null;
     }
 
     private async Task Ejecutar(string ruta, string metodo, object datos, string exito, int? seleccion)

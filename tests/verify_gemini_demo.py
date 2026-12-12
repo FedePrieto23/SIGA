@@ -226,7 +226,13 @@ def verificar():
 
                     admin.goto(WEB + f"/campanas/{cid}/cuaderno")
                     admin.get_by_role("button", name="Chat SIGA").click()
+                    admin.set_viewport_size({"width": 1280, "height": 520})
                     admin.get_by_label("Consulta ficticia · usar Gemini").check()
+                    panel = admin.get_by_label("Chat de SIGA")
+                    expect(panel.locator(".siga-chat-estado")).to_contain_text("Gemini activo")
+                    expect(panel.locator("#chat-potrero")).not_to_be_visible()
+                    assert panel.get_by_role("log").bounding_box()["height"] > panel.bounding_box()["height"] * 0.5
+                    expect(panel.get_by_label("Escribí tu pregunta")).to_be_in_viewport()
                     admin.get_by_label("Escribí tu pregunta").fill(q1)
                     admin.get_by_role("button", name="Enviar", exact=True).click()
                     expect(

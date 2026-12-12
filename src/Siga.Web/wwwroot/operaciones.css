@@ -242,7 +242,6 @@ time {
   padding: 0.75rem 0;
 }
 
-
 .registro-fechas {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
@@ -276,4 +275,115 @@ time {
 .registro-fechas time {
   font: inherit;
   font-variant-numeric: tabular-nums;
+}
+
+.observacion-ficha {
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1.15rem;
+  margin: 1rem 0;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.observacion-descripcion {
+  font-size: 1rem;
+  line-height: 1.55;
+  margin-bottom: 0.65rem;
+}
+
+.observacion-fechas {
+  background: var(--paper);
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.85rem;
+}
+
+.observacion-mapa {
+  display: inline-flex;
+  margin-bottom: 0.65rem;
+}
+
+.observacion-fotos {
+  gap: 0.75rem;
+  margin: 0.45rem 0 0.85rem;
+}
+
+.observacion-fotos figure {
+  flex: 0 1 230px;
+  min-width: 0;
+  padding: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.observacion-fotos a {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.observacion-fotos img {
+  display: block;
+  border: 0;
+  border-radius: 5px;
+  object-fit: contain;
+  background: var(--white);
+}
+
+.observacion-fotos a span {
+  font-size: 0.85rem;
+}
+
+.observacion-detalles {
+  border-top: 1px solid var(--line);
+  margin: 0.65rem 0 0;
+  padding-top: 0.65rem;
+}
+
+.observacion-detalles summary {
+  color: var(--forest);
+  font-weight: 600;
+}
+
+.observacion-detalles dl {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: 0.35rem 0.9rem;
+  margin: 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.observacion-detalles dt {
+  font-weight: 600;
+}
+
+.observacion-detalles dd {
+  margin: 0;
+}
+
+.observacion-metadatos {
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+}
+
+.observacion-metadatos h4 {
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .observacion-ficha {
+    padding: 0.85rem;
+  }
+
+  .observacion-detalles dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .observacion-detalles dd {
+    margin-bottom: 0.4rem;
+  }
 }

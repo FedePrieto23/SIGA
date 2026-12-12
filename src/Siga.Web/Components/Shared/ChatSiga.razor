@@ -16,32 +16,43 @@
             </div>
             <button type="button" class="text-button" aria-label="Cerrar panel de chat" @onclick="Alternar">✕</button>
         </header>
-        <div class="siga-chat-contexto">
-            <label for="chat-potrero">Potrero de referencia (opcional)</label>
-            <select id="chat-potrero" disabled="@cargandoContexto" @bind="seleccion">
-                <option value="">Usar el potrero de la página</option>
-                @foreach (var potrero in potreros)
-                {
-                    <option value="@potrero.Id">@potrero.Nombre · @potrero.Establecimiento · @potrero.Empresa</option>
-                }
-            </select>
+        <div class="siga-chat-estado">
             @if (cargandoContexto)
             {
                 <small role="status">Cargando el contexto de SIGA…</small>
             }
             else if (geminiDisponible)
             {
-                <label class="checkbox">
+                <label class="checkbox" title="Usá solamente consultas y datos ficticios de la demo.">
                     <input type="checkbox" @bind="demoIA" disabled="@ocupado" /> Consulta ficticia · usar Gemini
                 </label>
-                <small>Demo ficticia: consultas de horario, ayuda y resúmenes. No ingreses datos reales.</small>
+                <small role="status">@(demoIA ? "Gemini activo" : "Reglas")</small>
             }
             else
             {
-                <small>Gemini desactivado · búsqueda por reglas. Análisis de fotos no disponible.</small>
+                <small role="status" title="Análisis de fotos no disponible.">Gemini desactivado · búsqueda por reglas</small>
             }
         </div>
-        <div class="siga-chat-mensajes" role="log" aria-live="polite">
+        <details class="siga-chat-opciones">
+            <summary>Filtros y atajos</summary>
+            <div class="siga-chat-contexto">
+                <label for="chat-potrero">Potrero de referencia (opcional)</label>
+                <select id="chat-potrero" disabled="@cargandoContexto" @bind="seleccion">
+                    <option value="">Usar el potrero de la página</option>
+                    @foreach (var potrero in potreros)
+                    {
+                        <option value="@potrero.Id">@potrero.Nombre · @potrero.Establecimiento · @potrero.Empresa</option>
+                    }
+                </select>
+                <div class="siga-chat-sugerencias">
+                    <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Qué tareas me quedan?")'>Mis tareas</button>
+                    <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Qué observaciones hay en este potrero?")'>Observaciones</button>
+                    <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("Resumime este potrero")'>Resumen del potrero</button>
+                    <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Cómo asigno una tarea?")'>Ayuda</button>
+                </div>
+            </div>
+        </details>
+        <div class="siga-chat-mensajes" role="log" aria-live="polite" @ref="historialElemento">
             <p class="siga-chat-respuesta">Preguntame cómo usar SIGA, pedime un resumen del potrero actual o consultá tareas y observaciones.</p>
             @foreach (var mensaje in mensajes)
             {
@@ -118,12 +129,6 @@
                 <p class="siga-chat-respuesta">Consultando SIGA…</p>
             }
         </div>
-        <div class="siga-chat-sugerencias">
-            <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Qué tareas me quedan?")'>Mis tareas</button>
-            <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Qué observaciones hay en este potrero?")'>Observaciones</button>
-            <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("Resumime este potrero")'>Resumen del potrero</button>
-            <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Cómo asigno una tarea?")'>Ayuda</button>
-        </div>
         <form class="siga-chat-form" @onsubmit="Enviar" @onsubmit:preventDefault>
             <input aria-label="Escribí tu pregunta" placeholder="Escribí tu pregunta…" maxlength="300" @bind="pregunta" @bind:event="oninput" />
             <button type="submit" class="button" disabled="@(ocupado || cargandoContexto || string.IsNullOrWhiteSpace(pregunta))">Enviar</button>
@@ -162,7 +167,8 @@
             Nav.NavigateTo(ruta, forceLoad: ruta is "/mapa/" or "/campo/");
     }
 
-    private bool listo, abierto, ocupado, demoIA, geminiDisponible, cargandoContexto;
+    private bool listo, abierto, ocupado, demoIA, geminiDisponible, cargandoContexto, desplazarMensajes;
+    private ElementReference historialElemento;
     private int? fotoEnCurso;
     private Dictionary<int, FotoEstado> fotos = [];
     private string pregunta = "", seleccion = "";
@@ -183,7 +189,24 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
+        {
+            if (abierto && desplazarMensajes)
+            {
+                desplazarMensajes = false;
+
+                try
+                {
+                    await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+                    await modulo.InvokeVoidAsync("mostrarUltimoMensaje", historialElemento);
+                }
+                catch (JSDisconnectedException)
+                {
+                    desplazarMensajes = true;
+                }
+            }
+
             return;
+        }
 
         try
         {
@@ -211,6 +234,7 @@
         finally
         {
             listo = true;
+            desplazarMensajes = abierto;
             StateHasChanged();
         }
     }
@@ -234,6 +258,7 @@
             return;
 
         abierto = !abierto;
+        desplazarMensajes = abierto;
         cargandoContexto = abierto;
         StateHasChanged();
 
@@ -331,6 +356,7 @@
             await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
             var consulta = await modulo.InvokeAsync<ConsultaLocal>("consultarChat", texto, potrero, campana, !string.IsNullOrEmpty(seleccion), CuentaId, demoIA && geminiDisponible);
             mensajes.Add(new(texto, consulta.Respuesta, consulta.Pendientes));
+            desplazarMensajes = true;
 
             if (mensajes.Count > 30)
                 mensajes.RemoveAt(0);
