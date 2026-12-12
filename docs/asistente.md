@@ -53,10 +53,12 @@ la tabla oficial ofrece entradas de texto e imagen y salida sin cargo en
 el nivel gratuito. La disponibilidad y el cupo concreto dependen del
 proyecto; una clave por sí sola no prueba el nivel gratuito.
 
-- Por defecto Gemini está apagado. Se requiere Development, SQLite con el
-  nombre `siga-demo-ia.db`, habilitación explícita, confirmación de nivel
-  gratuito sin facturación y clave en el proceso del servidor. No hay
-  cambio automático a un modelo pago ni conexión PostgreSQL con IA.
+- Por defecto Gemini está apagado. La demo local exige Development y SQLite
+  con el nombre `siga-demo-ia.db`. La demo online exige Production, Render,
+  PostgreSQL y una confirmación adicional de base ficticia privada.
+  Ambas requieren habilitación explícita, nivel gratuito sin facturación
+  confirmado y clave en el proceso de la API. No hay cambio automático
+  a un modelo pago. [Configuración online](render-supabase.md).
 - En el chat, **Consulta ficticia · usar Gemini** es optativa. Solo se
   envían frases demo normalizadas de vocabulario acotado. Para horarios,
   día hoy/ayer, intervalo válido y Potrero 1 o 2; si hay términos residuales

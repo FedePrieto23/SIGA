@@ -107,9 +107,12 @@ app.MapPost("/Account/Logout", async (HttpContext context, IAntiforgery antiforg
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 var demoOnline = render && builder.Configuration.GetValue<bool>("Siga:DemoPrivada");
-await DatosDemostracion.Inicializar(app.Services,
-    demoOnline || (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Siga:DemoData")),
-    permitirPrivadaExistente: demoOnline);
+if (demoOnline)
+    await DatosPresentacion.Inicializar(app.Services);
+else
+    await DatosDemostracion.Inicializar(app.Services,
+        app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Siga:DemoData"));
+
 app.Run();
 
 public partial class Program

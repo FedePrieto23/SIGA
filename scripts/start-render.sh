@@ -30,7 +30,7 @@ for ((i=0; i<90; i++)); do
 done
 if [[ "$lista" != 1 ]]; then echo "La API no pudo iniciar." >&2; exit 1; fi
 
-(cd "$raiz/web" && exec dotnet Siga.Web.dll --urls "http://0.0.0.0:$PORT") &
+(cd "$raiz/web" && unset Siga__Gemini__ApiKey && exec dotnet Siga.Web.dll --urls "http://0.0.0.0:$PORT") &
 web_pid=$!
 wait -n "$api_pid" "$web_pid"
 # Si alguno finaliza, Render debe reiniciar la instancia completa.

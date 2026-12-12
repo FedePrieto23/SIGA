@@ -177,3 +177,11 @@ Para comprobar la edición de potreros, las tarjetas de observación y el panel
 de chat en pantallas angostas o bajas, ejecutá `python tests/verify_web_pulido.py`
 después de compilar y preparar Playwright. Usa una base temporal y los mismos
 puertos locales de la prueba del Cuaderno; no necesita clave ni Expo.
+
+## Demostración online (pendiente de aprobación)
+
+El [procedimiento de Render Free y Supabase Free](docs/render-supabase.md)
+describe el entorno privado de presentación, credenciales independientes,
+conexión de Expo por HTTPS y activación opcional de Gemini en Production.
+La demo SQLite y el ZIP de entrega local permanecen independientes. El
+enlace público se incorporará cuando el servicio esté desplegado y aprobado.

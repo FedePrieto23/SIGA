@@ -5,6 +5,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
+using Npgsql;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -16,36 +18,57 @@ public static class GeminiPruebas
 {
     public static async Task Servidor(string[] args)
     {
+        var online = args.Contains("--pruebas-gemini-online");
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
-            Args = args,
-            EnvironmentName = "Development"
+            Args = args.Where(a => a != "--pruebas-gemini-online").ToArray(),
+            EnvironmentName = online ? "Production" : "Development"
         });
         var ruta = Path.GetFullPath(builder.Configuration["Siga:DatabasePath"]!);
+        var postgres = online ? builder.Configuration.GetConnectionString("SigaPostgres") : null;
 
-        if (Path.GetFileName(ruta) != "siga-demo-ia.db" || !ruta.StartsWith(Path.GetTempPath(), StringComparison.Ordinal) ||
+        if (online)
+        {
+            var conexion = new NpgsqlConnectionStringBuilder(postgres);
+
+            if (conexion.Host != "127.0.0.1" || conexion.Database?.StartsWith("siga_prueba_") != true ||
+                conexion.SslMode != SslMode.VerifyFull)
+                throw new InvalidOperationException("El ensayo online requiere PostgreSQL local de prueba con TLS verificado.");
+        }
+        else if (Path.GetFileName(ruta) != "siga-demo-ia.db" || !ruta.StartsWith(Path.GetTempPath(), StringComparison.Ordinal) ||
             Path.GetDirectoryName(ruta) == Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar))
+        {
             throw new InvalidOperationException("La API de pruebas requiere una base temporal de demo IA.");
+        }
 
         var modo = builder.Configuration["Siga:PruebasGemini"] ?? "normal";
+        var claveEnsayo = builder.Configuration["Siga:PruebasGeminiToken"] ?? Guid.NewGuid().ToString("N");
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Siga:Gemini:DemoHabilitada"] = (modo != "desactivada").ToString(),
             ["Siga:Gemini:NivelGratuitoConfirmado"] = (modo != "sin-confirmacion").ToString(),
-            ["Siga:Gemini:ApiKey"] = modo == "sin-clave" ? "" : "clave-ficticia-solo-prueba",
-            ["ConnectionStrings:SigaPostgres"] = ""
+            ["Siga:Gemini:ApiKey"] = modo == "sin-clave" ? "" : claveEnsayo,
+            ["ConnectionStrings:SigaPostgres"] = postgres ?? "",
+            ["Siga:Render"] = (online && modo != "sin-render").ToString(),
+            ["Siga:DemoPrivada"] = (online && modo != "sin-demo-privada").ToString(),
+            ["Siga:Gemini:DemoOnlineFicticiaConfirmada"] = (online && modo != "sin-demo-online").ToString()
         });
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
         builder.Logging.AddFilter("Microsoft.AspNetCore.Mvc.ModelBinding", LogLevel.Warning);
         builder.Logging.AddFilter("Yarp.ReverseProxy", LogLevel.Warning);
-        builder.Services.AddSigaBackend(ruta);
+        builder.Services.AddSigaBackend(ruta, postgres, render: online);
+        if (online)
+            builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedProto);
         var origen = builder.Configuration["Siga:ExpoWebOrigin"]!;
         builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origen)
             .WithMethods("GET", "POST").WithHeaders("Content-Type", "Authorization")));
-        var transporte = new TransporteFicticio(modo);
+        var transporte = new TransporteFicticio(modo, claveEnsayo);
         builder.Services.AddHttpClient("GeminiDemo").ConfigurePrimaryHttpMessageHandler(() => transporte);
 
         var app = builder.Build();
+        if (online)
+            app.UseForwardedHeaders();
+
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -58,7 +81,7 @@ public static class GeminiPruebas
         await app.RunAsync();
     }
 
-    private sealed class TransporteFicticio(string modo) : HttpMessageHandler
+    private sealed class TransporteFicticio(string modo, string claveEnsayo) : HttpMessageHandler
     {
         public int Llamadas;
         public int Fotos;
@@ -69,7 +92,7 @@ public static class GeminiPruebas
             Llamadas++;
 
             if (request.RequestUri?.AbsoluteUri != $"https://generativelanguage.googleapis.com/v1beta/models/{GeminiDemoService.Modelo}:generateContent" ||
-                request.Method != HttpMethod.Post || request.Headers.GetValues("x-goog-api-key").Single() != "clave-ficticia-solo-prueba")
+                request.Method != HttpMethod.Post || request.Headers.GetValues("x-goog-api-key").Single() != claveEnsayo)
                 return new(HttpStatusCode.BadRequest);
 
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));

@@ -3,6 +3,7 @@ services:
     name: siga-demo
     runtime: docker
     plan: free
+    region: virginia
     branch: avance/api-independiente
     autoDeployTrigger: "off"
     dockerfilePath: ./Dockerfile
@@ -15,4 +16,6 @@ services:
       - key: Siga__DemoTecnicoPassword
         sync: false
       - key: Siga__DemoSurPassword
+        sync: false
+      - key: Siga__DemoOperarioPassword
         sync: false

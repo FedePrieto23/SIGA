@@ -11,7 +11,7 @@ La demo local de Windows sigue usando SQLite. Para compartir desde distintas red
 
 ## Pasos después de la aprobación del equipo
 
-1. Iniciar sesión en [Supabase](https://supabase.com/dashboard) o crear la cuenta Free si se autoriza. Crear un **proyecto Free vacío** con nombre de demo, contraseña de base única y región disponible cercana. No restaurar la SQLite de Windows. Desactivar Data API si está habilitada, ya que SIGA usa Npgsql desde el servidor. Todas las tablas propias y claves se crean en el esquema `siga`, que no debe exponerse mediante Data API.
+1. Iniciar sesión en [Supabase](https://supabase.com/dashboard) o crear la cuenta Free si se autoriza. Crear un **proyecto Free vacío** con nombre de demo, contraseña de base única y, si está disponible sin costo, región US East cercana a Virginia (Render). No restaurar la SQLite de Windows. Desactivar Data API si está habilitada, ya que SIGA usa Npgsql desde el servidor. Todas las tablas propias y claves se crean en el esquema `siga`, que no debe exponerse mediante Data API.
 
 2. En Supabase, abrir **Connect → Session pooler** y copiar los datos de conexión (IPv4, puerto 5432). Usar la cadena Npgsql en formato clave-valor, con los datos reales del panel y SSL verificado. Descargar el certificado CA de Supabase si la cadena de confianza del contenedor no es suficiente. Cargarlo como archivo secreto `supabase-ca.crt` de Render y agregar `Root Certificate=/etc/secrets/supabase-ca.crt` a la cadena. [Conexión PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
@@ -26,23 +26,65 @@ La demo local de Windows sigue usando SQLite. Para compartir desde distintas red
    | Variable | Valor |
    | --- | --- |
    | `ConnectionStrings__SigaPostgres` | Cadena de la base vacía de Supabase |
-   | `Siga__DemoAdminPassword` | Clave privada del administrador |
-   | `Siga__DemoTecnicoPassword` | Clave privada del técnico |
-   | `Siga__DemoSurPassword` | Clave privada de la otra empresa |
+   | `Siga__DemoAdminPassword` | Clave de `admin@siga.example` |
+   | `Siga__DemoTecnicoPassword` | Clave de `tecnico@siga.example` |
+   | `Siga__DemoSurPassword` | Clave de `sur@siga.example` |
+   | `Siga__DemoOperarioPassword` | Clave de `operario@siga.example` |
 
-   Usar claves distintas de 16 caracteres o más con mayúsculas, minúsculas, números y símbolos. El contenedor aplica la migración inicial PostgreSQL y crea datos ficticios privados una sola vez. En los siguientes arranques conserva las cuentas y registros. La entrada pública usa HTTPS de Render, y la API interna escucha solo en loopback. `/healthz` sirve para comprobar que terminó el arranque.
+   Usar cuatro claves distintas de 16 caracteres o más con mayúsculas, minúsculas, números y símbolos, generadas y guardadas por el equipo de forma privada. No pegarlas en el chat. El contenedor se ejecuta en **Production**, exige `SSL Mode=VerifyFull`, aplica la migración inicial PostgreSQL y crea datos ficticios privados una sola vez. El operario y el técnico tienen acceso a La Esperanza. La web no publica las contraseñas ni muestra las cuentas locales `@siga.demo`. En una base con datos previos, el arranque online exige la marca de esta demo ficticia; no restaura ni adopta una base de trabajo. En los siguientes arranques conserva las cuentas y registros. La entrada pública usa HTTPS de Render, y la API interna escucha solo en loopback. `/healthz` sirve para comprobar que terminó el arranque.
 
-4. Cuando Render muestre el servicio activo, abrir su enlace HTTPS. Federico entra con el administrador y Matías con el técnico. Crear una campaña y un potrero ficticio. Registrar una observación con foto y GPS. Desde otra red, la otra cuenta debe ver el potrero y abrir los mismos bytes de la foto. Reiniciar el servicio y efectuar un despliegue manual del mismo commit. Repetir la lectura. Cerrar los navegadores y Expo para dejar inactivo el servicio más de 15 minutos. Abrirlo nuevamente, esperar a que despierte y probar el ingreso y las consultas. Si Supabase está pausado, reactivarlo desde su panel Free.
+4. Cuando Render muestre el servicio activo, abrir su enlace HTTPS. Federico entra con `admin@siga.example` en Web y Matías con `operario@siga.example` en Expo Go. Crear una campaña abierta en Potrero 1 y asignar una tarea al operario desde Planificar tarea. Con el celular en una red diferente de la sesión web, abrir Mis tareas y registrar una observación de demo con una imagen ficticia y una ubicación de prueba o autorizada (nunca una dirección privada). Confirmar en el Cuaderno una sola observación y abrir su foto original. Reiniciar el servicio y efectuar un despliegue manual del mismo commit. Repetir la lectura. Cerrar los navegadores y Expo para dejar inactivo el servicio más de 15 minutos. Abrirlo nuevamente, esperar a que despierte y probar el ingreso y las consultas. Si Supabase está pausado, reactivarlo desde su panel Free.
 
 5. En la demo de iPhone o Android, con Node y Expo instalados, arrancar solamente Metro contra la URL de Render:
 
    ```powershell
    cd .\src\Siga.Mobile
-   $env:EXPO_PUBLIC_SIGA_API_URL = "https://TU-SERVICIO.onrender.com"
+   $env:EXPO_PUBLIC_SIGA_API_URL = (Read-Host 'URL HTTPS confirmada de Render, sin /api').TrimEnd('/')
+   npm.cmd ci
    npm.cmd start -- --lan
    ```
 
-   La API y la base ya están fuera de la PC. No usar esa URL para recuperar pendientes que se guardaron con otra API. Expo conserva pendientes por servidor y cuenta.
+   Escanear el QR con el teléfono en la Wi-Fi de la laptop para cargar Expo Go. Para ensayar redes distintas, una vez cargada la app se puede pasar a datos móviles y consultar la API pública. Si el teléfono necesita volver a cargar el bundle desde otra red, Metro debe estar accesible (un túnel de Expo es opcional, solo si está disponible sin costo). La API y la base ya están fuera de la PC. No usar esa URL para recuperar pendientes que se guardaron con otra API. Expo conserva pendientes por servidor y cuenta.
+
+## Activar Gemini después de comprobar el arranque
+
+La demo funciona sin Gemini. En [Google AI Studio](https://aistudio.google.com/api-keys),
+el titular verifica el proyecto gratuito dedicado, sin facturación vinculada,
+prepagos ni tarjeta, y el cupo de `gemini-3.5-flash-lite`. Si no tiene acceso
+gratuito, mantener apagado el modelo. No crear una cuenta paga para recuperar cupo.
+
+En **Render → servicio siga-demo → Environment**, añadir estas variables solo
+después de confirmar ese nivel. No introducir claves en Git, Expo o mensajes.
+
+| Variable | Valor |
+| --- | --- |
+| `Siga__Gemini__DemoHabilitada` | `true` |
+| `Siga__Gemini__NivelGratuitoConfirmado` | `true` |
+| `Siga__Gemini__DemoOnlineFicticiaConfirmada` | `true` |
+| `Siga__Gemini__ApiKey` | Clave privada del proyecto gratuito, introducida por el titular |
+
+Reiniciar el mismo servicio. La API exige Production + Render + demo privada +
+PostgreSQL, además de estas confirmaciones. La clave se excluye del proceso Web
+y no llega al navegador. Se conservan el vocabulario acotado, el límite de
+llamadas, la foto sintética autorizada y la búsqueda por reglas. No se envían
+registros reales, coordenadas ni fotos de usuarios a Google. En el chat marcar
+**Consulta ficticia · usar Gemini** y probar «¿Qué observaciones hubo ayer
+entre las 14 y las 16 en el Potrero 1?», con una observación de ese intervalo.
+Debe aparecer **Interpretación: Gemini · resultados verificados por SIGA**.
+Si aparece Búsqueda por reglas, no considerar la llamada real confirmada.
+
+## PR y cambio de rama sin recrear el servicio
+
+Solo después de aceptar la demo online con las dos redes y el reinicio,
+preparar un PR hacia `main` con el enlace HTTPS real en README. No fusionar
+sin revisión del equipo. Antes de cambiar la rama declarada en `render.yaml`,
+desactivar la sincronización automática del Blueprint para que no despliegue
+anticipadamente la rama principal anterior. Tras el merge, ajustar la rama
+del Blueprint y del servicio **existentes** a `main` y sincronizar/desplegar
+manualmente verificando el nombre, el ID de servicio, la misma URL y el mismo
+secreto PostgreSQL. No crear otro Blueprint, servicio ni base. Confirmar en
+GitHub que `main` es la rama predeterminada, y repetir ingreso y lectura de
+la observación desde ambos clientes. [Referencia Blueprint](https://render.com/docs/blueprint-spec).
 
 ## Migraciones y copia de seguridad
 
@@ -52,4 +94,4 @@ La demo local de Windows sigue usando SQLite. Para compartir desde distintas red
 
 ## Estado del ensayo
 
-La preparación se probó sin usar cuentas ni servicios externos, con PostgreSQL 17 local y copia ficticia. La migración inicial, los envíos simultáneos, el reinicio con otra carpeta de publicación y la restauración conservaron los datos y la huella de la foto. Se simuló el proxy HTTPS; el arranque local de ambos procesos demoró unos 4,4 segundos. Queda validar la construcción Docker en Render, la conexión TLS al pooler real de Supabase, el arranque tras suspensión y el recorrido desde dos redes reales. La aceptación física en Expo Go se hace desde los dispositivos del equipo.
+La preparación se probó sin usar cuentas ni servicios externos, con PostgreSQL 17 local y copia ficticia. En esta tanda, `tests/verify_render_preflight.py` ejecutó los proyectos Release y `start-render.sh` en Production, sobre PostgreSQL con TLS verificado y un proxy HTTPS local. Se validaron cuentas privadas, rechazo de cuentas locales, de claves repetidas y de TLS sin verificación, tarea, foto y GPS únicos, reinicio con sesiones conservadas, integración Gemini simulada en Production y respaldo por reglas ante falta de clave, confirmaciones, cupo o respuesta. Con SDK 10.0.405 se restauró en modo bloqueado como el Dockerfile y se publicaron ambos proyectos. Pasaron 89 comprobaciones de negocio, 158 HTTP locales, 159 con API separada, 157 HTTP con PostgreSQL y API separada, y la regresión de Gemini local en web y Expo. No hubo llamadas externas. La migración inicial, los envíos simultáneos, el reinicio con otra carpeta de publicación y la restauración conservaron los datos y la huella de la foto. Se simuló el proxy HTTPS; el arranque local de ambos procesos demoró unos 4,4 segundos. Queda iniciar sesión y autorizar servicios, validar la construcción Docker en Render, la conexión TLS al pooler real de Supabase, el arranque tras suspensión, el recorrido desde dos redes reales y la consulta Gemini real online. No existe todavía una URL pública confirmada. La aceptación física en Expo Go se hace desde los dispositivos del equipo.

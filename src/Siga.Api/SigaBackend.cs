@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Siga.Web.Controllers;
 using Siga.Web.Data;
 using Siga.Web.Services;
@@ -13,6 +14,20 @@ public static class SigaBackend
 {
     public static void AddSigaBackend(this IServiceCollection services, string databasePath, string? postgres = null, bool render = false)
     {
+        if (render)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(postgres) ||
+                    new NpgsqlConnectionStringBuilder(postgres).SslMode != SslMode.VerifyFull)
+                    throw new InvalidOperationException("Render requiere PostgreSQL con SSL Mode=VerifyFull.");
+            }
+            catch (ArgumentException)
+            {
+                throw new InvalidOperationException("Revisá el formato de la conexión privada PostgreSQL.");
+            }
+        }
+
         services.AddAuthentication(options =>
         {
             options.DefaultScheme = IdentityConstants.ApplicationScheme;

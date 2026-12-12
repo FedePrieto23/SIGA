@@ -38,11 +38,19 @@ public sealed class GeminiDemoService(IHttpClientFactory clientes, IConfiguratio
     private DateTimeOffset bloqueadoHasta;
     private bool enCurso;
 
-    public bool Habilitada => entorno.IsDevelopment() &&
+    private bool DemoLocal => entorno.IsDevelopment() &&
+        string.Equals(Path.GetFileName(config["Siga:DatabasePath"]), "siga-demo-ia.db", StringComparison.OrdinalIgnoreCase) &&
+        string.IsNullOrWhiteSpace(config.GetConnectionString("SigaPostgres"));
+
+    private bool DemoOnline => entorno.IsProduction() &&
+        config.GetValue<bool>("Siga:Render") &&
+        config.GetValue<bool>("Siga:DemoPrivada") &&
+        config.GetValue<bool>("Siga:Gemini:DemoOnlineFicticiaConfirmada") &&
+        !string.IsNullOrWhiteSpace(config.GetConnectionString("SigaPostgres"));
+
+    public bool Habilitada => (DemoLocal || DemoOnline) &&
         config.GetValue<bool>("Siga:Gemini:DemoHabilitada") &&
         config.GetValue<bool>("Siga:Gemini:NivelGratuitoConfirmado") &&
-        string.Equals(Path.GetFileName(config["Siga:DatabasePath"]), "siga-demo-ia.db", StringComparison.OrdinalIgnoreCase) &&
-        string.IsNullOrWhiteSpace(config.GetConnectionString("SigaPostgres")) &&
         !string.IsNullOrWhiteSpace(config["Siga:Gemini:ApiKey"]);
 
     public EstadoGeminiChat Estado()
