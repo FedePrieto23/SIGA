@@ -1,0 +1,14 @@
+.location-picker {
+  margin-top: 1rem;
+}
+
+.location-picker-map {
+  width: 100%;
+  min-height: 16rem;
+  height: clamp(16rem, 42vh, 26rem);
+  margin: 0.75rem 0;
+  border: 1px solid #c9cbb6;
+  border-radius: 0.5rem;
+  background: #f4f3e8;
+  cursor: crosshair;
+}

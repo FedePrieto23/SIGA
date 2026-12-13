@@ -1,0 +1,335 @@
+@inject IJSRuntime JS
+
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
+}
+@if (mensaje is not null)
+{
+    <p class="message success" role="status">@mensaje</p>
+}
+@if (ficha is { } datos)
+{
+    var establecimiento = datos.Establecimiento;
+    var empresa = datos.Empresa;
+    var potreros = datos.Potreros;
+    <a class="breadcrumb" href="@($"/empresas/{empresa.Id}")">← @empresa.Nombre</a>
+    <section class="establishment-heading">
+        <div>
+            <p class="eyebrow">CUADERNO DEL ESTABLECIMIENTO</p>
+            <h1>@establecimiento.Nombre<span class="heading-period">.</span></h1>
+            <p class="location-line">@establecimiento.Ubicacion</p>
+        </div>
+        <div class="establishment-stamp"><span class="stamp-label">SUPERFICIE DECLARADA</span><strong>@establecimiento.SuperficieHectareas.ToString("N2")<small>ha</small></strong><span class="badge @(establecimiento.Activo ? "" : "inactive")">@(establecimiento.Activo ? "Establecimiento activo" : "Establecimiento inactivo")</span></div>
+    </section>
+    <div class="field-register-line"><span><b>@potreros.Count(p => p.Activo).ToString("00")</b> potreros activos</span><span>RESPONSABLE <b>@establecimiento.Responsable</b></span><span>LOS LUGARES PERMANECEN. LAS CAMPAÑAS CAMBIAN.</span></div>
+    <h2 id="potreros">Potreros del establecimiento</h2>
+    @if (!interactivo)
+    {
+        <p class="field-help" role="status">Preparando las acciones del potrero…</p>
+    }
+    <div class="toolbar">
+        <label class="plot-search">Buscar potrero
+            <input type="search" disabled="@(!interactivo)" @bind="busqueda" @bind:event="oninput" placeholder="Nombre o referencia de límites" />
+        </label>
+        <div class="view-controls">
+            <div class="view-switch" role="group" aria-label="Presentación de los potreros">
+                <button type="button" class="@(!vistaLista ? "selected" : "")" aria-pressed="@(!vistaLista ? "true" : "false")" disabled="@(!interactivo)" @onclick="() => vistaLista = false">Recorrido visual</button>
+                <button type="button" class="@(vistaLista ? "selected" : "")" aria-pressed="@(vistaLista ? "true" : "false")" disabled="@(!interactivo)" @onclick="() => vistaLista = true">Vista lista</button>
+            </div>
+            <label class="checkbox">
+                <input type="checkbox" disabled="@(!interactivo)" @bind="verInactivos" /> Incluir inactivos
+            </label>
+        </div>
+        @if (establecimiento.PuedeEditar && establecimiento.Activo && empresa.Activa)
+        {
+            <button type="button" class="button" disabled="@(!interactivo || ocupado)" @onclick="Nuevo">+ Nuevo potrero</button>
+        }
+    </div>
+    @if (formulario)
+    {
+        <section class="panel form-panel">
+            <p class="eyebrow">REGISTRO DEL POTRERO</p>
+            <h2 @ref="tituloFormulario" tabindex="-1">@(editandoId.HasValue ? "Editar potrero" : "Nuevo potrero")</h2>
+            <EditForm @key="input" Model="input" OnSubmit="Guardar" FormName="potrero">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="form-grid">
+                    <label>Nombre
+                        <InputText @bind-Value="input.Nombre" />
+                    </label>
+                    <label>Superficie (ha)
+                        <InputNumber @bind-Value="input.SuperficieHectareas" step="0.01" />
+                    </label>
+                </div>
+                <label>
+                    Referencia de los límites
+                    <InputTextArea @bind-Value="input.ReferenciaLimites" rows="3"
+                                   placeholder="Ejemplo: camino al norte y alambrado al sur" />
+                </label>
+                <p class="field-help">Podés establecer o editar su ubicación desde el mapa.</p>
+                @if (editandoId.HasValue)
+                {
+                    <label for="motivo-potrero">Motivo de la corrección</label>
+                    <input id="motivo-potrero" @bind="input.Motivo" @bind:event="oninput"
+                           @bind:after="RevisarMotivo" aria-describedby="ayuda-motivo-potrero error-motivo-potrero"
+                           aria-invalid="@(errorMotivo is not null ? "true" : "false")" />
+                    <p id="ayuda-motivo-potrero" class="field-help">Escribí entre 5 y 300 caracteres.</p>
+                    <p id="error-motivo-potrero" class="validation-message" role="alert" hidden="@(errorMotivo is null)">@errorMotivo</p>
+                }
+                <div class="form-actions">
+                    <button class="button" disabled="@ocupado" type="submit">Guardar potrero</button>
+                    <button type="button" class="button secondary" @onclick="() => formulario = false">Cancelar</button>
+                </div>
+            </EditForm>
+        </section>
+    }
+    @if (!vistaLista)
+    {
+        <section class="atlas-workbench" aria-label="Recorrido visual de potreros">
+            <div class="atlas-board">
+                <div class="atlas-board-heading">
+                    <div>
+                        <p class="eyebrow">LECTURA DEL TERRENO</p>
+                        <h2>El campo, potrero a potrero.</h2>
+                    </div><span class="atlas-cross" aria-hidden="true">✳</span>
+                </div>
+                @if (PotrerosVisibles.Count == 0)
+                {
+                    <div class="atlas-empty"><span aria-hidden="true">+</span>
+                        <h3>@(potreros.Count == 0 ? "Acá empieza la próxima historia." : "No hay potreros con esos filtros.")</h3>
+                        <p>@(potreros.Count == 0 ? "Agregá un potrero para incorporarlo al cuaderno del establecimiento." : "Probá otra búsqueda o incluí los inactivos.")</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="plot-mosaic">
+                        @foreach (var p in PotrerosVisibles)
+                        {
+                            <button type="button" @key="p.Id" aria-label="@($"Seleccionar {p.Nombre}")" aria-pressed="@(PotreroSeleccionado?.Id == p.Id ? "true" : "false")"
+                            disabled="@(!interactivo)" class="plot-cell @(PotreroSeleccionado?.Id == p.Id ? "plot-selected" : "") @(!p.Activo ? "plot-inactive" : "")" @onclick="() => seleccionadoId = p.Id">
+                            <span class="plot-index">P — @p.Id.ToString("00")</span>
+                            <span class="plot-name">@p.Nombre</span><span class="plot-area">@p.SuperficieHectareas.ToString("N2") <small>ha</small></span>
+                            <span class="plot-bottom">@(PotreroSeleccionado?.Id == p.Id ? "Ficha abierta" : "Abrir ficha") <b aria-hidden="true">↗</b></span>
+                        </button>
+                        }
+                    </div>
+                }
+                <div class="atlas-legend"><span><i></i> Seleccioná un potrero para recorrer su ficha.</span><small>Esquema sin escala. No representa límites geográficos.</small></div>
+            </div>
+            <aside class="plot-file" aria-label="Ficha del potrero seleccionado">
+                @if (PotreroSeleccionado is { } elegido) {
+                    <div class="file-tab">FICHA DE POTRERO <span>P / @elegido.Id.ToString("00")</span></div>
+                    <span class="badge @(elegido.Activo ? "" : "inactive")">@(elegido.Activo ? "Activo" : "Inactivo")</span>
+                    <h2>@elegido.Nombre</h2><div class="file-area">@elegido.SuperficieHectareas.ToString("N2") <small>hectáreas</small></div>
+                    <dl><dt>REFERENCIA DE LÍMITES</dt><dd>@elegido.ReferenciaLimites</dd><dt>COORDENADAS DE REFERENCIA</dt><dd class="coordinates">@(elegido.Latitud.HasValue && elegido.Longitud.HasValue ? $"{elegido.Latitud.Value.ToString("F5", CultureInfo.InvariantCulture)}, {elegido.Longitud.Value.ToString("F5", CultureInfo.InvariantCulture)}" : "Sin coordenadas guardadas.")</dd></dl>
+                    @if (establecimiento.PuedeEditar) { <div class="file-actions">
+                        @if (elegido.Activo && establecimiento.Activo && empresa.Activa) { <button type="button" class="button secondary" disabled="@(!interactivo || ocupado)" @onclick="() => Editar(elegido)">Editar ficha ↗</button> }
+                        <CambioEstado @key="elegido.Version" Activo="elegido.Activo" Version="elegido.Version" OnConfirmar="s => Estado(elegido.Id, s)" />
+                    </div> } else { <p class="file-access">Tenés acceso de consulta a esta ficha.</p> }
+                    <a class="button campaign-link" href="@($"/potreros/{elegido.Id}/campanas")">Recorrer sus campañas ↗</a>
+                    <p class="file-note">Su identidad permanece, incluso entre una campaña y la siguiente.</p>
+                } else {
+                    <div class="file-tab">EL CUADERNO ESTÁ ABIERTO</div><h2>Un lugar para cada registro.</h2><p>Cuando registres un potrero, su información aparecerá acá.</p>
+                }
+            </aside>
+        </section>
+    }
+    else
+    {
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Registro de potreros</h2><span class="muted">@PotrerosVisibles.Count visibles</span>
+            </div>
+            @if (PotrerosVisibles.Count == 0)
+            {
+                <div class="empty-state">
+                    <h3>@(potreros.Count == 0 ? "El próximo registro empieza acá." : "No hay potreros con esos filtros.")</h3>
+                    <p>@(potreros.Count == 0 ? "Agregá los potreros de este establecimiento para organizar su historia." : "Probá otra búsqueda o incluí los inactivos.")</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Potrero y límites</th>
+                                <th>Superficie</th>
+                                <th>Ubicación de referencia</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in PotrerosVisibles)
+                            {
+                                <tr>
+                                    <td><b>@p.Nombre</b><small>@p.ReferenciaLimites</small></td>
+                                    <td class="number">@p.SuperficieHectareas.ToString("N2") ha</td>
+                                    <td>@(p.Latitud.HasValue && p.Longitud.HasValue ? $"{p.Latitud.Value.ToString("F5", CultureInfo.InvariantCulture)}, {p.Longitud.Value.ToString("F5", CultureInfo.InvariantCulture)}" : "Sin coordenadas")</td>
+                                    <td><span class="badge @(p.Activo ? "" : "inactive")">@(p.Activo ? "Activo" : "Inactivo")</span></td>
+                                    <td>
+                <a class="text-button" href="@($"/potreros/{p.Id}/campanas")">Campañas ↗</a>
+                @if (establecimiento.PuedeEditar) { <div class="row-actions">@if (p.Activo && establecimiento.Activo && empresa.Activa) { <button type="button" class="text-button" disabled="@(!interactivo || ocupado)" @onclick="() => Editar(p)">Editar ficha</button> }<CambioEstado @key="p.Version" Activo="p.Activo" Version="p.Version" OnConfirmar="s => Estado(p.Id, s)" /></div> } else { <span class="muted">Consulta</span> }
+                </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+    @if (establecimiento.PuedeEditar)
+    {
+        <div class="secondary-actions"><a href="@($"/empresas/{empresa.Id}/historia")">Abrir el historial de cambios ↗</a><span>LA MEMORIA DEL ESTABLECIMIENTO</span></div>
+    }
+}
+
+@code
+{
+    [Parameter, EditorRequired] public FichaEstablecimientoVista Inicial { get; set; } = default!;
+    private FichaEstablecimientoVista? ficha;
+    private PotreroInput input = new();
+    private int? editandoId, seleccionadoId;
+
+    private record ResultadoGuardado(int? Id, string? Error);
+
+    private bool formulario, ocupado, verInactivos, vistaLista, interactivo, enfocarFormulario;
+    private ElementReference tituloFormulario;
+
+    private string? error, mensaje;
+    private const string MensajeMotivo = "Explicá el motivo del cambio en entre 5 y 300 caracteres.";
+    private string? errorMotivo;
+    private string busqueda = "";
+
+    private List<PotreroVista> PotrerosVisibles => (ficha?.Potreros ?? []).Where(p => (verInactivos || p.Activo) &&
+        (p.Nombre.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) || p.ReferenciaLimites.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+    private PotreroVista? PotreroSeleccionado => PotrerosVisibles.FirstOrDefault(p => p.Id == seleccionadoId) ?? PotrerosVisibles.FirstOrDefault();
+
+    protected override void OnParametersSet() => ficha = Inicial;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            interactivo = true;
+            StateHasChanged();
+        }
+
+        if (!formulario || !enfocarFormulario)
+            return;
+
+        enfocarFormulario = false;
+
+        try
+        {
+            await tituloFormulario.FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            enfocarFormulario = true;
+        }
+    }
+
+    private void Nuevo()
+    {
+        errorMotivo = null;
+        editandoId = null;
+        input = new();
+        formulario = true;
+        enfocarFormulario = true;
+        error = null;
+        mensaje = null;
+    }
+
+    private void Editar(PotreroVista p)
+    {
+        errorMotivo = null;
+        editandoId = p.Id;
+        input = new()
+        {
+            Nombre = p.Nombre,
+            SuperficieHectareas = p.SuperficieHectareas,
+            ReferenciaLimites = p.ReferenciaLimites,
+            Version = p.Version
+        };
+        seleccionadoId = p.Id;
+        formulario = true;
+        enfocarFormulario = true;
+        error = null;
+        mensaje = null;
+    }
+
+    private async Task Ejecutar(string ruta, string metodo, object datos, string exito, int? seleccion)
+    {
+        if (ocupado || ficha is null)
+            return;
+
+        ocupado = true;
+        mensaje = error = null;
+        var id = ficha.Establecimiento.Id;
+        bool guardado = false;
+
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./empresas.js");
+            var resultado = await modulo.InvokeAsync<ResultadoGuardado>("guardarConResultado", ruta, metodo, datos);
+
+            if (resultado.Error is not null)
+            {
+                error = resultado.Error;
+                return;
+            }
+
+            guardado = true;
+            formulario = false;
+            seleccionadoId = resultado.Id ?? seleccion;
+            ficha = await modulo.InvokeAsync<FichaEstablecimientoVista>("consultar", $"/api/establecimientos/{id}/ficha");
+            mensaje = exito;
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException)
+        {
+            if (guardado)
+                ficha = null;
+
+            error = guardado
+                ? "El cambio se guardó. Recargá la página para actualizar los potreros."
+                : "Revisá la conexión y recargá la ficha antes de volver a guardar.";
+        }
+        finally { ocupado = false; }
+    }
+
+    private bool MotivoValido => input.Motivo.Length <= 300 && input.Motivo.Trim().Length >= 5;
+
+    private void RevisarMotivo()
+    {
+        if (errorMotivo is not null && MotivoValido)
+            errorMotivo = null;
+    }
+
+    private Task Guardar(EditContext contexto)
+    {
+        errorMotivo = null;
+
+        if (editandoId.HasValue && !MotivoValido)
+        {
+            errorMotivo = MensajeMotivo;
+            return Task.CompletedTask;
+        }
+
+        if (!contexto.Validate())
+            return Task.CompletedTask;
+
+        var ruta = $"/api/establecimientos/{Inicial.Establecimiento.Id}/potreros";
+
+        return editandoId is int id
+            ? Ejecutar($"{ruta}/{id}", "PUT", input, "Potrero guardado.", id)
+            : Ejecutar(ruta, "POST", input, "Potrero guardado.", null);
+    }
+
+    private Task Estado(int id, EstadoInput estado) => Ejecutar($"/api/estado/Potrero/{id}",
+        "POST", estado, "Estado actualizado. El potrero y su historia se conservan.", seleccionadoId);
+}

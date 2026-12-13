@@ -6,51 +6,152 @@
 
 <PageTitle>Historial de cambios · SIGA</PageTitle>
 <a class="breadcrumb" href="@($"/empresas/{EmpresaId}")">← Volver a la empresa</a>
-<p class="eyebrow">TRAZABILIDAD</p><h1>Historial de cambios</h1><p class="muted">Últimos 100 cambios registrados. Cada corrección conserva la información anterior.</p>
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
-@if (cambios is not null) {
-    <section class="panel">@if (cambios.Count == 0) { <div class="empty-state">Todavía no hay cambios registrados.</div> }
-    @foreach (var c in cambios) { <article class="history-entry"><div class="history-dot"></div><div class="history-content"><div class="history-title"><h3>@c.Accion · @c.Entidad #@c.RegistroId</h3><time>@c.FechaUtc.ToString("dd/MM/yyyy HH:mm") UTC</time></div><p>@c.Motivo</p><small>@c.Usuario</small>
-        <details><summary>Ver información conservada</summary><div class="history-values">
-            <div><h4>Antes</h4>@if (c.AntesJson is null) { <p>Registro inicial: no existía información anterior.</p> }
-                else { <dl>@foreach (var valor in Valores(c.AntesJson)) { <dt>@valor.Key</dt><dd>@valor.Value</dd> }</dl> }</div>
-            <div><h4>Después</h4><dl>@foreach (var valor in Valores(c.DespuesJson)) { <dt>@valor.Key</dt><dd>@valor.Value</dd> }</dl></div>
-        </div></details>
-    </div></article> }</section>
+<p class="eyebrow">TRAZABILIDAD</p>
+<h1>Historial de cambios</h1>
+<p class="muted">Últimos 100 cambios registrados. Cada corrección conserva la información anterior.</p>
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
 }
-@code {
-    [Parameter] public int EmpresaId { get; set; }
-    private List<CambioAuditoria>? cambios; private string? error;
-    protected override async Task OnParametersSetAsync() {
-        cambios = null; error = null;
-        try { cambios = await Catalogo.Historia((await Auth.GetAuthenticationStateAsync()).User, EmpresaId); }
+@if (cambios is not null)
+{
+    <section class="panel">
+        @if (cambios.Count == 0)
+        {
+            <div class="empty-state">Todavía no hay cambios registrados.</div>
+        }
+        @foreach (var c in cambios)
+        {
+            <article class="history-entry">
+                <div class="history-dot"></div>
+                <div class="history-content">
+                    <div class="history-title">
+                        <h3>@c.Accion · @c.Entidad #@c.RegistroId</h3><time>@c.FechaUtc.ToString("dd/MM/yyyy HH:mm") UTC</time>
+                    </div>
+                    <p>@c.Motivo</p><small>@c.Usuario</small>
+                    <details>
+                        <summary>Ver información conservada</summary>
+                        <div class="history-values">
+                            <div>
+                                <h4>Antes</h4>
+                                @if (c.AntesJson is null)
+                                {
+                                    <p>Registro inicial: no existía información anterior.</p>
+                                }
+                                else
+                                {
+                                    <dl>
+                                        @foreach (var valor in Valores(c.AntesJson))
+                                        {
+                                            <dt>@valor.Key</dt>
+                                            <dd>@valor.Value</dd>
+                                        }
+                                    </dl>
+                                }
+                            </div>
+                            <div>
+                                <h4>Después</h4>
+                                <dl>
+                                    @foreach (var valor in Valores(c.DespuesJson))
+                                    {
+                                        <dt>@valor.Key</dt>
+                                        <dd>@valor.Value</dd>
+                                    }
+                                </dl>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+            </article>
+        }
+    </section>
+}
+
+@code
+{
+    [Parameter]
+    public int EmpresaId
+    {
+        get; set;
+    }
+    private List<CambioAuditoria>? cambios;
+
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cambios = null;
+        error = null;
+
+        try
+        {
+            cambios = await Catalogo.Historia((await Auth.GetAuthenticationStateAsync()).User, EmpresaId);
+        }
         catch (ReglaException e) { error = e.Message; }
     }
-    private static List<KeyValuePair<string, string>> Valores(string json) {
+
+    private static List<KeyValuePair<string, string>> Valores(string json)
+    {
         using var doc = System.Text.Json.JsonDocument.Parse(json);
-        var etiquetas = new Dictionary<string, string> {
-            ["Nombre"] = "Nombre", ["Ubicacion"] = "Ubicación", ["Responsable"] = "Responsable",
-            ["SuperficieHectareas"] = "Superficie", ["ReferenciaLimites"] = "Referencia de límites",
-            ["Latitud"] = "Latitud", ["Longitud"] = "Longitud", ["Activa"] = "Estado", ["Activo"] = "Estado",
-            ["Cultivo"] = "Cultivo", ["FechaInicio"] = "Fecha de apertura", ["FechaCierre"] = "Fecha de cierre",
-            ["ResultadoCierre"] = "Resultado", ["ProduccionKg"] = "Producción total", ["MotivoCierre"] = "Motivo de cierre",
-            ["Tipo"]="Tipo",["Descripcion"]="Descripción",["FechaOcurrencia"]="Ocurrencia",["FechaRecepcionUtc"]="Recepción (UTC)",
-            ["Autor"]="Registró",["AutorCaptura"]="Capturó",["FechaCaptura"]="Fecha de captura",["OrigenDatos"]="Origen de los datos",
-            ["CargadaPor"]="Cargó el archivo",["HuellaSha256"]="Identificación del archivo original",["FechaPrevista"]="Fecha prevista",
-            ["Externa"]="Trabajo externo",["Estado"]="Estado",["Ejecutor"]="Realizó el trabajo",["TrabajoRealizado"]="Trabajo realizado",
-            ["Fecha"]="Fecha",["CostoTrabajo"]="Costo de trabajo",["Moneda"]="Moneda",["Recursos"]="Recursos conservados",
-            ["Resultado"]="Resultado observado",["Observaciones"]="Observaciones",["Evaluador"]="Evaluó",
-            ["Rol"]="Rol",["Email"]="Correo",["Establecimientos"]="Establecimientos asignados",["LimitesGeoJson"]="Límites geográficos",
-            ["AsignadoUsuarioId"]="Cuenta asignada",["EventoId"]="Evento de origen"
+        var etiquetas = new Dictionary<string, string>
+        {
+            ["Nombre"] = "Nombre",
+            ["Ubicacion"] = "Ubicación",
+            ["Responsable"] = "Responsable",
+            ["SuperficieHectareas"] = "Superficie",
+            ["ReferenciaLimites"] = "Referencia de límites",
+            ["Latitud"] = "Latitud",
+            ["Longitud"] = "Longitud",
+            ["Activa"] = "Estado",
+            ["Activo"] = "Estado",
+            ["Cultivo"] = "Cultivo",
+            ["FechaInicio"] = "Fecha de apertura",
+            ["FechaCierre"] = "Fecha de cierre",
+            ["ResultadoCierre"] = "Resultado",
+            ["ProduccionKg"] = "Producción total",
+            ["MotivoCierre"] = "Motivo de cierre",
+            ["Tipo"] = "Tipo",
+            ["Descripcion"] = "Descripción",
+            ["FechaOcurrencia"] = "Ocurrencia",
+            ["FechaRecepcionUtc"] = "Recepción (UTC)",
+            ["Autor"] = "Registró",
+            ["AutorCaptura"] = "Capturó",
+            ["FechaCaptura"] = "Fecha de captura",
+            ["OrigenDatos"] = "Origen de los datos",
+            ["CargadaPor"] = "Cargó el archivo",
+            ["HuellaSha256"] = "Identificación del archivo original",
+            ["FechaPrevista"] = "Fecha prevista",
+            ["Externa"] = "Trabajo externo",
+            ["Estado"] = "Estado",
+            ["Ejecutor"] = "Realizó el trabajo",
+            ["TrabajoRealizado"] = "Trabajo realizado",
+            ["Fecha"] = "Fecha",
+            ["CostoTrabajo"] = "Costo de trabajo",
+            ["Moneda"] = "Moneda",
+            ["Recursos"] = "Recursos conservados",
+            ["Resultado"] = "Resultado observado",
+            ["Observaciones"] = "Observaciones",
+            ["Evaluador"] = "Evaluó",
+            ["Rol"] = "Rol",
+            ["Email"] = "Correo",
+            ["Establecimientos"] = "Establecimientos asignados",
+            ["LimitesGeoJson"] = "Límites geográficos",
+            ["AsignadoUsuarioId"] = "Cuenta asignada",
+            ["EventoId"] = "Evento de origen"
         };
         var resultado = new List<KeyValuePair<string, string>>();
-        foreach (var campo in doc.RootElement.EnumerateObject()) {
-            if (!etiquetas.TryGetValue(campo.Name, out var etiqueta)) continue;
-            var valor = campo.Value.ValueKind switch {
+
+        foreach (var campo in doc.RootElement.EnumerateObject())
+        {
+            if (!etiquetas.TryGetValue(campo.Name, out var etiqueta))
+                continue;
+
+            var valor = campo.Value.ValueKind switch
+            {
                 System.Text.Json.JsonValueKind.Null => "Sin dato",
                 System.Text.Json.JsonValueKind.True => "Sí / activo",
                 System.Text.Json.JsonValueKind.False => "No / inactivo",
-                System.Text.Json.JsonValueKind.Array when campo.Name=="Recursos" => string.Join("; ",campo.Value.EnumerateArray().Select(r=>$"{r.GetProperty("Clase").GetString()}: {r.GetProperty("Nombre").GetString()} · {r.GetProperty("Cantidad")} {r.GetProperty("Unidad").GetString()} × {r.GetProperty("CostoUnitario")}")),
+                System.Text.Json.JsonValueKind.Array when campo.Name == "Recursos" => string.Join("; ", campo.Value.EnumerateArray().Select(r => $"{r.GetProperty("Clase").GetString()}: {r.GetProperty("Nombre").GetString()} · {r.GetProperty("Cantidad")} {r.GetProperty("Unidad").GetString()} × {r.GetProperty("CostoUnitario")}")),
                 System.Text.Json.JsonValueKind.Number when campo.Name == "SuperficieHectareas" => campo.Value.GetDecimal().ToString("N2") + " ha",
                 System.Text.Json.JsonValueKind.Number when campo.Name == "ProduccionKg" => campo.Value.GetDecimal().ToString("N2") + " kg",
                 System.Text.Json.JsonValueKind.String when campo.Name is "FechaInicio" or "FechaCierre" => DateOnly.Parse(campo.Value.GetString()!, CultureInfo.InvariantCulture).ToString("dd/MM/yyyy"),
@@ -59,7 +160,9 @@
             };
             resultado.Add(new(etiqueta, valor));
         }
-        if (resultado.Count == 0) resultado.Add(new("Información", "Preparación de datos de demostración."));
+        if (resultado.Count == 0)
+            resultado.Add(new("Información", "Preparación de datos de demostración."));
+
         return resultado;
     }
 }

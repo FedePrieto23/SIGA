@@ -1,94 +1,218 @@
-# SIGA Primera versión local
+# SIGA — Sistema de Información y Gestión Agrícola
 
-## Para abrirla
-Hacé doble clic en **Abrir SIGA.cmd**. Se abre en el navegador de esta computadora.
-La aplicación necesita el runtime ASP.NET Core 10, que ya está disponible en la computadora donde se preparó.
+Obligatorio de Diseño y Desarrollo de Aplicaciones y Dispositivos Móviles.
+Contiene tres proyectos: **Siga.Web** (Blazor/Razor), **Siga.Api**
+(ASP.NET Core y Entity Framework Core) y **Siga.Mobile** (React Native con
+Expo). La web utiliza la API y los mismos servicios de negocio; Expo
+consulta la API. La demo local comparte una base SQLite.
 
-Cuenta principal: **admin@siga.demo**  
-Contraseña de demostración: **Siga.Demo2026!**
+**[Abrir la demo online de SIGA](https://siga-demo-k3tn.onrender.com/)**
+(Web y API HTTPS, PostgreSQL en Supabase). Las contraseñas de presentación
+se entregan de forma privada. La instalación local sigue disponible.
 
-También podés probar **tecnico@siga.demo** (consulta de un establecimiento asignado) y **sur@siga.demo** (otra empresa), con la misma contraseña de ejemplo.
+## Requisitos para la entrega local
 
-Para cerrarla usá **Cerrar SIGA.cmd**. Cerrar la pestaña no apaga la aplicación.
+- Windows con PowerShell, SDK de .NET 10 según `global.json` y Node.js 24 con npm.
+- Visual Studio con la carga de trabajo de ASP.NET y desarrollo web, opcional
+  para ejecutar, recomendado para abrir `SIGA.slnx` y revisar el código.
+- Internet para restaurar NuGet, instalar dependencias npm y usar el mapa en
+  línea. Expo Go compatible con Expo SDK 58 para probar en el celular.
+- Puertos 5186 (Web), 5188 (API) y 8081 (Expo) libres; computadora y teléfono en
+  la misma Wi-Fi.
 
-## Qué funciona
-- Ingreso con cuentas de demostración y cierre de sesión.
-- Empresas, establecimientos y potreros: alta, consulta, edición, inactivación y reactivación.
-- Superficie, ubicación, responsable de contacto y referencias de límites.
-- Coordenadas de referencia opcionales y validadas.
-- Permisos comprobados en el servidor, por empresa y establecimiento.
-- Cambios con motivo, autor y valores anteriores recuperables.
-- Rechazo de una edición cuando otra persona ya cambió el registro.
-- Guardado real en SQLite, conservado entre reinicios.
-- Campañas por potrero: apertura explícita, corrección con motivo y cierre con fecha y resultado.
-- Producción total en kg al cerrar por cosecha; también se registra pérdida sin cosecha u otro motivo.
-- Búsqueda de potreros por nombre o límites, y de campañas por nombre o cultivo, con filtro de abiertas/cerradas.
+## Arrancar Web + API + Expo con un comando
 
-La versión es local y tiene datos ficticios identificados como ejemplo. Las cuentas no se crean públicamente. La administración de usuarios y asignaciones todavía se realiza con los datos iniciales de demostración.
+1. Extraé el ZIP en una carpeta nueva. Abrí PowerShell en la raíz, donde está
+   `SIGA.slnx`. Cerrá las ejecuciones anteriores de SIGA, si las hay.
+2. Ejecutá:
 
-## Qué queda pendiente
-Eventos, fotos, tareas y jornadas, costos, evaluación de resultados, mapa, polígonos e integración móvil sin conexión todavía no están implementados. La referencia escrita de límites y las coordenadas de un punto no sustituyen el dibujo del potrero.
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Iniciar-SIGA.ps1
+   ```
 
-Este primer avance no es todavía la entrega final. Varias reglas agrícolas, los permisos finales y la fecha de entrega están pendientes de confirmar.
+3. Elegí la red que comparte el celular si hay varias. El script restaura
+   dependencias, inicia API y Web, abre el navegador y abre Expo en su propia
+   terminal. En **SIGA - Expo (QR)**, escaneá el QR con la cámara del iPhone
+   o con Expo Go en Android. Abrí el enlace en Expo Go. No cierres las
+   terminales mientras probás.
 
-## Dónde están las cosas
-- `SIGA.slnx`: solución para abrir en Visual Studio.
-- `src/Siga.Web`: código de C# y componentes Blazor.
-- `Aplicacion`: copia compilada para probar sin compilar el proyecto.
-- `tests/Siga.Checks`: comprobaciones con una base temporal.
-- `tests/verify_http.py`: comprobaciones del ingreso y las operaciones HTTP.
-- `scripts`: apertura y cierre de la demostración.
-- `Aplicacion/Data`: datos locales que crea la demostración al iniciarse. No se incluyen en el paquete inicial.
+Web: `http://127.0.0.1:5186`. La terminal muestra la dirección de API que usa
+Expo (IPv4 de esa PC, puerto 5188). No hace falta editar la IP en el código.
+La base de demo se crea en `.local/siga-demo-movil/siga.db` en el primer
+arranque y se reutiliza en los siguientes. El ZIP no incluye bases, claves
+privadas ni dependencias instaladas. Para detener SIGA, usá Ctrl+C en cada
+terminal. No mezcles F5 de Visual Studio con el lanzador en los mismos puertos.
 
-La web y los controladores de API están por ahora en el mismo proyecto y comparten CatalogoService. Los componentes Blazor llaman al servicio en el servidor; los controladores exponen el mismo comportamiento por HTTP. Esto evita duplicar las reglas y mantiene pocos proyectos mientras se aprende el recorrido.
+### Cuentas ficticias
 
-## Base de datos
-Se eligió SQLite para esta demostración para evitar una instalación adicional. SQL Server sigue siendo una alternativa para una etapa posterior; cambiar el proveedor requerirá sus migraciones y una migración de datos si ya hay información a conservar.
+| Correo | Rol en la demo |
+| --- | --- |
+| `admin@siga.demo` | Administrador de plataforma / Agro Norte |
+| `tecnico@siga.demo` | Técnico de Agro Norte con alcance asignado |
+| `sur@siga.demo` | Administrador de la otra empresa |
 
-Las tablas se actualizan mediante migraciones de EF Core al iniciar. No se borra ni se recrea automáticamente la base existente. No se ofrecen acciones de borrado definitivo de registros agrícolas.
+La contraseña común de estas cuentas ficticias aparece en **Cuentas para
+probar la demostración** en la pantalla de ingreso web. Son cuentas de
+desarrollo local, no credenciales para un servicio público. Para ensayar
+como operario, creá una cuenta ficticia en **Administrar personas y accesos**
+y asignale el establecimiento La Esperanza.
 
-Las claves locales de sesión se guardan junto a la base. Los datos de demostración y claves no se incluyen en el paquete para compartir.
+## Recorrido corto de prueba
 
-## Pruebas verificadas
-El 6 de noviembre de 2026 pasaron 52 comprobaciones de datos/reglas y 45 comprobaciones HTTP. Se probó también en el navegador la búsqueda de potreros, apertura con errores y datos válidos, cierre por pérdida, filtros de campañas y distribución móvil. La migración se comprobó además sobre una copia de la base local existente.
+1. En Web, ingresá como administrador, abrí Agro Norte → La Esperanza →
+   Potrero 1 → Recorrer sus campañas. Creá una campaña abierta si hace falta.
+2. En el Cuaderno, registrá una observación y planificá una tarea. Elegí la
+   cuenta operario que podrá registrar las jornadas.
+3. En Expo, ingresá como operario. Abrí **Tareas** desde Inicio y **Ver tarea**.
+   Prepará la campaña, registrá una jornada y una observación ficticia con
+   foto y ubicación. Si ensayás offline, restaurá la misma URL de la API y
+   comprobá que cada pendiente se confirme una sola vez.
+4. En el Cuaderno web, revisá Observaciones, Tareas y jornadas y Costos (según
+   permisos). Las fechas de ocurrencia/registro y de recepción se distinguen
+   de la fecha prevista y la fecha de ejecución, en horario de Uruguay.
+   Verificá que la foto y los registros sean los mismos en los dos clientes.
 
-Para volver a ejecutar las comprobaciones de datos:
+## Chat SIGA y Gemini opcional
+
+SIGA funciona **sin clave de IA**: el chat usa búsqueda por reglas, consulta
+los datos autorizados y conserva sus enlaces. Gemini es una demo adicional,
+apagada por defecto. No se necesita para instalar, ejecutar ni defender el
+recorrido principal. Para probarla, seguí [la guía de activación con proyecto
+gratuito y base ficticia separada](docs/asistente.md#activar-para-una-prueba-real-exclusivamente-gratis-pendiente).
+En la demo local, la clave se ingresa en la terminal de la API; en la demo
+online está configurada exclusivamente en los secretos del servidor. En ambos
+casos permanece fuera de Git, Expo y la entrega. No uses datos reales ni
+actives facturación.
+
+## Documentación
+
+- [Documento del obligatorio](docs/obligatorio.md): alcance, actores y
+  criterios de aceptación.
+- [Control de entrega](docs/entrega.md): evidencia y pendientes de prueba.
+- [Chat SIGA](docs/asistente.md): consultas y demo opcional.
+- [Ensayo HTTPS](docs/demo-compartida.md) y [plan Render + Supabase](docs/render-supabase.md):
+  despliegue y comprobaciones online; la instalación local no depende del hosting.
+- Las dudas de alcance sobre la respuesta final del formulario de Móviles
+  (IA y alta de tareas nuevas desde el celular) se mantienen señaladas en
+  el documento del obligatorio. No se añaden funciones por suposición.
+
+### Respaldo manual con tres terminales
+
+Desde la carpeta extraída que contiene `SIGA.slnx`, abrí tres terminales PowerShell. Para probar en iPhone, ejecutá `ipconfig` e ingresá la IPv4 de tu PC cuando se solicite. Usá casos ficticios en la base de demo.
+
+1. **API.** Ejecutá el comando y esperá a que escuche en el puerto 5188.
+
+   ```powershell
+   $baseDemo = "$PWD/.local/siga-demo-movil/siga.db"
+   $ip = Read-Host 'IPv4 de la PC'
+   dotnet run --project src/Siga.Api --launch-profile Siga.Api -- --Siga:DatabasePath "$baseDemo" --urls "http://127.0.0.1:5188;http://${ip}:5188"
+   ```
+
+2. **Blazor.** En otra terminal usá la misma ruta de base. Abrí `http://127.0.0.1:5186` e ingresá como `admin@siga.demo` con la contraseña de demo que aparece en el ingreso. Para trabajar solo con Web y API desde Visual Studio también podés abrir el perfil de solución **SIGA Web + API**.
+
+   ```powershell
+   $baseDemo = "$PWD/.local/siga-demo-movil/siga.db"
+   dotnet run --project src/Siga.Web --launch-profile "SIGA con API" -- --Siga:DatabasePath "$baseDemo" --Siga:DemoData true
+   ```
+
+3. **Expo en iPhone.** Usá la IPv4 del paso 1 y abrí el QR con la cámara del teléfono.
+
+   ```powershell
+   cd src/Siga.Mobile
+   npm.cmd ci
+   $ip = Read-Host 'Misma IPv4 de la PC'
+   $env:EXPO_PUBLIC_SIGA_API_URL = "http://${ip}:5188"
+   npm.cmd start -- --lan --port 8081
+   ```
+
+### Expo web en la misma PC
+
+Antes de arrancar la API, configurá `$env:Siga__ExpoWebOrigin = "http://localhost:8081"` y usá solo `--urls "http://127.0.0.1:5188"` en el paso 1. En la terminal de Expo ejecutá lo siguiente y abrí exactamente `http://localhost:8081`.
 
 ```powershell
-dotnet run --project tests/Siga.Checks
+cd src/Siga.Mobile
+npm.cmd ci
+$env:EXPO_PUBLIC_SIGA_API_URL = "http://127.0.0.1:5188"
+$env:CI = "1"
+npm.cmd run web -- --localhost --port 8081
 ```
 
-Para las HTTP, con Python disponible y la compilación Debug creada:
+
+## Pruebas locales
 
 ```powershell
+dotnet build SIGA.slnx -m:1 -p:UseSharedCompilation=false
+dotnet run --no-build --project tests/Siga.Checks
+python tests/verify_http.py --api-separada
 python tests/verify_http.py
 ```
 
-Las comprobaciones usan bases temporales y no modifican los registros de la demostración. La comprobación manual del navegador agregó un potrero identificado como ejemplo en la base de desarrollo.
+Las pruebas HTTP usan bases temporales y piden la contraseña de demo. Para automatizarlas, configurá `SIGA_TEST_DEMO_PASSWORD`.
 
-## Decisiones provisionales
-Los administradores de empresa editan este catálogo y los demás roles consultan los establecimientos asignados. Se pide motivo en una corrección. No se reutilizan nombres de establecimientos o potreros inactivos dentro del mismo padre. Se inactivan primero los hijos activos antes de inactivar el padre.
+Para la regresión de **Guardar jornada** con el campo de texto enfocado, cerrá las ejecuciones
+anteriores: la prueba usa los puertos locales 5237, 5238 y 5239 y crea su propia base temporal.
+Después de compilar en Debug, desde PowerShell:
 
-Estas decisiones organizan la primera demostración y se pueden ajustar cuando el cliente precise sus reglas. No se impuso exclusividad de campañas ni estructura de cultivos simultáneos.
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+$env:EXPO_PUBLIC_SIGA_API_URL = "http://127.0.0.1:5238"
+Push-Location src/Siga.Mobile
+npx expo export --platform web
+Pop-Location
+python tests/verify_jornada_browser.py
+Remove-Item Env:EXPO_PUBLIC_SIGA_API_URL
+```
 
-En campañas, por ahora edita el administrador de empresa; el resto consulta según sus asignaciones. Las fechas registran hechos ocurridos hasta hoy. Los nombres de campañas no se repiten dentro del mismo potrero, aunque estén cerradas. No se inactiva un potrero con campañas abiertas. Una campaña cerrada queda en consulta: falta acordar la reapertura y corrección de cierres con el cliente. Se adoptan kg totales como unidad explícita provisional, pendiente de confirmar; no se calculan rendimientos sobre toda el área del potrero ni se asignan superficies de cultivos simultáneos.
+La prueba apaga únicamente la API que inició ella misma, guarda con un clic mientras
+el campo está enfocado, lee el pendiente de almacenamiento local, recarga y reinicia
+la API para comprobar una sola jornada en el cuaderno. También prueba dos tareas y una
+jornada desde Campo, la recuperación de un recibo incompleto y la tarea/aviso de
+Cuaderno en dos cuentas de Expo web. El iPhone físico se verifica por separado.
 
-El nombre del responsable es un contacto descriptivo. No concede permisos: los permisos provienen de pertenencias y asignaciones de usuarios.
+Con los mismos requisitos de Playwright y la compilación en Debug, ejecutá
+`python tests/verify_cuaderno_browser.py` para verificar las secciones, filtros,
+horas de Uruguay, costos, permisos y enlaces del chat. Esta prueba crea su propia
+base temporal en los puertos 5237 y 5238; no necesita iniciar Expo.
 
-## Cómo seguir el código de campañas
+Con los mismos requisitos, `python tests/verify_gemini_demo.py` comprueba la demo IA con transporte simulado (no requiere clave ni consumo). Los pasos para una prueba real exclusivamente gratis están en [la guía del chat](docs/asistente.md#activar-para-una-prueba-real-exclusivamente-gratis-pendiente).
 
-1. `Models/Campana.cs` define los datos guardados, los formularios y sus validaciones. `DateOnly` representa una fecha sin hora y `decimal?` una cantidad que puede estar vacía.
-2. `Components/Pages/Campanas.razor` muestra las campañas con `foreach`. Sus variables controlan la búsqueda, el filtro y el formulario abierto. Los métodos `Guardar` y `Cerrar` responden a los botones.
-3. `Services/CampanasService.cs` comprueba permisos, fechas y versiones antes de guardar con Entity Framework. `partial` reparte la misma clase `CatalogoService` en dos archivos para ordenar su lectura.
-4. `Data/ApplicationDbContext.cs` declara la tabla y `Data/Migrations` contiene el cambio que la agrega sin borrar los registros anteriores.
-5. `wwwroot/campanas.css` determina la apariencia. Las comprobaciones de negocio siguen en C#, aunque alguien use la API sin pasar por el formulario.
+Para la ayuda de uso y el resumen contextual: `python tests/verify_chat_ayuda.py` con las mismas dependencias y Expo web exportado; no requiere clave real.
 
-El recorrido para explicar en la defensa es: **botón → método del componente → servicio → validaciones y guardado → lista actualizada**. El cierre y su historial se guardan juntos; si falla la operación, no queda un cierre parcial.
+Para comprobar la edición de potreros, las tarjetas de observación y el panel
+de chat en pantallas angostas o bajas, ejecutá `python tests/verify_web_pulido.py`
+después de compilar y preparar Playwright. Usa una base temporal y los mismos
+puertos locales de la prueba del Cuaderno; no necesita clave ni Expo.
 
-## Referencias de implementación
-La autenticación usa ASP.NET Core Identity y los datos usan Entity Framework Core.
-Documentación oficial consultada: [Blazor y autenticación](https://learn.microsoft.com/en-us/aspnet/core/blazor/security/?view=aspnetcore-10.0), [contextos de EF Core](https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/), [control de concurrencia](https://learn.microsoft.com/en-us/ef/core/saving/concurrency) y [proveedor SQLite](https://learn.microsoft.com/en-us/ef/core/providers/sqlite/).
+## Demostración online
 
+- Web: https://siga-demo-k3tn.onrender.com/
+- API: misma dirección HTTPS, con rutas `/api/`.
+- [Comprobación de arranque](https://siga-demo-k3tn.onrender.com/healthz).
+- Un servicio Render Free ejecuta Web y API y los conecta con PostgreSQL en
+  Supabase Free. La demo usa datos ficticios y no depende de la PC para
+  atender solicitudes. SQLite y el ZIP local siguen independientes.
+- Cuentas: `admin@siga.example`, `tecnico@siga.example`,
+  `sur@siga.example`, `operario@siga.example`. Las claves son privadas y
+  distintas de las de la demo local.
 
-## Diseño del 4 de noviembre de 2026
-La interfaz adopta una estética de cuaderno de campo, con navegación superior, colores de tierra e ilustración de surcos. Los potreros se seleccionan desde un esquema para consultar una ficha lateral, y la vista de lista continúa disponible. El esquema no tiene escala ni representa límites geográficos reales.
+Para utilizar Expo Go con la API online, desde la raíz del repositorio:
+
+```powershell
+cd src/Siga.Mobile
+npm.cmd ci
+$env:EXPO_PUBLIC_SIGA_API_URL = "https://siga-demo-k3tn.onrender.com"
+npm.cmd start -- --lan
+```
+
+Escaneá el QR en la misma Wi-Fi para cargar la app. Una vez cargada, la app
+puede consultar la API con datos móviles. No es necesario iniciar Web ni API
+localmente. Para una nueva sesión de Expo Go, Metro debe estar disponible.
+
+Render puede suspenderse por inactividad y vuelve a arrancar al recibir una
+solicitud; esperá aproximadamente un minuto. Si Supabase se pausa por falta
+de uso, reactivá el mismo proyecto desde su panel. No crees otro servicio
+ni otra base. La configuración y los registros quedan guardados.
+
+El [procedimiento Render + Supabase](docs/render-supabase.md) recoge el
+despliegue verificado, TLS, Gemini y los pasos pendientes de cierre.

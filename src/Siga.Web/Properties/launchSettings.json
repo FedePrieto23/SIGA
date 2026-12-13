@@ -1,10 +1,22 @@
 {
   "profiles": {
+    "SIGA con API": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "http://127.0.0.1:5186",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Siga__ApiUrl": "http://127.0.0.1:5188"
+      },
+      "launchUrl": "Account/Login"
+    },
     "SIGA": {
       "commandName": "Project",
       "launchBrowser": false,
       "applicationUrl": "http://127.0.0.1:5186",
-      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" }
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
     }
   }
 }

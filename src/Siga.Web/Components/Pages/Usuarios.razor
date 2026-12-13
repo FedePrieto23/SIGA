@@ -6,31 +6,183 @@
 @inject AuthenticationStateProvider Auth
 <PageTitle>Accesos de empresa · SIGA</PageTitle>
 <a class="breadcrumb" href="@($"/empresas/{Id}")">← Volver a la empresa</a>
-<p class="eyebrow">QUIÉNES TRABAJAN EN CADA LUGAR</p><h1>Personas y accesos<span class="heading-period">.</span></h1>
-@if(error is not null){<p class="message error" role="alert">@error</p>}
-@if(mensaje is not null){<p class="message success" role="status">@mensaje</p>}
-@if(miembros is not null){
+<p class="eyebrow">QUIÉNES TRABAJAN EN CADA LUGAR</p>
+<h1>Personas y accesos<span class="heading-period">.</span></h1>
+@if(error is not null)
+{
+    <p class="message error" role="alert">@error</p>
+}
+@if(mensaje is not null)
+{
+    <p class="message success" role="status">@mensaje</p>
+}
+@if(miembros is not null)
+{
     <p>Administración organiza el territorio y los accesos. Agronomía gestiona campañas, intervenciones y resultados en sus campos asignados. Operarios registran observaciones y sus jornadas; contratistas, sus tareas asignadas. Los costos quedan en administración y agronomía.</p>
     <button class="button" @onclick="Nuevo">+ Agregar persona</button>
-    @if(formulario){<section class="panel form-panel"><h2>@(editando?"Cambiar acceso":"Agregar acceso")</h2><EditForm Model="input" OnValidSubmit="Guardar" FormName="miembro"><DataAnnotationsValidator/><ValidationSummary/>
-        <label>Correo de la cuenta<InputText @bind-Value="input.Email" readonly="@editando" /></label>
-        @if(!editando){<label>Clave inicial, solo si es una cuenta nueva<InputText @bind-Value="input.ClaveInicial" type="password" autocomplete="new-password" /></label><p class="field-help">Una cuenta existente conserva su contraseña. Para una nueva, usá al menos 10 caracteres con mayúsculas, minúsculas, número y símbolo. La demostración no envía correos de verificación.</p>}
-        <label>Rol<InputSelect @bind-Value="input.Rol">@foreach(var rol in Enum.GetValues<RolEmpresa>()){<option value="@rol">@rol</option>}</InputSelect></label>
-        <label class="checkbox"><InputCheckbox @bind-Value="input.Activa" /> Acceso activo a esta empresa</label>
-        <fieldset><legend>Establecimientos asignados</legend><p class="field-help">Administración accede a toda su empresa; los demás roles, solo a los establecimientos marcados.</p>@foreach(var e in establecimientos){<label class="checkbox"><input type="checkbox" checked="@input.Establecimientos.Contains(e.Id)" @onchange="args=>Asignar(e.Id,args.Value is true)" /> @e.Nombre @(!e.Activo?"· Inactivo":"")</label>}</fieldset>
-        <label>Motivo del alta o cambio<InputTextArea @bind-Value="input.Motivo" rows="2" /></label>
-        <div class="form-actions"><button type="submit" class="button" disabled="@ocupado">Guardar acceso</button><button type="button" class="button secondary" @onclick="()=>formulario=false">Cancelar</button></div>
-    </EditForm></section>}
-    <section class="panel"><div class="table-wrap"><table><thead><tr><th>Persona</th><th>Rol</th><th>Establecimientos</th><th>Acceso</th><th></th></tr></thead><tbody>@foreach(var m in miembros){<tr><td>@m.Email</td><td>@m.Rol</td><td>@(m.Rol==RolEmpresa.Administrador?"Toda la empresa":string.Join(", ",establecimientos.Where(e=>m.Establecimientos.Contains(e.Id)).Select(e=>e.Nombre)))</td><td>@(m.Activa?"Activo":"Deshabilitado")</td><td><button class="text-button" @onclick="()=>Editar(m)">Editar acceso</button></td></tr>}</tbody></table></div></section>
+    @if(formulario)
+    {
+        <section class="panel form-panel">
+            <h2>@(editando?"Cambiar acceso":"Agregar acceso")</h2>
+            <EditForm Model="input" OnValidSubmit="Guardar" FormName="miembro">
+                <DataAnnotationsValidator/>
+                <ValidationSummary/>
+                <label>Correo de la cuenta
+                    <InputText @bind-Value="input.Email" readonly="@editando" />
+                </label>
+                @if(!editando)
+                {
+                    <label>Clave inicial, solo si es una cuenta nueva
+                        <InputText @bind-Value="input.ClaveInicial" type="password" autocomplete="new-password" />
+                    </label>
+                    <p class="field-help">Una cuenta existente conserva su contraseña. Para una nueva, usá al menos 10 caracteres con mayúsculas, minúsculas, número y símbolo. La demostración no envía correos de verificación.</p>
+                }
+                <label>Rol
+                    <InputSelect @bind-Value="input.Rol">
+                        @foreach(var rol in Enum.GetValues<RolEmpresa>())
+                        {
+                            <option value="@rol">@rol</option>
+                        }
+                    </InputSelect>
+                </label>
+                <label class="checkbox">
+                    <InputCheckbox @bind-Value="input.Activa" /> Acceso activo a esta empresa
+                </label>
+                <fieldset><legend>Establecimientos asignados</legend>
+                    <p class="field-help">Administración accede a toda su empresa; los demás roles, solo a los establecimientos marcados.</p>
+                    @foreach(var e in establecimientos)
+                    {
+                        <label class="checkbox">
+                            <input type="checkbox" checked="@input.Establecimientos.Contains(e.Id)" @onchange="args=>Asignar(e.Id,args.Value is true)" /> @e.Nombre @(!e.Activo?"· Inactivo":"")
+                        </label>
+                    }
+                </fieldset>
+                <label>Motivo del alta o cambio
+                    <InputTextArea @bind-Value="input.Motivo" rows="2" />
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="button" disabled="@ocupado">Guardar acceso</button>
+                    <button type="button" class="button secondary" @onclick="()=>formulario=false">Cancelar</button>
+                </div>
+            </EditForm>
+        </section>
+    }
+    <section class="panel">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Persona</th>
+                        <th>Rol</th>
+                        <th>Establecimientos</th>
+                        <th>Acceso</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach(var m in miembros)
+                    {
+                        <tr>
+                            <td>@m.Email</td>
+                            <td>@m.Rol</td>
+                            <td>@(m.Rol==RolEmpresa.Administrador?"Toda la empresa":string.Join(", ",establecimientos.Where(e=>m.Establecimientos.Contains(e.Id)).Select(e=>e.Nombre)))</td>
+                            <td>@(m.Activa?"Activo":"Deshabilitado")</td>
+                            <td><button class="text-button" @onclick="()=>Editar(m)">Editar acceso</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
 }
-@code {
-    [Parameter]public int Id{get;set;}
-    private ClaimsPrincipal actor=new();private List<MiembroVista>? miembros;private List<EstablecimientoVista> establecimientos=[];
-    private MiembroInput input=new();private bool formulario,editando,ocupado;private string? error,mensaje;
-    protected override async Task OnParametersSetAsync(){actor=(await Auth.GetAuthenticationStateAsync()).User;miembros=null;formulario=false;await Cargar();}
-    private async Task Cargar(){try{miembros=await UsuariosServicio.Miembros(actor,Id);establecimientos=await Catalogo.Establecimientos(actor,Id);}catch(ReglaException e){error=e.Message;}}
-    private void Nuevo(){input=new();formulario=true;editando=false;error=null;mensaje=null;}
-    private void Editar(MiembroVista m){input=new(){Email=m.Email,Rol=m.Rol,Activa=m.Activa,Version=m.Version,Establecimientos=m.Establecimientos.ToList()};formulario=true;editando=true;error=null;mensaje=null;}
-    private void Asignar(int id,bool valor){if(valor&&!input.Establecimientos.Contains(id))input.Establecimientos.Add(id);else if(!valor)input.Establecimientos.Remove(id);}
-    private async Task Guardar(){if(ocupado)return;ocupado=true;error=null;try{await UsuariosServicio.Guardar(actor,Id,input);input.ClaveInicial="";formulario=false;await Cargar();mensaje="Acceso guardado con historial del cambio.";}catch(ReglaException e){error=e.Message;}catch(Microsoft.EntityFrameworkCore.DbUpdateException){error="Los accesos cambiaron. Recargá antes de guardar.";}finally{ocupado=false;}}
+
+@code
+{
+    [Parameter]
+    public int Id
+    {
+        get; set;
+    }
+    private ClaimsPrincipal actor = new();
+
+    private List<MiembroVista>? miembros;
+
+    private List<EstablecimientoVista> establecimientos = [];
+    private MiembroInput input = new();
+
+    private bool formulario, editando, ocupado;
+
+    private string? error, mensaje;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        actor = (await Auth.GetAuthenticationStateAsync()).User;
+        miembros = null;
+        formulario = false;
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        try
+        {
+            miembros = await UsuariosServicio.Miembros(actor, Id);
+            establecimientos = await Catalogo.Establecimientos(actor, Id);
+        }
+        catch (ReglaException e) { error = e.Message; }
+    }
+
+    private void Nuevo()
+    {
+        input = new();
+        formulario = true;
+        editando = false;
+        error = null;
+        mensaje = null;
+    }
+
+    private void Editar(MiembroVista m)
+    {
+        input = new()
+        {
+            Email = m.Email,
+            Rol = m.Rol,
+            Activa = m.Activa,
+            Version = m.Version,
+            Establecimientos = m.Establecimientos.ToList()
+        };
+        formulario = true;
+        editando = true;
+        error = null;
+        mensaje = null;
+    }
+
+    private void Asignar(int id, bool valor)
+    {
+        if (valor && !input.Establecimientos.Contains(id))
+            input.Establecimientos.Add(id);
+        else if (!valor)
+            input.Establecimientos.Remove(id);
+    }
+
+    private async Task Guardar()
+    {
+        if (ocupado)
+            return;
+
+        ocupado = true;
+        error = null;
+
+        try
+        {
+            await UsuariosServicio.Guardar(actor, Id, input);
+            input.ClaveInicial = "";
+            formulario = false;
+            await Cargar();
+            mensaje = "Acceso guardado con historial del cambio.";
+        }
+        catch (ReglaException e) { error = e.Message; }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException) { error = "Los accesos cambiaron. Recargá antes de guardar."; }
+        finally { ocupado = false; }
+    }
 }

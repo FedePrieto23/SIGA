@@ -1,0 +1,376 @@
+@rendermode InteractiveServer
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<button type="button" class="siga-chat-boton" aria-label="@(abierto ? "Cerrar chat" : "Chat SIGA")"
+        aria-expanded="@abierto.ToString().ToLowerInvariant()" disabled="@(!listo)" aria-busy="@((!listo).ToString().ToLowerInvariant())" @onclick="Alternar">
+    <span aria-hidden="true">◌</span> @(!listo ? "Cargando chat…" : abierto ? "Cerrar chat" : "Chat SIGA")
+</button>
+@if (abierto)
+{
+    <aside class="siga-chat-panel" aria-label="Chat de SIGA">
+        <header class="siga-chat-cabecera">
+            <div>
+                <strong>Chat SIGA</strong>
+                <small>Ayuda y consultas de tus registros</small>
+            </div>
+            <button type="button" class="text-button" aria-label="Cerrar panel de chat" @onclick="Alternar">✕</button>
+        </header>
+        <div class="siga-chat-estado">
+            @if (cargandoContexto)
+            {
+                <small role="status">Cargando el contexto de SIGA…</small>
+            }
+            else if (geminiDisponible)
+            {
+                <label class="checkbox" title="Usá solamente consultas y datos ficticios de la demo.">
+                    <input type="checkbox" @bind="demoIA" disabled="@ocupado" /> Consulta ficticia · usar Gemini
+                </label>
+                <small role="status">@(demoIA ? "Gemini activo" : "Reglas")</small>
+            }
+            else
+            {
+                <small role="status" title="Análisis de fotos no disponible.">Gemini desactivado · búsqueda por reglas</small>
+            }
+        </div>
+        <details class="siga-chat-opciones">
+            <summary>Filtros y atajos</summary>
+            <div class="siga-chat-contexto">
+                <label for="chat-potrero">Potrero de referencia (opcional)</label>
+                <select id="chat-potrero" disabled="@cargandoContexto" @bind="seleccion">
+                    <option value="">Usar el potrero de la página</option>
+                    @foreach (var potrero in potreros)
+                    {
+                        <option value="@potrero.Id">@potrero.Nombre · @potrero.Establecimiento · @potrero.Empresa</option>
+                    }
+                </select>
+                <div class="siga-chat-sugerencias">
+                    <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Qué tareas me quedan?")'>Mis tareas</button>
+                    <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Qué observaciones hay en este potrero?")'>Observaciones</button>
+                    <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("Resumime este potrero")'>Resumen del potrero</button>
+                    <button type="button" disabled="@(ocupado || cargandoContexto)" @onclick='() => Consultar("¿Cómo asigno una tarea?")'>Ayuda</button>
+                </div>
+            </div>
+        </details>
+        <div class="siga-chat-mensajes" role="log" aria-live="polite" @ref="historialElemento">
+            <p class="siga-chat-respuesta">Preguntame cómo usar SIGA, pedime un resumen del potrero actual o consultá tareas y observaciones.</p>
+            @foreach (var mensaje in mensajes)
+            {
+                <div class="siga-chat-pregunta">@mensaje.Pregunta</div>
+                <div class="siga-chat-respuesta">
+                    <p>@mensaje.Respuesta.Texto</p>
+                    <small>@(mensaje.Respuesta.Modo == "gemini" ? "Interpretación: Gemini · resultados verificados por SIGA" : "Búsqueda por reglas de SIGA")</small>
+                    @foreach (var fuente in mensaje.Respuesta.Fuentes)
+                    {
+                        <div class="siga-chat-fuente">
+                            <strong>@fuente.Titulo</strong>
+                            <span>@fuente.Detalle</span>
+                            @if (fuente.Registrada is not null)
+                            {
+                                <span>Registrada: @fuente.Registrada (Uruguay)</span>
+                                <span>Recibida por SIGA: @fuente.Recibida (Uruguay)</span>
+                            }
+                            @if (fuente.Registrada is null)
+                            {
+                                <a href="@fuente.Ruta" @onclick="() => VerFuente(fuente)" @onclick:preventDefault>@(fuente.Etiqueta ?? "Ver cuaderno") ↗</a>
+                            }
+                            else
+                            {
+                                <a href="@fuente.Ruta" @onclick="() => VerObservacion(fuente.Ruta)" @onclick:preventDefault>Ver observación ↗</a>
+                            }
+                            @foreach (var fotoId in fuente.FotosDemo ?? [])
+                            {
+                                <div class="siga-chat-foto">
+                                    <small>Imagen ficticia de demo</small>
+                                    <button type="button" class="button secondary" disabled="@ocupado" @onclick="() => AnalizarFoto(fotoId)">Analizar foto</button>
+                                    @if (fotoEnCurso == fotoId || fotos.ContainsKey(fotoId))
+                                    {
+                                        <img src="@($"/api/fotos/{fotoId}")" alt="Imagen original de demo" loading="lazy" />
+                                    }
+                                    @if (fotos.TryGetValue(fotoId, out var resultado))
+                                    {
+                                        <p role="status">@resultado.Mensaje</p>
+                                        @if (resultado.Analisis is not null)
+                                        {
+                                            <p><b>Qué se ve:</b> @resultado.Analisis.QueSeVe</p>
+                                            <p><b>Qué no se puede concluir:</b> @resultado.Analisis.Limites</p>
+                                            <p><b>Qué revisar:</b> @resultado.Analisis.Revisar</p>
+                                        }
+                                    }
+                                    else if (fotoEnCurso == fotoId)
+                                    {
+                                        <p role="status">Consultando la imagen de demo…</p>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (mensaje.Pendientes is { Count: > 0 })
+                    {
+                        <div class="siga-chat-fuente">
+                            <strong>Cola de este navegador al consultar</strong>
+                            @foreach (var p in mensaje.Pendientes)
+                            {
+                                <div class="siga-chat-fuente">
+                                    <strong>Pendiente · @p.Descripcion</strong>
+                                    <span>@p.Potrero · @p.Campana</span>
+                                    <span>Registrada: @p.Registrada (Uruguay)</span>
+                                    <span>@(mensaje.Respuesta.Recibidas?.Contains(p.Id) == true
+                                        ? "SIGA recibió este identificador. La cola local aún espera confirmación."
+                                        : "Recepción por SIGA sin confirmar.")</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            @if (ocupado)
+            {
+                <p class="siga-chat-respuesta">Consultando SIGA…</p>
+            }
+        </div>
+        <form class="siga-chat-form" @onsubmit="Enviar" @onsubmit:preventDefault>
+            <input aria-label="Escribí tu pregunta" placeholder="Escribí tu pregunta…" maxlength="300" @bind="pregunta" @bind:event="oninput" />
+            <button type="submit" class="button" disabled="@(ocupado || cargandoContexto || string.IsNullOrWhiteSpace(pregunta))">Enviar</button>
+        </form>
+        @if (error is not null)
+        {
+            <p class="siga-chat-error" role="alert">@error</p>
+        }
+    </aside>
+}
+
+@code
+{
+    [Parameter] public string CuentaId { get; set; } = "";
+    private void VerObservacion(string ruta)
+    {
+        var partes = ruta.Split('#', 2);
+        if (partes.Length == 2 && partes[1].StartsWith("observacion-") &&
+            int.TryParse(partes[1]["observacion-".Length..], out var id))
+        {
+            Nav.NavigateTo($"{partes[0]}?observacion={id}&visita={Guid.NewGuid():N}#{partes[1]}");
+        }
+        else
+        {
+            Nav.NavigateTo(ruta);
+        }
+    }
+
+    private void VerFuente(FuenteChat fuente)
+    {
+        var ruta = fuente.Ruta;
+
+        if (ruta.StartsWith("/campanas/") && ruta.Contains("?seccion="))
+            Nav.NavigateTo(ruta + $"&visita={Guid.NewGuid():N}");
+        else
+            Nav.NavigateTo(ruta, forceLoad: ruta is "/mapa/" or "/campo/");
+    }
+
+    private bool listo, abierto, ocupado, demoIA, geminiDisponible, cargandoContexto, desplazarMensajes;
+    private ElementReference historialElemento;
+    private int? fotoEnCurso;
+    private Dictionary<int, FotoEstado> fotos = [];
+    private string pregunta = "", seleccion = "";
+    private string? error;
+    private List<PotreroChat> potreros = [];
+    private List<Mensaje> mensajes = [];
+
+    private sealed record PendienteChat(Guid Id, string Descripcion, string Campana, string? Potrero, string Registrada);
+
+    private sealed record ConsultaLocal(RespuestaChat Respuesta, List<PendienteChat> Pendientes);
+
+    private sealed record Mensaje(string Pregunta, RespuestaChat Respuesta, List<PendienteChat>? Pendientes = null);
+
+    private sealed record FotoEstado(AnalisisVisualChat? Analisis, string Mensaje);
+
+    private sealed record EstadoChat(bool Abierto, string Seleccion, List<Mensaje> Mensajes, Dictionary<int, FotoEstado>? Fotos = null);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            if (abierto && desplazarMensajes)
+            {
+                desplazarMensajes = false;
+
+                try
+                {
+                    await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+                    await modulo.InvokeVoidAsync("mostrarUltimoMensaje", historialElemento);
+                }
+                catch (JSDisconnectedException)
+                {
+                    desplazarMensajes = true;
+                }
+            }
+
+            return;
+        }
+
+        try
+        {
+            if (string.IsNullOrEmpty(CuentaId))
+                return;
+
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            var estado = await modulo.InvokeAsync<EstadoChat?>("cargarHistorial", CuentaId);
+
+            if (estado is null)
+                return;
+
+            abierto = estado.Abierto;
+            seleccion = estado.Seleccion;
+            mensajes = estado.Mensajes;
+            fotos = estado.Fotos ?? [];
+
+            if (abierto)
+                await ActualizarContexto(modulo);
+        }
+        catch (JSException)
+        {
+            error = "No se pudo recuperar el contexto del chat. Podés volver a intentarlo.";
+        }
+        finally
+        {
+            listo = true;
+            desplazarMensajes = abierto;
+            StateHasChanged();
+        }
+    }
+
+    private async Task GuardarHistorial(IJSObjectReference modulo)
+    {
+        try
+        {
+            await modulo.InvokeVoidAsync("guardarHistorial", CuentaId,
+                new EstadoChat(abierto, seleccion, mensajes.TakeLast(30).ToList(), fotos));
+        }
+        catch (JSException)
+        {
+
+        }
+    }
+
+    private async Task Alternar()
+    {
+        if (!listo)
+            return;
+
+        abierto = !abierto;
+        desplazarMensajes = abierto;
+        cargandoContexto = abierto;
+        StateHasChanged();
+
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            await GuardarHistorial(modulo);
+
+            if (abierto)
+                await ActualizarContexto(modulo);
+
+            error = null;
+        }
+        catch (JSException)
+        {
+            error = "No se pudo cargar el directorio. Revisá la conexión.";
+        }
+        finally
+        {
+            cargandoContexto = false;
+        }
+    }
+
+    private async Task ActualizarContexto(IJSObjectReference modulo)
+    {
+        cargandoContexto = true;
+        StateHasChanged();
+
+        try
+        {
+            potreros = await modulo.InvokeAsync<List<PotreroChat>>("potrerosChat");
+            var estado = await modulo.InvokeAsync<EstadoGeminiChat>("estadoGemini");
+            geminiDisponible = estado.Disponible;
+
+            if (!geminiDisponible)
+                demoIA = false;
+        }
+        finally
+        {
+            cargandoContexto = false;
+        }
+    }
+
+    private async Task AnalizarFoto(int id)
+    {
+        if (ocupado)
+            return;
+
+        ocupado = true;
+        fotoEnCurso = id;
+        error = null;
+
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            var resultado = await modulo.InvokeAsync<FotoAnalizadaChat>("analizarFoto", id);
+            fotos[id] = new(resultado.Analisis, resultado.Mensaje);
+            await GuardarHistorial(modulo);
+        }
+        catch (JSException)
+        {
+            error = "No se pudo abrir esa imagen de demo. Revisá la conexión y tus accesos.";
+        }
+        finally
+        {
+            fotoEnCurso = null;
+            ocupado = false;
+        }
+    }
+
+    private Task Enviar() => Consultar(pregunta);
+
+    private async Task Consultar(string texto)
+    {
+        if (ocupado || cargandoContexto || string.IsNullOrWhiteSpace(texto))
+            return;
+
+        ocupado = true;
+        error = null;
+
+        try
+        {
+            var partes = new Uri(Nav.Uri).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            int? potrero = int.TryParse(seleccion, out var elegido) ? elegido : null;
+            int? campana = null;
+
+            if (potrero is null && partes.Length >= 2 && int.TryParse(partes[1], out var id))
+            {
+                if (partes[0] == "potreros")
+                    potrero = id;
+                else if (partes[0] == "campanas")
+                    campana = id;
+            }
+
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            var consulta = await modulo.InvokeAsync<ConsultaLocal>("consultarChat", texto, potrero, campana, !string.IsNullOrEmpty(seleccion), CuentaId, demoIA && geminiDisponible);
+            mensajes.Add(new(texto, consulta.Respuesta, consulta.Pendientes));
+            desplazarMensajes = true;
+
+            if (mensajes.Count > 30)
+                mensajes.RemoveAt(0);
+
+            await GuardarHistorial(modulo);
+            pregunta = "";
+        }
+        catch (JSException)
+        {
+            error = "No se pudo consultar SIGA. Revisá la conexión y tus accesos.";
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+}

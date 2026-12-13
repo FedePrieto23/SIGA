@@ -5,13 +5,23 @@
 @inject AuthenticationStateProvider Auth
 
 <PageTitle>Campañas · SIGA</PageTitle>
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
-@if (mensaje is not null) { <p class="message success" role="status">@mensaje</p> }
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
+}
+@if (mensaje is not null)
+{
+    <p class="message success" role="status">@mensaje</p>
+}
 @if (potrero is not null && establecimiento is not null && empresa is not null)
 {
     <a class="breadcrumb" href="@($"/establecimientos/{establecimiento.Id}")">← @establecimiento.Nombre · Volver a los potreros</a>
     <section class="campaign-heading">
-        <div><p class="eyebrow">EL TIEMPO DEL CULTIVO / P — @potrero.Id.ToString("00")</p><h1>Las campañas<br />de @potrero.Nombre<span class="heading-period">.</span></h1><p class="muted">El mismo lugar. Una historia distinta en cada ciclo.</p></div>
+        <div>
+            <p class="eyebrow">EL TIEMPO DEL CULTIVO / P — @potrero.Id.ToString("00")</p>
+            <h1>Las campañas<br />de @potrero.Nombre<span class="heading-period">.</span></h1>
+            <p class="muted">El mismo lugar. Una historia distinta en cada ciclo.</p>
+        </div>
         <div class="season-mark" aria-hidden="true"><span>ABRIR</span><b>✳</b><span>CUIDAR · CERRAR</span></div>
     </section>
     <div class="campaign-summary" aria-label="Resumen de campañas">
@@ -20,66 +30,151 @@
         <div><strong>@potrero.SuperficieHectareas.ToString("N2") <small>ha</small></strong><span>superficie del potrero</span></div>
     </div>
     <div class="toolbar">
-        <div class="campaign-filters"><label>Buscar campaña o cultivo<input type="search" @bind="busqueda" @bind:event="oninput" placeholder="Ej.: soja, verano…" /></label>
-        <label>Mostrar<select @bind="filtro"><option value="Todas">Todas las campañas</option><option value="Abiertas">Abiertas</option><option value="Cerradas">Cerradas</option></select></label></div>
-        @if (PuedeModificar) { <button class="button" @onclick="Nueva">+ Abrir campaña</button> }
+        <div class="campaign-filters">
+            <label>Buscar campaña o cultivo
+                <input type="search" @bind="busqueda" @bind:event="oninput" placeholder="Ej.: soja, verano…" />
+            </label>
+            <label>Mostrar
+                <select @bind="filtro">
+                    <option value="Todas">Todas las campañas</option>
+                    <option value="Abiertas">Abiertas</option>
+                    <option value="Cerradas">Cerradas</option>
+                </select>
+            </label>
+        </div>
+        @if (PuedeModificar)
+        {
+            <button class="button" @onclick="Nueva">+ Abrir campaña</button>
+        }
     </div>
-    @if (!gestionaCampanas) { <p class="field-help">La apertura y el cierre corresponden a administración o agronomía. Entrá al cuaderno para consultar o registrar el trabajo autorizado.</p> }
+    @if (!gestionaCampanas)
+    {
+        <p class="field-help">La apertura y el cierre corresponden a administración o agronomía. Entrá al cuaderno para consultar o registrar el trabajo autorizado.</p>
+    }
     @if (formulario)
     {
-        <section class="panel form-panel"><p class="eyebrow">UN NUEVO CICLO EN EL CUADERNO</p><h2>@(editandoId.HasValue ? "Corregir campaña" : "Abrir campaña")</h2>
+        <section class="panel form-panel">
+            <p class="eyebrow">UN NUEVO CICLO EN EL CUADERNO</p>
+            <h2>@(editandoId.HasValue ? "Corregir campaña" : "Abrir campaña")</h2>
             <p class="field-help">La apertura puede incluir preparación del terreno: no implica que ya se haya sembrado.</p>
-            <EditForm Model="input" OnValidSubmit="Guardar" FormName="campana"><DataAnnotationsValidator /><ValidationSummary />
-                <div class="form-grid"><label>Nombre de la campaña<InputText @bind-Value="input.Nombre" placeholder="Ej.: Soja · verano 2026/27" /></label><label>Cultivo<InputText @bind-Value="input.Cultivo" placeholder="Ej.: Soja" /></label></div>
-                <label>Fecha de apertura<InputDate @bind-Value="input.FechaInicio" max="@Hoy" /></label>
-                @if (editandoId.HasValue) { <label>Motivo de la corrección<InputTextArea @bind-Value="input.Motivo" rows="2" /></label> }
-                <div class="form-actions"><button type="submit" class="button" disabled="@ocupado">@(editandoId.HasValue ? "Guardar corrección" : "Confirmar apertura")</button><button type="button" class="button secondary" disabled="@ocupado" @onclick="Cancelar">Cancelar</button></div>
+            <EditForm Model="input" OnValidSubmit="Guardar" FormName="campana">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="form-grid">
+                    <label>Nombre de la campaña
+                        <InputText @bind-Value="input.Nombre" placeholder="Ej.: Soja · verano 2026/27" />
+                    </label>
+                    <label>Cultivo
+                        <InputText @bind-Value="input.Cultivo" placeholder="Ej.: Soja" />
+                    </label>
+                </div>
+                <label>Fecha de apertura
+                    <InputDate @bind-Value="input.FechaInicio" max="@Hoy" />
+                </label>
+                @if (editandoId.HasValue)
+                {
+                    <label>Motivo de la corrección
+                        <InputTextArea @bind-Value="input.Motivo" rows="2" />
+                    </label>
+                }
+                <div class="form-actions">
+                    <button type="submit" class="button" disabled="@ocupado">@(editandoId.HasValue ? "Guardar corrección" : "Confirmar apertura")</button>
+                    <button type="button" class="button secondary" disabled="@ocupado" @onclick="Cancelar">Cancelar</button>
+                </div>
             </EditForm>
         </section>
     }
     @if (cerrando is not null)
     {
-        <section class="panel form-panel closure-panel"><p class="eyebrow">DEJAR CONSTANCIA DEL RESULTADO</p><h2>Cerrar @cerrando.Nombre</h2>
+        <section class="panel form-panel closure-panel">
+            <p class="eyebrow">DEJAR CONSTANCIA DEL RESULTADO</p>
+            <h2>Cerrar @cerrando.Nombre</h2>
             <p>El cierre conserva la campaña y su historia. Revisá los datos antes de confirmar: esta versión no permite reabrir ni corregir una campaña cerrada.</p>
-            <EditForm Model="cierre" OnValidSubmit="Cerrar" FormName="cierre-campana"><DataAnnotationsValidator /><ValidationSummary />
-                <div class="form-grid"><label>Fecha de cierre<InputDate @bind-Value="cierre.FechaCierre" min="@cerrando.FechaInicio.ToString("yyyy-MM-dd")" max="@Hoy" /></label>
-                <label>Resultado<InputSelect @bind-Value="cierre.Resultado"><option value="Cosecha">Cosecha</option><option value="Pérdida">Pérdida sin cosecha</option><option value="Otro">Otro motivo</option></InputSelect></label></div>
-                <label>Producción total (kg)<InputNumber @bind-Value="cierre.ProduccionKg" min="0" step="0.01" /></label>
+            <EditForm Model="cierre" OnValidSubmit="Cerrar" FormName="cierre-campana">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="form-grid">
+                    <label>Fecha de cierre
+                        <InputDate @bind-Value="cierre.FechaCierre" min="@cerrando.FechaInicio.ToString("yyyy-MM-dd")" max="@Hoy" />
+                    </label>
+                    <label>Resultado
+                        <InputSelect @bind-Value="cierre.Resultado">
+                            <option value="Cosecha">Cosecha</option>
+                            <option value="Pérdida">Pérdida sin cosecha</option>
+                            <option value="Otro">Otro motivo</option>
+                        </InputSelect>
+                    </label>
+                </div>
+                <label>Producción total (kg)
+                    <InputNumber @bind-Value="cierre.ProduccionKg" min="0" step="0.01" />
+                </label>
                 <p class="field-help">Ingresá kilogramos totales, no rendimiento por hectárea. Para pérdida sin cosecha dejá cero o vacío. Para otro motivo la cantidad es opcional.</p>
-                <label>Motivo y observaciones del cierre<InputTextArea @bind-Value="cierre.Motivo" rows="3" /></label>
-                <div class="form-actions"><button type="submit" class="button" disabled="@ocupado">Confirmar cierre</button><button type="button" class="button secondary" disabled="@ocupado" @onclick="Cancelar">Cancelar</button></div>
+                <label>Motivo y observaciones del cierre
+                    <InputTextArea @bind-Value="cierre.Motivo" rows="3" />
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="button" disabled="@ocupado">Confirmar cierre</button>
+                    <button type="button" class="button secondary" disabled="@ocupado" @onclick="Cancelar">Cancelar</button>
+                </div>
             </EditForm>
         </section>
     }
     <section class="campaign-register" aria-label="Registro de campañas">
-        <div class="panel-heading"><h2>El registro de ciclos</h2><span class="muted">@Visibles.Count de @campanas.Count</span></div>
+        <div class="panel-heading">
+            <h2>El registro de ciclos</h2><span class="muted">@Visibles.Count de @campanas.Count</span>
+        </div>
         @if (Visibles.Count == 0)
         {
-            <div class="empty-state"><h3>@(campanas.Count == 0 ? "El primer ciclo empieza acá." : "No encontramos campañas con esos filtros.")</h3><p>@(campanas.Count == 0 ? "Abrí una campaña para registrar el cultivo y seguir su recorrido." : "Probá otro nombre, cultivo o estado.")</p></div>
+            <div class="empty-state">
+                <h3>@(campanas.Count == 0 ? "El primer ciclo empieza acá." : "No encontramos campañas con esos filtros.")</h3>
+                <p>@(campanas.Count == 0 ? "Abrí una campaña para registrar el cultivo y seguir su recorrido." : "Probá otro nombre, cultivo o estado.")</p>
+            </div>
         }
         @foreach (var c in Visibles)
         {
             <article class="season-entry @(c.FechaCierre.HasValue ? "season-closed" : "")" @key="c.Version">
                 <div class="season-date"><span>APERTURA</span><strong>@c.FechaInicio.ToString("dd")</strong><span>@c.FechaInicio.ToString("MMM yyyy", CultureInfo.GetCultureInfo("es-UY"))</span></div>
-                <div class="season-content"><div class="season-title"><div><p class="eyebrow">@c.Cultivo</p><h3>@c.Nombre</h3></div><span class="badge @(c.FechaCierre.HasValue ? "inactive" : "")">@(c.FechaCierre.HasValue ? "Cerrada" : "Abierta")</span></div>
+                <div class="season-content">
+                    <div class="season-title">
+                        <div>
+                            <p class="eyebrow">@c.Cultivo</p>
+                            <h3>@c.Nombre</h3>
+                        </div><span class="badge @(c.FechaCierre.HasValue ? "inactive" : "")">@(c.FechaCierre.HasValue ? "Cerrada" : "Abierta")</span>
+                    </div>
                     @if (c.FechaCierre.HasValue)
                     {
                         <p class="season-result">@c.ResultadoCierre · cierre @c.FechaCierre.Value.ToString("dd/MM/yyyy")</p>
                         <p class="harvest-total">@(c.ProduccionKg.HasValue ? c.ProduccionKg.Value.ToString("N2") + " kg" : "Sin producción declarada")</p>
                         <p>@c.MotivoCierre</p>
                     }
-                    else { <p class="muted">En curso desde el @c.FechaInicio.ToString("dd/MM/yyyy"). El cierre lo registra una persona responsable.</p> }
+                    else
+                    {
+                        <p class="muted">En curso desde el @c.FechaInicio.ToString("dd/MM/yyyy"). El cierre lo registra una persona responsable.</p>
+                    }
                     <div class="row-actions"><a class="button secondary" href="@($"/campanas/{c.Id}/cuaderno")">Abrir cuaderno de campaña ↗</a>
-                    @if (PuedeModificar && c.FechaCierre is null) { <button class="text-button" disabled="@ocupado" @onclick="() => Editar(c)">Corregir datos</button><button class="text-button" disabled="@ocupado" @onclick="() => PrepararCierre(c)">Registrar cierre ↗</button> }</div>
+                        @if (PuedeModificar && c.FechaCierre is null)
+                        {
+                            <button class="text-button" disabled="@ocupado" @onclick="() => Editar(c)">Corregir datos</button>
+                            <button class="text-button" disabled="@ocupado" @onclick="() => PrepararCierre(c)">Registrar cierre ↗</button>
+                        }
+                    </div>
                 </div>
             </article>
         }
     </section>
-    @if (establecimiento.PuedeEditar) { <div class="secondary-actions"><a href="@($"/empresas/{empresa.Id}/historia")">Ver aperturas, correcciones y cierres en el historial ↗</a></div> }
+    @if (establecimiento.PuedeEditar)
+    {
+        <div class="secondary-actions"><a href="@($"/empresas/{empresa.Id}/historia")">Ver aperturas, correcciones y cierres en el historial ↗</a></div>
+    }
 }
 
-@code {
-    [Parameter] public int Id { get; set; }
+@code
+{
+    [Parameter]
+    public int Id
+    {
+        get; set;
+    }
     private PotreroVista? potrero;
     private EstablecimientoVista? establecimiento;
     private EmpresaVista? empresa;
@@ -92,9 +187,9 @@
     private bool formulario, ocupado, gestionaCampanas;
     private string busqueda = "", filtro = "Todas";
     private string? error, mensaje;
-    private string Hoy => DateTime.Today.ToString("yyyy-MM-dd");
+    private string Hoy => FechaOperativa.Hoy.ToString("yyyy-MM-dd");
     private bool PuedeModificar => gestionaCampanas && establecimiento?.Activo == true && potrero?.Activo == true && empresa?.Activa == true;
-    // Filtra la lista ya autorizada por el servidor. No reemplaza los permisos del servicio.
+
     private List<CampanaVista> Visibles => campanas.Where(c =>
         (filtro == "Todas" || (filtro == "Abiertas" ? c.FechaCierre is null : c.FechaCierre is not null)) &&
         (c.Nombre.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) || c.Cultivo.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
@@ -102,41 +197,102 @@
     protected override async Task OnParametersSetAsync()
     {
         actor = (await Auth.GetAuthenticationStateAsync()).User;
-        potrero = null; establecimiento = null; empresa = null; campanas = [];
-        error = null; mensaje = null; busqueda = ""; filtro = "Todas"; Cancelar();
+        potrero = null;
+        establecimiento = null;
+        empresa = null;
+        campanas = [];
+        error = null;
+        mensaje = null;
+        busqueda = "";
+        filtro = "Todas";
+        Cancelar();
         await Cargar();
     }
+
     private async Task Cargar()
     {
-        try {
+        try
+        {
             potrero = await Catalogo.Potrero(actor, Id);
             establecimiento = await Catalogo.Establecimiento(actor, potrero.EstablecimientoId);
-            gestionaCampanas = await Catalogo.PuedeGestionarCampanas(actor,potrero.EstablecimientoId);
+            gestionaCampanas = await Catalogo.PuedeGestionarCampanas(actor, potrero.EstablecimientoId);
             empresa = await Catalogo.Empresa(actor, establecimiento.EmpresaId);
             campanas = await Catalogo.Campanas(actor, Id);
-        } catch (ReglaException e) { error = e.Message; }
+        }
+        catch (ReglaException e) { error = e.Message; }
     }
-    private void Cancelar() { formulario = false; cerrando = null; }
-    private void Nueva() { Cancelar(); editandoId = null; input = new(); formulario = true; error = null; mensaje = null; }
-    private void Editar(CampanaVista c) {
-        Cancelar(); editandoId = c.Id;
-        input = new() { Nombre = c.Nombre, Cultivo = c.Cultivo, FechaInicio = c.FechaInicio, Version = c.Version };
-        formulario = true; error = null; mensaje = null;
+
+    private void Cancelar()
+    {
+        formulario = false;
+        cerrando = null;
     }
-    private void PrepararCierre(CampanaVista c) {
-        Cancelar(); cerrando = c; cierre = new() { Version = c.Version }; error = null; mensaje = null;
+
+    private void Nueva()
+    {
+        Cancelar();
+        editandoId = null;
+        input = new();
+        formulario = true;
+        error = null;
+        mensaje = null;
     }
-    private async Task Ejecutar(Func<Task> accion, string exito) {
-        if (ocupado) return;
-        ocupado = true; error = null; mensaje = null;
-        try { await accion(); Cancelar(); await Cargar(); mensaje = exito; }
+
+    private void Editar(CampanaVista c)
+    {
+        Cancelar();
+        editandoId = c.Id;
+        input = new()
+        {
+            Nombre = c.Nombre,
+            Cultivo = c.Cultivo,
+            FechaInicio = c.FechaInicio,
+            Version = c.Version
+        };
+        formulario = true;
+        error = null;
+        mensaje = null;
+    }
+
+    private void PrepararCierre(CampanaVista c)
+    {
+        Cancelar();
+        cerrando = c;
+        cierre = new()
+        {
+            Version = c.Version
+        };
+        error = null;
+        mensaje = null;
+    }
+
+    private async Task Ejecutar(Func<Task> accion, string exito)
+    {
+        if (ocupado)
+            return;
+
+        ocupado = true;
+        error = null;
+        mensaje = null;
+
+        try
+        {
+            await accion();
+            Cancelar();
+            await Cargar();
+            mensaje = exito;
+        }
         catch (ReglaException e) { error = e.Message; }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException) { error = "No se pudo guardar: la información cambió o el nombre ya existe. Volvé a cargar la página antes de reintentar."; }
         finally { ocupado = false; }
     }
-    private Task Guardar() => Ejecutar(async () => {
+
+    private Task Guardar() => Ejecutar(async () =>
+    {
         await Catalogo.GuardarCampana(actor, Id, editandoId, input);
-        busqueda = ""; filtro = "Todas";
+        busqueda = "";
+        filtro = "Todas";
     }, editandoId.HasValue ? "Corrección guardada con su motivo e información anterior." : "Campaña abierta. Ya forma parte de la historia del potrero.");
+
     private Task Cerrar() => Ejecutar(() => Catalogo.CerrarCampana(actor, Id, cerrando!.Id, cierre), "Campaña cerrada. El resultado y la historia quedaron guardados.");
 }

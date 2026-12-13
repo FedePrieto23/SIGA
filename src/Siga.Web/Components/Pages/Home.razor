@@ -1,56 +1,60 @@
 @page "/"
 @attribute [Authorize]
-@rendermode InteractiveServer
+@inject DirectorioClient Api
 @inject CatalogoService Catalogo
-@inject AuthenticationStateProvider Auth
+@inject IConfiguration Configuracion
 
 <PageTitle>Tu territorio · SIGA</PageTitle>
 <section class="territory-hero">
-    <div class="hero-copy"><p class="eyebrow"><span class="tiny-cross" aria-hidden="true">✳</span> CUADERNO DE CAMPO DIGITAL</p>
+    <div class="hero-copy">
+        <p class="eyebrow"><span class="tiny-cross" aria-hidden="true">✳</span> CUADERNO DE CAMPO DIGITAL</p>
         <h1>Conocé tu campo.<br /><em>Cuidá su historia.</em></h1>
         <p class="hero-description">Cada establecimiento, cada potrero, cada decisión. Empezá por el lugar donde todo sucede.</p>
         <a class="hero-link" href="#empresas">Recorrer mi territorio <span>↓</span></a>
     </div>
-    <div class="hero-landscape"><span class="plate-label">EL CAMPO, EN PERSPECTIVA</span><PaisajeCampo /></div>
+    <div class="hero-landscape"><span class="plate-label">EL CAMPO, EN PERSPECTIVA</span>
+        <PaisajeCampo /></div>
 </section>
-@if (error is not null) { <p class="message error" role="alert">@error</p> }
-@if (mensaje is not null) { <p class="message success" role="status">@mensaje</p> }
-<section class="directory-section" id="empresas">
-    <div class="directory-heading"><div><p class="eyebrow">REGISTRO DEL TERRITORIO</p><h2>Tus empresas<span class="heading-period">.</span></h2></div>
-        <div class="directory-tools">@if (empresas is not null) { <span class="directory-count">@empresas.Count.ToString("00") <small>en tu acceso</small></span> }
-        @if (perfil?.AdministradorPlataforma == true) { <button class="button" @onclick="() => mostrarAlta = !mostrarAlta">+ Nueva empresa</button> }</div>
-    </div>
-    @if (mostrarAlta) { <section class="panel form-panel"><p class="eyebrow">AMPLIAR EL REGISTRO</p><h2>Nueva empresa</h2><EditForm Model="nueva" OnValidSubmit="Crear" FormName="empresa"><DataAnnotationsValidator /><ValidationSummary />
-        <label for="nombre-empresa">Nombre de la empresa</label><InputText id="nombre-empresa" @bind-Value="nueva.Nombre" />
-        <div class="form-actions"><button class="button" disabled="@ocupado" type="submit">Guardar empresa</button><button type="button" class="button secondary" @onclick="() => mostrarAlta = false">Cancelar</button></div>
-    </EditForm></section> }
-    @if (empresas is null) { <p class="loading-note">Abriendo el cuaderno…</p> }
-    else if (empresas.Count == 0) { <div class="empty-state"><h3>Tu territorio empieza acá.</h3><p>Necesitás una empresa asignada para recorrer sus establecimientos.</p></div> }
-    else {
-        <div class="company-directory">@for (var i = 0; i < empresas.Count; i++) { var e = empresas[i];
-            <a class="company-entry @(e.Activa ? "" : "entry-inactive")" href="@($"/empresas/{e.Id}")">
-                <span class="folio-number">@((i + 1).ToString("00"))<small>EMPRESA</small></span>
-                <span class="company-entry-name">@e.Nombre<small>@(e.PuedeEditar ? "Administración de empresa" : "Consulta de establecimientos asignados")</small></span>
-                <span class="badge @(e.Activa ? "" : "inactive")">@(e.Activa ? "Activa" : "Inactiva")</span>
-                <span class="entry-action">Explorar <b aria-hidden="true">↗</b></span>
-            </a>
-        }</div>
+@if (error is not null)
+{
+    <p class="message error" role="alert">@error</p>
+}
+@if (Creada == true && error is null)
+{
+    <p class="message success" role="status">Empresa creada. Ya podés agregar sus establecimientos.</p>
+}
+<DirectorioEmpresas Empresas="empresas" PuedeCrear="@(perfil?.AdministradorPlataforma == true)" @rendermode="InteractiveServer" />
+
+@code
+{
+    [CascadingParameter] private HttpContext Contexto { get; set; } = default!;
+    [SupplyParameterFromQuery]
+    private bool? Creada
+    {
+        get; set;
     }
-    <div class="directory-footnote"><span>EMPRESA <i>→</i> ESTABLECIMIENTO <i>→</i> POTRERO</span><p>El cultivo cambia. El potrero conserva su historia.</p></div>
-</section>
-@code {
-    private List<EmpresaVista>? empresas; private PerfilUsuario? perfil;
-    private EmpresaInput nueva = new(); private string? error, mensaje;
-    private bool mostrarAlta, ocupado; private ClaimsPrincipal actor = new();
-    protected override async Task OnInitializedAsync() {
-        actor = (await Auth.GetAuthenticationStateAsync()).User;
-        try { perfil = await Catalogo.Perfil(actor); empresas = await Catalogo.Empresas(actor); }
-        catch (ReglaException e) { error = e.Message; }
-    }
-    private async Task Crear() {
-        if (ocupado) return; ocupado = true; error = null; mensaje = null;
-        try { await Catalogo.CrearEmpresa(actor, nueva); empresas = await Catalogo.Empresas(actor); nueva = new(); mostrarAlta = false; mensaje = "Empresa creada. Ya podés agregar sus establecimientos."; }
-        catch (Exception e) when (e is ReglaException or Microsoft.EntityFrameworkCore.DbUpdateException) { error = e is ReglaException ? e.Message : "No se pudo guardar. Recargá la información e intentá nuevamente."; }
-        finally { ocupado = false; }
+    private List<EmpresaVista>? empresas;
+    private PerfilUsuario? perfil;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(Configuracion["Siga:ApiUrl"]))
+            {
+
+                perfil = await Catalogo.Perfil(Contexto.User);
+                empresas = await Catalogo.Empresas(Contexto.User);
+            }
+            else
+            {
+                (perfil, empresas) = await Api.Cargar(Contexto);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            error = "No se pudo cargar el catálogo. Revisá que la API esté iniciada y recargá la página.";
+        }
     }
 }

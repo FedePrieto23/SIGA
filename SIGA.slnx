@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Siga.Api/Siga.Api.csproj" />
     <Project Path="src/Siga.Web/Siga.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">

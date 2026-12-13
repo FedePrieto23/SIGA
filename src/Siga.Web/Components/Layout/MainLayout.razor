@@ -7,23 +7,37 @@
         </a>
         <span class="brand-caption">SISTEMA DE INFORMACIÓN<br />Y GESTIÓN AGRÍCOLA</span>
         <AuthorizeView>
-            <Authorized><div class="user-area"><span class="session-mark" aria-hidden="true"></span><span>@context.User.Identity?.Name</span>
-                <form action="/Account/Logout" method="post" data-enhance="false"><AntiforgeryToken /><button class="text-button" type="submit">Salir ↗</button></form>
-            </div></Authorized>
+            <Authorized>
+                <div class="user-area"><span class="session-mark" aria-hidden="true"></span><span>@context.User.Identity?.Name</span>
+                    <form action="/Account/Logout" method="post" data-enhance="false">
+                        <AntiforgeryToken />
+                        <button class="text-button" type="submit">Salir ↗</button>
+                    </form>
+                </div>
+            </Authorized>
             <NotAuthorized><span class="masthead-note">DEL TERRENO A LA DECISIÓN</span></NotAuthorized>
         </AuthorizeView>
     </header>
     <nav class="workspace-nav" aria-label="Navegación principal">
         <NavLink href="/" Match="NavLinkMatch.All"><span class="nav-index">01</span> El territorio <span aria-hidden="true">↗</span></NavLink>
-        <AuthorizeView><Authorized><a class="extra-nav" href="/campo/" data-enhance-nav="false">02 En el campo</a><a class="extra-nav" href="/mapa/" data-enhance-nav="false">03 Mapa</a></Authorized></AuthorizeView>
+        <AuthorizeView>
+            <Authorized><a class="extra-nav" href="/campo/" data-enhance-nav="false">02 En el campo</a><a class="extra-nav" href="/mapa/" data-enhance-nav="false">03 Mapa</a></Authorized>
+        </AuthorizeView>
         <span class="nav-note">Un cuaderno de campo. Toda su historia.</span>
     </nav>
-    <div class="main-content"><main>@Body</main></div>
-    <footer><a href="/" class="footer-brand">SIGA.</a><span>La tierra cambia.<br />Su historia permanece.</span><svg class="footer-wheat" viewBox="0 0 90 46" fill="none" aria-hidden="true" focusable="false">
+    <div class="main-content">
+        <main>@Body</main>
+    </div>
+    <footer><a href="/" class="footer-brand">SIGA.</a><span>La tierra cambia.<br />Su historia permanece.</span>
+        <svg class="footer-wheat" viewBox="0 0 90 46" fill="none" aria-hidden="true" focusable="false">
         <g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 41Q32 36 66 9M28 34Q37 20 39 10" stroke-width="1.6" />
             <path d="M40 28Q36 17 43 13Q47 20 40 28ZM47 23Q43 12 50 9Q54 16 47 23ZM54 17Q52 8 59 4Q62 11 54 17ZM61 13Q63 4 72 3Q71 10 61 13ZM42 27Q54 20 59 24Q53 31 42 27ZM50 21Q62 15 66 18Q60 25 50 21ZM57 16Q68 10 73 13Q67 20 57 16Z" fill="#cdbe81" />
         </g>
     </svg><small>Demostración local<br />Los datos de ejemplo están identificados.</small></footer>
 </div>
+<AuthorizeView>
+    <Authorized>
+        <ChatSiga CuentaId="@(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? string.Empty)" /></Authorized>
+</AuthorizeView>
 <div id="blazor-error-ui" role="alert">Se interrumpió la conexión. <a href="">Volver a cargar</a></div>

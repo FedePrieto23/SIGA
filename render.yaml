@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: siga-demo
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: avance/api-independiente
+    autoDeployTrigger: "off"
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: ConnectionStrings__SigaPostgres
+        sync: false
+      - key: Siga__DemoAdminPassword
+        sync: false
+      - key: Siga__DemoTecnicoPassword
+        sync: false
+      - key: Siga__DemoSurPassword
+        sync: false
+      - key: Siga__DemoOperarioPassword
+        sync: false
