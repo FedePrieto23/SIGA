@@ -291,6 +291,17 @@ del proyecto gratuito que el usuario ya verificó en la tanda anterior.
 
 8. En Inicio, comprobá la tarjeta de campaña y el resumen. Entrá a Trabajo de campo y escribí con el teclado abierto: el botón del chat no debe tapar controles. Abrí el chat y verificá que el teclado no tape la entrada ni Enviar. Preguntá «¿Me llegó alguna tarea nueva?» con el operario y «¿Qué observaciones te llegaron hace 5 minutos?». Tocá **Chat SIGA** abajo a la derecha. Preguntá por una descripción concreta (por ejemplo, «te llegó la observación prueba ofline»). Verificá que muestre solo las coincidencias, con ambas fechas y el potrero. Si está en la cola, debe aparecer aparte como pendiente. En Blazor, preguntá por observaciones recibidas «en estos minutos», abrí una fuente y comprobá que el chat siga abierto en la misma pestaña.
 
+## Verificación de la presentación online (13/12/2026)
+
+Demo HTTPS: [SIGA online](https://siga-demo-k3tn.onrender.com/). Se probó el
+servicio Render Free conectado a PostgreSQL Supabase Free con TLS verificado.
+El Cuaderno mostró una única jornada del operario asignado, recibida a las
+17:16:34 de Uruguay, y conservó una observación con foto tras el despliegue
+posterior. El equipo informó la prueba en Expo Go con datos móviles. Gemini
+respondió a una consulta ficticia desde la web con la interpretación verificada
+por SIGA; la búsqueda por reglas sigue operativa. No se incluyeron claves en
+el repositorio. Ver [evidencias y pendientes online](render-supabase.md#estado-del-ensayo).
+
 ## Entrega
 
 - [Documento del obligatorio](obligatorio.md) con actores, requisitos, reglas, modelo, historias, alcance y propuesta técnica.
