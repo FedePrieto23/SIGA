@@ -1,19 +1,23 @@
 # SIGA en Render Free + Supabase Free
 
-La demo local de Windows sigue usando SQLite. Para compartir desde distintas redes, el despliegue preparado usa PostgreSQL en Supabase y **un único servicio Web Free de Render**. Dentro del contenedor siguen ejecutándose los proyectos distintos `Siga.Api` (loopback, puerto 5188) y `Siga.Web` (puerto `PORT` de Render). YARP reenvía `/api/` a la API interna. Expo usa la URL HTTPS pública de Web como dirección de API.
+La demo local de Windows sigue usando SQLite. Para compartir desde distintas redes, el despliegue de presentación usa PostgreSQL en Supabase y **un único servicio Web Free de Render**. Dentro del contenedor siguen ejecutándose los proyectos distintos `Siga.Api` (loopback, puerto 5188) y `Siga.Web` (puerto `PORT` de Render). YARP reenvía `/api/` a la API interna. Expo usa la URL HTTPS pública de Web como dirección de API.
 
-## Antes de autorizar
+**Demo online:** https://siga-demo-k3tn.onrender.com/ · [Estado](https://siga-demo-k3tn.onrender.com/healthz).
+
+## Condiciones del servicio gratuito
 
 - Render Free dispone de 750 horas de instancia por espacio de trabajo al mes y se suspende tras 15 minutos sin tráfico. Un arranque puede demorar cerca de un minuto. El sistema de archivos es efímero. [Render Free](https://render.com/docs/free)
 - Supabase Free incluye 500 MB de base por proyecto y puede pausar proyectos con actividad insuficiente durante siete días. Las fotos y las claves de protección de sesión de SIGA quedan dentro de PostgreSQL. Espacio y tráfico deben respetar los límites gratuitos. [Supabase Free](https://supabase.com/kb/faqs/platform/free-postgres-for-side-projects)
 - No se necesita mantener la PC encendida para Web, API y base de datos. Expo Go de desarrollo sigue necesitando Metro para cargar el código de una sesión nueva. Para defensa se puede levantar solo Expo y conectarlo a la API pública. Una instalación nativa independiente de Expo Go es otro paso.
-- Esta preparación no crea cuentas ni servicios externos. Si algún proveedor exige tarjeta o un plan pago, detenerse antes de contratar.
+- El entorno de presentación existente usa los planes gratuitos. Si algún proveedor exige tarjeta o un plan pago, detenerse antes de contratar.
 
-## Pasos después de la aprobación del equipo
+## Configuración realizada y referencia para una nueva demo aislada
+
+Para la presentación existente no repetir los pasos de alta: usar el mismo servicio y la misma base.
 
 1. Iniciar sesión en [Supabase](https://supabase.com/dashboard) o crear la cuenta Free si se autoriza. Crear un **proyecto Free vacío** con nombre de demo, contraseña de base única y, si está disponible sin costo, región US East cercana a Virginia (Render). No restaurar la SQLite de Windows. Desactivar Data API si está habilitada, ya que SIGA usa Npgsql desde el servidor. Todas las tablas propias y claves se crean en el esquema `siga`, que no debe exponerse mediante Data API.
 
-2. En Supabase, abrir **Connect → Session pooler** y copiar los datos de conexión (IPv4, puerto 5432). Usar la cadena Npgsql en formato clave-valor, con los datos reales del panel y SSL verificado. Descargar el certificado CA de Supabase si la cadena de confianza del contenedor no es suficiente. Cargarlo como archivo secreto `supabase-ca.crt` de Render y agregar `Root Certificate=/etc/secrets/supabase-ca.crt` a la cadena. [Conexión PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres)
+2. En Supabase, abrir **Connect → Session pooler** y copiar los datos de conexión (IPv4, puerto 5432). Usar la cadena Npgsql en formato clave-valor, con los datos reales del panel y SSL verificado. Descargar el certificado CA de Supabase si la cadena de confianza del contenedor no es suficiente. Cargarlo como archivo secreto `supabase-ca.crt` de Render y configurar `PGSSLROOTCERT=/etc/secrets/supabase-ca.crt` en Environment (alternativamente, añadir `Root Certificate=/etc/secrets/supabase-ca.crt` a la cadena). Se mantiene `SSL Mode=VerifyFull`. [Conexión PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
    ```text
    Host=HOST_DEL_POOLER;Port=5432;Database=postgres;Username=USUARIO_DEL_POOLER;Password=CLAVE_PRIVADA;SSL Mode=VerifyFull;Maximum Pool Size=5;Timeout=15
@@ -39,7 +43,7 @@ La demo local de Windows sigue usando SQLite. Para compartir desde distintas red
 
    ```powershell
    cd .\src\Siga.Mobile
-   $env:EXPO_PUBLIC_SIGA_API_URL = (Read-Host 'URL HTTPS confirmada de Render, sin /api').TrimEnd('/')
+   $env:EXPO_PUBLIC_SIGA_API_URL = "https://siga-demo-k3tn.onrender.com"
    npm.cmd ci
    npm.cmd start -- --lan
    ```
@@ -94,4 +98,13 @@ la observación desde ambos clientes. [Referencia Blueprint](https://render.com/
 
 ## Estado del ensayo
 
-La preparación se probó sin usar cuentas ni servicios externos, con PostgreSQL 17 local y copia ficticia. En esta tanda, `tests/verify_render_preflight.py` ejecutó los proyectos Release y `start-render.sh` en Production, sobre PostgreSQL con TLS verificado y un proxy HTTPS local. Se validaron cuentas privadas, rechazo de cuentas locales, de claves repetidas y de TLS sin verificación, tarea, foto y GPS únicos, reinicio con sesiones conservadas, integración Gemini simulada en Production y respaldo por reglas ante falta de clave, confirmaciones, cupo o respuesta. Con SDK 10.0.405 se restauró en modo bloqueado como el Dockerfile y se publicaron ambos proyectos. Pasaron 89 comprobaciones de negocio, 158 HTTP locales, 159 con API separada, 157 HTTP con PostgreSQL y API separada, y la regresión de Gemini local en web y Expo. No hubo llamadas externas. La migración inicial, los envíos simultáneos, el reinicio con otra carpeta de publicación y la restauración conservaron los datos y la huella de la foto. Se simuló el proxy HTTPS; el arranque local de ambos procesos demoró unos 4,4 segundos. Queda iniciar sesión y autorizar servicios, validar la construcción Docker en Render, la conexión TLS al pooler real de Supabase, el arranque tras suspensión, el recorrido desde dos redes reales y la consulta Gemini real online. No existe todavía una URL pública confirmada. La aceptación física en Expo Go se hace desde los dispositivos del equipo.
+La preparación se probó sin usar cuentas ni servicios externos, con PostgreSQL 17 local y copia ficticia. En esta tanda, `tests/verify_render_preflight.py` ejecutó los proyectos Release y `start-render.sh` en Production, sobre PostgreSQL con TLS verificado y un proxy HTTPS local. Se validaron cuentas privadas, rechazo de cuentas locales, de claves repetidas y de TLS sin verificación, tarea, foto y GPS únicos, reinicio con sesiones conservadas, integración Gemini simulada en Production y respaldo por reglas ante falta de clave, confirmaciones, cupo o respuesta. Con SDK 10.0.405 se restauró en modo bloqueado como el Dockerfile y se publicaron ambos proyectos. Pasaron 89 comprobaciones de negocio, 158 HTTP locales, 159 con API separada, 157 HTTP con PostgreSQL y API separada, y la regresión de Gemini local en web y Expo. No hubo llamadas externas. La migración inicial, los envíos simultáneos, el reinicio con otra carpeta de publicación y la restauración conservaron los datos y la huella de la foto. Se simuló el proxy HTTPS; el arranque local de ambos procesos demoró unos 4,4 segundos. La comprobación local pertenece a la preparación previa al despliegue.
+
+### Verificación online del 13/12/2026 (Uruguay)
+
+- Render Free publicó Web y API en el mismo contenedor, commit de aplicación `61d8c99`. `GET /healthz` devolvió `{"estado":"listo"}` y la ruta protegida `/api/empresas` devolvió 401 sin sesión.
+- PostgreSQL de Supabase respondió con TLS `VerifyFull` y la CA oficial cargada como archivo en Render. Se ejecutaron las migraciones EF y se crearon las cuentas de la demo. El primer fallo de restauración Docker se corrigió copiando las fuentes Razor antes de restaurar en modo bloqueado.
+- Web: sesión de administrador confirmada. Expo Go: el equipo informó acceso desde el iPhone. Se planificó la tarea `Recorrida de prueba online` para el operario (17:10:10); el Cuaderno mostró una sola jornada registrada por `operario@siga.example`, recibida a las 17:16:34. El equipo indicó que realizó la prueba siguiendo los pasos con datos móviles; no se midió de forma independiente la red del teléfono.
+- Se recuperó una observación del técnico, registrada a las 16:26:09, con foto visible (1280 × 960) y detalles de ubicación, después del nuevo despliegue de las 17:00. Se conservó la base y la URL. No se enviaron las fotos de usuarios a Google.
+- El panel de Google AI Studio mostró nivel gratuito para Gemini 3.5 Flash Lite (15 RPM, 500 RPD en esa fecha). La clave se guardó solo en Render. Con la casilla de consulta ficticia activa se probó «¿Qué observaciones hubo hoy entre las 14 y las 16 en el Potrero 1?» y el chat mostró `Interpretación: Gemini · resultados verificados por SIGA`. Una frase fuera del vocabulario permitido devolvió la búsqueda por reglas, como se esperaba.
+- Pendientes: comprobar de manera controlada suspensión por inactividad y reactivación, recorrer la demo en el Android de Matías si corresponde y aprobar el PR. Tras fusionar, cambiar la rama del servicio y Blueprint existentes a `main`, sin recrear la base ni el servicio. Los ensayos offline y de teclado físico siguen documentados en el control de entrega; no se da por verificado un escenario que no se haya ejecutado en esta tanda.
