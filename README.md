@@ -6,6 +6,10 @@ Contiene tres proyectos: **Siga.Web** (Blazor/Razor), **Siga.Api**
 Expo). La web utiliza la API y los mismos servicios de negocio; Expo
 consulta la API. La demo local comparte una base SQLite.
 
+**[Abrir la demo online de SIGA](https://siga-demo-k3tn.onrender.com/)**
+(Web y API HTTPS, PostgreSQL en Supabase). Las contraseñas de presentación
+se entregan de forma privada. La instalación local sigue disponible.
+
 ## Requisitos para la entrega local
 
 - Windows con PowerShell, SDK de .NET 10 según `global.json` y Node.js 24 con npm.
@@ -75,8 +79,10 @@ los datos autorizados y conserva sus enlaces. Gemini es una demo adicional,
 apagada por defecto. No se necesita para instalar, ejecutar ni defender el
 recorrido principal. Para probarla, seguí [la guía de activación con proyecto
 gratuito y base ficticia separada](docs/asistente.md#activar-para-una-prueba-real-exclusivamente-gratis-pendiente).
-La clave se ingresa en la terminal de la API y permanece fuera de Git, Expo
-y la entrega. No uses datos reales ni actives facturación.
+En la demo local, la clave se ingresa en la terminal de la API; en la demo
+online está configurada exclusivamente en los secretos del servidor. En ambos
+casos permanece fuera de Git, Expo y la entrega. No uses datos reales ni
+actives facturación.
 
 ## Documentación
 
@@ -85,7 +91,7 @@ y la entrega. No uses datos reales ni actives facturación.
 - [Control de entrega](docs/entrega.md): evidencia y pendientes de prueba.
 - [Chat SIGA](docs/asistente.md): consultas y demo opcional.
 - [Ensayo HTTPS](docs/demo-compartida.md) y [plan Render + Supabase](docs/render-supabase.md):
-  antecedentes de despliegue aparte; no hace falta publicar para esta entrega.
+  despliegue y comprobaciones online; la instalación local no depende del hosting.
 - Las dudas de alcance sobre la respuesta final del formulario de Móviles
   (IA y alta de tareas nuevas desde el celular) se mantienen señaladas en
   el documento del obligatorio. No se añaden funciones por suposición.
@@ -178,10 +184,35 @@ de chat en pantallas angostas o bajas, ejecutá `python tests/verify_web_pulido.
 después de compilar y preparar Playwright. Usa una base temporal y los mismos
 puertos locales de la prueba del Cuaderno; no necesita clave ni Expo.
 
-## Demostración online (pendiente de aprobación)
+## Demostración online
 
-El [procedimiento de Render Free y Supabase Free](docs/render-supabase.md)
-describe el entorno privado de presentación, credenciales independientes,
-conexión de Expo por HTTPS y activación opcional de Gemini en Production.
-La demo SQLite y el ZIP de entrega local permanecen independientes. El
-enlace público se incorporará cuando el servicio esté desplegado y aprobado.
+- Web: https://siga-demo-k3tn.onrender.com/
+- API: misma dirección HTTPS, con rutas `/api/`.
+- [Comprobación de arranque](https://siga-demo-k3tn.onrender.com/healthz).
+- Un servicio Render Free ejecuta Web y API y los conecta con PostgreSQL en
+  Supabase Free. La demo usa datos ficticios y no depende de la PC para
+  atender solicitudes. SQLite y el ZIP local siguen independientes.
+- Cuentas: `admin@siga.example`, `tecnico@siga.example`,
+  `sur@siga.example`, `operario@siga.example`. Las claves son privadas y
+  distintas de las de la demo local.
+
+Para utilizar Expo Go con la API online, desde la raíz del repositorio:
+
+```powershell
+cd src/Siga.Mobile
+npm.cmd ci
+$env:EXPO_PUBLIC_SIGA_API_URL = "https://siga-demo-k3tn.onrender.com"
+npm.cmd start -- --lan
+```
+
+Escaneá el QR en la misma Wi-Fi para cargar la app. Una vez cargada, la app
+puede consultar la API con datos móviles. No es necesario iniciar Web ni API
+localmente. Para una nueva sesión de Expo Go, Metro debe estar disponible.
+
+Render puede suspenderse por inactividad y vuelve a arrancar al recibir una
+solicitud; esperá aproximadamente un minuto. Si Supabase se pausa por falta
+de uso, reactivá el mismo proyecto desde su panel. No crees otro servicio
+ni otra base. La configuración y los registros quedan guardados.
+
+El [procedimiento Render + Supabase](docs/render-supabase.md) recoge el
+despliegue verificado, TLS, Gemini y los pasos pendientes de cierre.
